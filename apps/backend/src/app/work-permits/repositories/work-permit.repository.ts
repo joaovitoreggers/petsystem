@@ -61,6 +61,8 @@ export class WorkPermitRepository implements IWorkPermitRepository {
       status: data.status ?? 'aberta',
       coordinates: data.coordinates ?? '',
       gas: data.gas,
+      readings: data.readings,
+      atmosphereAlerts: data.atmosphereAlerts,
       alarm: data.alarm ?? false,
       durationMinutes: data.durationMinutes,
       criticalAlerts: data.criticalAlerts,

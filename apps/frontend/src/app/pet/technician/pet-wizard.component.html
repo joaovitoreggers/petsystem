@@ -170,7 +170,7 @@
             <textarea
               class="input"
               [value]="fieldValue('descricao')"
-              (change)="onFieldChange('descricao', $event)"
+              (input)="onFieldChange('descricao', $event)"
             ></textarea>
           </div>
           <div class="field">
@@ -204,8 +204,10 @@
               <label>Telefone da empresa</label>
               <input
                 class="input"
+                type="tel"
+                inputmode="tel"
                 [value]="fieldValue('telefone')"
-                (change)="onFieldChange('telefone', $event)"
+                (input)="onFieldChange('telefone', $event)"
               />
             </div>
           </div>
@@ -214,16 +216,18 @@
               <label>Início previsto</label>
               <input
                 class="input"
+                type="time"
                 [value]="fieldValue('inicio')"
-                (change)="onFieldChange('inicio', $event)"
+                (input)="onFieldChange('inicio', $event)"
               />
             </div>
             <div class="field">
               <label>Término previsto</label>
               <input
                 class="input"
+                type="time"
                 [value]="fieldValue('fim')"
-                (change)="onFieldChange('fim', $event)"
+                (input)="onFieldChange('fim', $event)"
               />
             </div>
           </div>
@@ -498,6 +502,13 @@
                   }
                 </div>
               }
+            </div>
+          }
+
+          @if (state.missingVigia()) {
+            <div class="area-note" role="status">
+              Espaço confinado exige um vigia designado (NR-33) — adicione
+              o vigia para avançar.
             </div>
           }
 

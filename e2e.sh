@@ -8,7 +8,9 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-docker compose up -d --build
+# A suíte faz mais logins por minuto do que o limite de produção permite; o
+# limite volta ao normal na próxima subida pelo run.sh.
+THROTTLE_DISABLED=true docker compose up -d --build
 docker compose exec backend npm run backend:seed
 
 npx playwright install chromium --with-deps >/dev/null

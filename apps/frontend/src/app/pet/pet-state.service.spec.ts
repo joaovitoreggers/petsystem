@@ -534,4 +534,17 @@ describe('PetStateService — etapa "Atividade e local" do assistente', () => {
     state.setField('empresa', 'Lar · Manutenção');
     expect(state.canAdvance()).toBe(true);
   });
+
+  it('em espaço confinado exige um vigia designado (NR-33) antes de avançar da equipe', () => {
+    const state = onAtividade();
+    expect(state.missingVigia()).toBe(true);
+
+    state.stepIndex.set(state.steps().indexOf('qr'));
+    state.authorizedTeam.set([{ name: 'Jonas', registration: '1', role: 'Mecânico', company: 'X', items: [] }]);
+    expect(state.canAdvance()).toBe(false);
+
+    state.vigiaTeam.set([{ name: 'Marcos', registration: '2', role: 'Vigia', company: 'X', items: [] }]);
+    expect(state.missingVigia()).toBe(false);
+    expect(state.canAdvance()).toBe(true);
+  });
 });

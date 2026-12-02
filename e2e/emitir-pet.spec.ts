@@ -1,0 +1,133 @@
+import { expect, Page, test } from '@playwright/test';
+
+/**
+ * Emissão de PET ponta a ponta contra a stack real (assistente → assinaturas
+ * eletrônicas → PET emitida e listada). As assinaturas usam o código por
+ * SMS/WhatsApp no modo de teste (sem Twilio o back-end devolve o código).
+ */
+async function loginAs(page: Page, email: string): Promise<void> {
+  await page.goto('/pet');
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
+  await page.getByRole('tab', { name: 'E-mail e senha' }).click();
+  await page.getByPlaceholder('nome@petsystem.local').fill(email);
+  await page.getByPlaceholder('Sua senha').fill('senha123');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Agora não' }).click();
+  await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+}
+
+async function signWithOtp(panel: ReturnType<Page['locator']>): Promise<void> {
+  await panel.getByRole('button', { name: 'Código SMS/WhatsApp' }).click();
+  await panel.getByRole('button', { name: 'Enviar código' }).click();
+  const code = (await panel.locator('.sig-panel__devcode .mono').innerText()).trim();
+  await panel.getByPlaceholder('000000').fill(code);
+  await panel.getByRole('button', { name: 'Confirmar código' }).click();
+  await expect(panel.locator('.sig-panel__done')).toBeVisible();
+}
+
+// O seed não cadastra telefone nem PIN: sem eles não há como assinar por SMS
+// (emitente) nem por crachá+PIN (executante). Prepara pela API, como o gestor.
+const EXECUTOR_PIN = '4821';
+test.beforeAll(async ({ request }) => {
+  const login = await request.post('/api/auth/login', {
+    data: { email: 'gestor@petsystem.local', password: 'senha123' },
+  });
+  const headers = { Authorization: `Bearer ${(await login.json()).accessToken}` };
+  const users: { id: string; email: string }[] = await (await request.get('/api/users', { headers })).json();
+  const porteiro = users.find((u) => u.email === 'porteiro@petsystem.local');
+  expect(porteiro).toBeTruthy();
+  const phone = await request.patch(`/api/users/${porteiro!.id}`, { headers, data: { phone: '+5545999990001' } });
+  expect(phone.ok()).toBeTruthy();
+  const pin = await request.patch('/api/team-members/04812/pin', { headers, data: { pin: EXECUTOR_PIN } });
+  expect(pin.ok()).toBeTruthy();
+});
+
+async function signWithPin(panel: ReturnType<Page['locator']>): Promise<void> {
+  await panel.getByRole('button', { name: 'Crachá + PIN' }).click();
+  await panel.locator('input[type=password]').fill(EXECUTOR_PIN);
+  await panel.getByRole('button', { name: 'Confirmar PIN' }).click();
+  await expect(panel.locator('.sig-panel__done')).toBeVisible();
+}
+
+test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ page }) => {
+  await loginAs(page, 'porteiro@petsystem.local');
+  const wizard = page.locator('app-pet-wizard');
+
+  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await wizard.getByRole('button', { name: /Cadastrar por lugar de risco/ }).click();
+  await wizard.getByRole('button', { name: /Silo de soja 09/ }).click();
+
+  // Atividade e local: sem os campos o botão fica travado.
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+  await wizard.locator('textarea').fill('Limpeza interna do silo (e2e)');
+  await wizard.locator('select').nth(1).selectOption({ index: 1 });
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
+  // Medição atmosférica: fora do limite bloqueia, dentro libera.
+  const gauges = wizard.locator('.gauge__input');
+  await gauges.nth(0).fill('20.9');
+  await gauges.nth(1).fill('0');
+  await gauges.nth(2).fill('0');
+  await gauges.nth(3).fill('0');
+  await wizard.getByRole('button', { name: 'Registrar leitura no PET' }).click();
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
+  // Equipe: um autorizado.
+  await wizard.locator('.role-field').first().getByRole('button', { name: '+' }).click();
+  await wizard.getByPlaceholder(/Buscar funcionário/).fill('Jonas');
+  await wizard.locator('.employee-search__result').first().click();
+  await wizard.getByRole('button', { name: /Adicionar como/ }).click();
+  // Espaço confinado: sem vigia (NR-33) o assistente não deixa avançar.
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+  await wizard.locator('.role-field').nth(1).getByRole('button', { name: '+' }).click();
+  await wizard.getByPlaceholder(/Buscar funcionário/).fill('Marcos');
+  await wizard.locator('.employee-search__result').first().click();
+  await wizard.getByRole('button', { name: /Adicionar como/ }).click();
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
+  // Checklist: tudo SIM.
+  await expect(wizard.locator('.check-item').first()).toBeVisible();
+  for (const sim of await wizard.locator('.check-item').all()) {
+    await sim.getByRole('button', { name: 'SIM', exact: true }).click();
+  }
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
+  // Assinaturas.
+  const panels = wizard.locator('app-pet-signature-panel');
+  await signWithOtp(panels.nth(0));
+  await signWithPin(panels.nth(1));
+  await wizard.getByRole('button', { name: 'Emitir PET' }).click();
+
+  await expect(page.getByText(/PET-\d{4}-\d{4}/).first()).toBeVisible();
+  // Detalhe da PET recém-emitida: guardou o que foi preenchido.
+  await page.getByRole('button', { name: 'Abrir PET' }).click();
+  const detail = page.locator('app-pet-technician');
+  await expect(detail.getByText('Limpeza interna do silo (e2e)').first()).toBeVisible();
+  await expect(detail.getByText('Jonas R. Kirchner').first()).toBeVisible();
+  await expect(detail.getByText('Marcos D. Wolff').first()).toBeVisible();
+  await expect(detail.getByText(/O₂ 20\.9% · CO 0 ppm/).first()).toBeVisible();
+});
+
+test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura', async ({ page }) => {
+  await loginAs(page, 'porteiro@petsystem.local');
+  const wizard = page.locator('app-pet-wizard');
+
+  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await wizard.getByRole('button', { name: /Cadastrar por lugar de risco/ }).click();
+  await wizard.getByRole('button', { name: /Silo de soja 09/ }).click();
+  await wizard.locator('textarea').fill('Inspeção (e2e)');
+  await wizard.locator('select').nth(1).selectOption({ index: 1 });
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
+  const gauges = wizard.locator('.gauge__input');
+  await gauges.nth(0).fill('17');
+  await gauges.nth(1).fill('0');
+  await gauges.nth(2).fill('0');
+  await gauges.nth(3).fill('0');
+  await expect(wizard.getByText('Emissão bloqueada enquanto a atmosfera')).toBeVisible();
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+
+  await gauges.nth(0).fill('20.9');
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeEnabled();
+});

@@ -1,10 +1,12 @@
 import { TenantScope } from '../../auth/tenant-scope';
 import {
   WorkPermit,
+  WorkPermitAtmosphereAlert,
   WorkPermitChecklistAnswer,
   WorkPermitCriticalAlert,
   WorkPermitFireWatchRound,
   WorkPermitGasReading,
+  WorkPermitReading,
   WorkPermitStatus,
   WorkPermitTeamMember,
 } from '../entities/work-permit.entity';
@@ -29,6 +31,8 @@ export interface CreateWorkPermitData {
   status?: WorkPermitStatus;
   coordinates?: string;
   gas?: WorkPermitGasReading;
+  readings?: WorkPermitReading[];
+  atmosphereAlerts?: WorkPermitAtmosphereAlert[];
   alarm?: boolean;
   durationMinutes?: number;
   criticalAlerts?: WorkPermitCriticalAlert[];

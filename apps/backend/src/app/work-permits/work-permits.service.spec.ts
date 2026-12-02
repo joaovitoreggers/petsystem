@@ -239,6 +239,31 @@ describe('WorkPermitsService', () => {
       expect(repository.create).not.toHaveBeenCalled();
     });
 
+    it('refuses to issue when the atmosphere is out of the safe limits, before asking for signatures', async () => {
+      await expect(
+        service.create({ ...basePayload, gas: { o2: 17, co: 0, h2s: 0, lel: 0 } }, scope),
+      ).rejects.toThrow(/atmosfera fora do limite/);
+      expect(workPermitSignaturesService.requireDraftSignatures).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('records the opening reading in the history and never trusts the alarm flag from the client', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
+        signature({ petRole: 'emitente' }),
+        signature({ petRole: 'executante' }),
+      ]);
+      repository.create.mockResolvedValue(workPermit({}));
+
+      await service.create({ ...basePayload, alarm: true, gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 } }, scope);
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          alarm: false,
+          readings: [{ time: '09:42', text: 'O₂ 20.9% · CO 0 ppm · H₂S 0.0 ppm · LEL 0%' }],
+        }),
+      );
+    });
+
     it('passes the canonical opening snapshot (not the raw body) to requireDraftSignatures', async () => {
       workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
         signature({ petRole: 'emitente' }),
