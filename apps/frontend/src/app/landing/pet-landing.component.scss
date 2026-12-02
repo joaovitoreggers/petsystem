@@ -225,249 +225,6 @@ img { max-width: 100%; display: block; }
   font-weight: 700;
   color: #fff;
 }
-
-/* ── Notebook + celular (vídeos em loop) ───────────────────────────── */
-.stage {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: clamp(12px, 3.6%, 34px);
-  width: calc(100% + 56px);
-  margin-right: -56px;
-  padding: 6% 0 5%;
-  isolation: isolate;
-}
-/* Brilho suave atrás do conjunto, para o par "descolar" do fundo. */
-.stage::before {
-  content: '';
-  position: absolute;
-  inset: -6% -8% -2%;
-  z-index: -1;
-  background:
-    radial-gradient(closest-side at 62% 48%, color-mix(in srgb, var(--steel) 34%, transparent), transparent 72%),
-    radial-gradient(closest-side at 18% 70%, color-mix(in srgb, var(--amber) 16%, transparent), transparent 70%);
-  filter: blur(6px);
-}
-
-/* Notebook */
-.laptop {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.laptop::after {
-  content: '';
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  bottom: -14px;
-  height: 18px;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
-  filter: blur(5px);
-}
-.laptop__lid {
-  position: relative;
-  background: linear-gradient(180deg, #1c2733 0%, #0c131a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  padding: 1.5% 1.5% 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-}
-.laptop__lid::before {
-  content: '';
-  position: absolute;
-  top: 0.55%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #263544;
-  box-shadow: 0 0 0 1px #0a1016;
-}
-.laptop__screen {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  background: #fff;
-  border-radius: 4px 4px 0 0;
-  overflow: hidden;
-}
-.laptop__base {
-  position: relative;
-  height: 13px;
-  margin: 0 -4.5%;
-  background: linear-gradient(180deg, #dfe4e9 0%, #aab3bc 55%, #8a949e 100%);
-  border-radius: 0 0 16px 16px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-}
-.laptop__base::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 17%;
-  height: 5px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, #7b8590, #98a2ac);
-  border-radius: 0 0 8px 8px;
-}
-
-/* Celular */
-.phone {
-  position: relative;
-  flex: 0 0 15%;
-  order: -1;
-  background: linear-gradient(160deg, #2c3a48 0%, #0e151c 55%, #1a2430 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 24px;
-  padding: 0.85%;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 22px 44px rgba(0, 0, 0, 0.5);
-  animation: stage-float 7s ease-in-out infinite;
-}
-.phone::before {
-  content: '';
-  position: absolute;
-  top: 2.2%;
-  left: 50%;
-  width: 22%;
-  height: 1.5%;
-  transform: translateX(-50%);
-  background: #05080b;
-  border-radius: 99px;
-  z-index: 3;
-}
-.phone__btn {
-  position: absolute;
-  width: 3px;
-  background: linear-gradient(180deg, #3a4a5a, #1d2a37);
-  border-radius: 2px;
-}
-.phone__btn--l1 { left: -3px; top: 16%; height: 4%; }
-.phone__btn--l2 { left: -3px; top: 23%; height: 8%; }
-.phone__btn--l3 { left: -3px; top: 33%; height: 8%; }
-.phone__btn--r { right: -3px; top: 26%; height: 12%; }
-.phone__screen {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  aspect-ratio: 600 / 1418;
-  border-radius: 19px;
-  overflow: hidden;
-  background: #fff;
-}
-.phone__status {
-  flex: 0 0 5.92%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 9%;
-  background: #fff;
-  color: #1b242c;
-  font-family: 'Barlow', sans-serif;
-  font-weight: 700;
-  font-size: clamp(5px, 0.9vw, 9px);
-}
-.phone__icons { display: flex; align-items: center; gap: 3px; }
-.phone__icons i { width: 9px; height: 5px; border-radius: 1px; background: #1b242c; opacity: 0.85; }
-.phone__icons i:first-child { width: 7px; clip-path: polygon(0 100%, 100% 100%, 100% 0); }
-.phone__icons b { width: 13px; height: 6px; border: 1px solid #1b242c; border-radius: 2px; position: relative; }
-.phone__icons b::after { content: ''; position: absolute; inset: 1px 3px 1px 1px; background: #1b242c; border-radius: 1px; }
-.phone__media { position: relative; flex: 1 1 auto; min-height: 0; }
-.phone__home {
-  flex: 0 0 2.54%;
-  background: #fff;
-  display: grid;
-  place-items: center;
-}
-.phone__home i { width: 34%; height: 28%; min-height: 2px; background: #1b242c; border-radius: 99px; opacity: 0.8; }
-
-/* Tablet (gestão de funcionários) */
-.tablet {
-  position: relative;
-  order: 1;
-  flex: 0 0 27%;
-  background: linear-gradient(160deg, #2c3a48 0%, #0e151c 55%, #1a2430 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 16px;
-  padding: 1%;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 22px 44px rgba(0, 0, 0, 0.5);
-  animation: stage-float 8s ease-in-out -3.5s infinite;
-}
-.tablet::before {
-  content: '';
-  position: absolute;
-  top: 0.9%;
-  left: 50%;
-  width: 3px;
-  height: 3px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #05080b;
-  z-index: 3;
-}
-.tablet__screen {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  aspect-ratio: 768 / 1090;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #fff;
-}
-.tablet__status {
-  flex: 0 0 4.2%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 6%;
-  background: #fff;
-  color: #1b242c;
-  font-family: 'Barlow', sans-serif;
-  font-weight: 700;
-  font-size: clamp(4px, 0.62vw, 7px);
-}
-.tablet__media { position: relative; flex: 1 1 auto; min-height: 0; }
-.tablet__home {
-  flex: 0 0 1.8%;
-  background: #fff;
-  display: grid;
-  place-items: center;
-}
-.tablet__home i { width: 22%; height: 30%; min-height: 1px; background: #1b242c; border-radius: 99px; opacity: 0.8; }
-@media (max-width: 560px) {
-  .tablet { display: none; }
-}
-
-.mock__video,
-.mock__still {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.mock__still { z-index: 0; }
-.mock__video { z-index: 1; }
-
-@keyframes stage-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mock__video { display: none; }
-  .phone, .tablet { animation: none; }
-}
-@media (max-width: 900px) {
-  .stage { max-width: 640px; width: 100%; margin-inline: auto; }
-}
 .pill {
   font-size: 10.5px;
   font-weight: 700;
@@ -1185,70 +942,6 @@ footer {
 .foot-brand, .foot-stack { color: #aebbc7; }
 .history__row--head, .history__row { border-bottom-style: dashed; }
 
-/* Aparelhos flutuantes */
-.stage::before {
-  background:
-    radial-gradient(closest-side at 60% 46%, color-mix(in srgb, var(--glow-steel) 55%, transparent), transparent 72%),
-    radial-gradient(closest-side at 20% 72%, color-mix(in srgb, var(--pitanga) 28%, transparent), transparent 70%);
-  filter: blur(22px);
-  animation: stage-glow 9s ease-in-out infinite;
-}
-.laptop, .phone, .tablet { will-change: transform; }
-.laptop { animation: float-a 7.5s ease-in-out infinite; }
-.phone  { animation: float-b 6s ease-in-out -1.5s infinite; }
-.tablet { animation: float-c 8.5s ease-in-out -4s infinite; }
-.laptop__lid, .phone, .tablet {
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 38px 60px -18px rgba(0, 0, 0, 0.6),
-    0 14px 24px -10px rgba(0, 0, 0, 0.4);
-}
-.laptop::after, .phone::after, .tablet::after {
-  content: '';
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -44px;
-  height: 20px;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent);
-  filter: blur(7px);
-  animation: shadow-pulse 7s ease-in-out infinite;
-}
-.phone::after { animation-duration: 6s; animation-delay: -1.5s; }
-.tablet::after { animation-duration: 8.5s; animation-delay: -4s; }
-.laptop::after { bottom: -48px; left: 4%; right: 4%; }
-
-@keyframes float-a {
-  0%, 100% { transform: translateY(0) rotate(0deg); }
-  50% { transform: translateY(-12px) rotate(-0.4deg); }
-}
-@keyframes float-b {
-  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
-  50% { transform: translateY(-18px) rotate(0.6deg); }
-}
-@keyframes float-c {
-  0%, 100% { transform: translateY(-4px) rotate(1deg); }
-  50% { transform: translateY(-16px) rotate(-0.5deg); }
-}
-@keyframes shadow-pulse {
-  0%, 100% { transform: scaleX(1); opacity: 0.9; }
-  50% { transform: scaleX(0.82); opacity: 0.5; }
-}
-@keyframes stage-glow {
-  0%, 100% { opacity: 0.85; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.05); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .laptop, .phone, .tablet, .stage::before,
-  .laptop::after, .phone::after, .tablet::after { animation: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .laptop, .phone, .tablet, .stage::before,
-  .laptop::after, .phone::after, .tablet::after { animation: none; }
-}
-
 /* Sandbox */
 .sbx {
   background: var(--ink);
@@ -1322,31 +1015,41 @@ footer {
   .hero__meta { flex-wrap: wrap; gap: 18px 22px; }
 }
 
-/* ── Vitrine do hero: operários em campo + aparelhos ───────────────────
-   A foto ocupa o alto (os operários e o tablet ficam livres); notebook e
-   celular se apoiam sobre a base dela, e dois cartões flutuam nas áreas de
-   telhado. As cores quentes dos capacetes conversam com o laranja da marca. */
+/* ── Vitrine do hero: operários em campo + funcionalidades ─────────────
+   A foto fica ao centro e as funcionalidades flutuam como cartões nas
+   bordas, fora dos rostos e do tablet. No celular os cartões deixam de
+   flutuar sobre a foto e viram uma grade logo abaixo dela. */
 .showcase {
   position: relative;
   isolation: isolate;
-  width: calc(100% + 24px);
-  margin-right: -24px;
+  padding: 28px 0;
+}
+/* Brilho suave atrás do conjunto, nos tons da marca. */
+.showcase::before {
+  content: '';
+  position: absolute;
+  inset: -6% -10%;
+  z-index: -2;
+  background:
+    radial-gradient(closest-side at 40% 42%, color-mix(in srgb, var(--glow-steel) 42%, transparent), transparent 74%),
+    radial-gradient(closest-side at 68% 72%, color-mix(in srgb, var(--pitanga) 24%, transparent), transparent 70%);
+  filter: blur(22px);
 }
 .showcase__photo {
   position: relative;
-  width: 90%;
-  margin: 0 0 0 auto;
-  aspect-ratio: 3 / 2;
+  width: 78%;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1.06;
 }
 /* Moldura deslocada atrás da foto, no tom da marca. */
 .showcase__photo::before {
   content: '';
   position: absolute;
-  inset: -18px 22px 22px -18px;
+  inset: -18px 20px 20px -18px;
   z-index: -1;
-  border-radius: 24px;
+  border-radius: 26px;
   background: linear-gradient(150deg,
-    color-mix(in srgb, var(--pitanga) 38%, transparent),
+    color-mix(in srgb, var(--pitanga) 42%, transparent),
     color-mix(in srgb, var(--glow-steel) 22%, transparent) 55%,
     transparent);
 }
@@ -1355,93 +1058,49 @@ footer {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 20px;
+  object-position: 40% 50%;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   filter: saturate(0.92) contrast(1.03);
 }
-/* A base da foto escurece até o fundo do hero, para os aparelhos assentarem. */
-.showcase__photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: linear-gradient(180deg, rgba(6, 11, 16, 0.1) 0%, transparent 30%, transparent 62%, rgba(6, 11, 16, 0.78) 100%);
-}
-
-.showcase .stage {
-  display: block;
-  width: 100%;
-  margin: -19% 0 0;
+.showcase__features {
+  list-style: none;
+  margin: 0;
   padding: 0;
-  aspect-ratio: 2.45 / 1;
-  gap: 0;
-  z-index: 2;
 }
-.showcase .stage::before {
-  inset: 20% -4% -20%;
-  background:
-    radial-gradient(closest-side at 36% 55%, color-mix(in srgb, var(--glow-steel) 46%, transparent), transparent 74%),
-    radial-gradient(closest-side at 78% 70%, color-mix(in srgb, var(--pitanga) 22%, transparent), transparent 70%);
-}
-.showcase .laptop {
-  position: absolute;
-  left: 0;
-  bottom: 4%;
-  width: 62%;
-  flex: none;
-  z-index: 2;
-}
-.showcase .phone {
-  position: absolute;
-  right: 1%;
-  bottom: 2%;
-  width: 17%;
-  flex: none;
-  order: 0;
-  rotate: 4deg;
-  z-index: 3;
-}
-.showcase .laptop::after { bottom: -30px; }
-.showcase .phone::after { bottom: -24px; }
-
 .chip {
   position: absolute;
-  z-index: 3;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 14px 10px 10px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.95);
   color: #17212a;
-  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.6);
   animation: chip-float 7s ease-in-out infinite;
 }
-.chip small { display: block; font-size: 11px; line-height: 1.3; color: #5b6a76; }
-.chip b { display: block; font-size: 13.5px; line-height: 1.3; }
-.chip--air { left: 1%; top: 7%; }
-.chip--team { right: 0; top: 26%; animation-delay: -3.5s; }
+.chip b { display: block; font-size: 13.5px; line-height: 1.3; white-space: nowrap; }
+.chip small { display: block; font-size: 11.5px; line-height: 1.35; color: #55646f; white-space: nowrap; }
 .chip__icon {
-  position: relative;
   flex: none;
-  width: 34px;
-  height: 34px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
+  background: color-mix(in srgb, var(--pitanga) 16%, #fff);
+  color: var(--pitanga);
 }
-/* Marca de conferido desenhada em CSS. */
-.chip__icon::after {
-  content: '';
-  position: absolute;
-  left: 13px;
-  top: 8px;
-  width: 7px;
-  height: 13px;
-  border: solid currentColor;
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(45deg);
-}
-.chip__icon--ok { background: #e2f4ea; color: #1f8a56; }
-.chip__icon--brand { background: color-mix(in srgb, var(--pitanga) 18%, #fff); color: var(--pitanga); }
+.chip--air { left: 0; top: 9%; }
+.chip--list { right: 0; top: 18%; animation-delay: -1.2s; }
+.chip--badge { left: -2%; top: 41%; animation-delay: -2.4s; }
+.chip--sign { right: -2%; top: 51%; animation-delay: -3.6s; }
+.chip--evac { left: 3%; bottom: 8%; animation-delay: -4.8s; }
+.chip--ai { right: 3%; bottom: 3%; animation-delay: -6s; }
+.chip--evac .chip__icon { background: #fde8e8; color: #b42318; }
+.chip--air .chip__icon { background: #e2f4ea; color: #1f8a56; }
 
 @keyframes chip-float {
   0%, 100% { transform: translateY(0); }
@@ -1450,20 +1109,24 @@ footer {
 
 @media (max-width: 900px) {
   .showcase { width: 100%; max-width: 640px; margin-inline: auto; }
-  .showcase .stage { max-width: none; }
 }
-@media (max-width: 560px) {
-  .showcase__photo { width: 96%; margin-inline: auto; }
+@media (max-width: 640px) {
+  .showcase { padding: 14px 0 0; }
+  .showcase__photo { width: 100%; aspect-ratio: 4 / 3.4; }
   .showcase__photo::before { inset: -10px 14px 14px -8px; }
-  .showcase .stage { margin-top: -12%; aspect-ratio: 2.1 / 1; }
-  .showcase .laptop { width: 70%; }
-  .showcase .phone { width: 22%; }
-  .chip { gap: 7px; padding: 7px 10px 7px 7px; border-radius: 11px; }
-  .chip small { font-size: 9px; }
-  .chip b { font-size: 11px; }
-  .chip__icon { width: 26px; height: 26px; border-radius: 8px; }
-  .chip__icon::after { left: 10px; top: 6px; width: 5px; height: 10px; }
-  .chip--team { top: 22%; }
+  .showcase__features {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .chip { position: static; gap: 8px; padding: 9px; animation: none; }
+  .chip b { font-size: 12px; white-space: normal; }
+  .chip small { font-size: 10.5px; white-space: normal; }
+  .chip__icon { width: 30px; height: 30px; }
+}
+@media (max-width: 380px) {
+  .showcase__features { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chip { animation: none; }

@@ -39,56 +39,36 @@
         </div>
       </div>
 
-      <div
-        class="showcase"
-        role="img"
-        aria-label="Operários com capacete conferindo um tablet no galpão, acompanhados do PET Digital: no notebook, o painel do gestor; no celular, o técnico emite uma permissão de entrada e trabalho passo a passo"
-      >
+      <div class="showcase">
         <figure class="showcase__photo">
-          <img src="assets/landing/operarios-tablet.webp" alt="" width="1400" height="928" fetchpriority="high" />
+          <img src="assets/landing/operarios-tablet.webp" alt="Dois operários com capacete conferindo um tablet em um galpão industrial" width="1400" height="928" fetchpriority="high" />
         </figure>
-
-        <div class="chip chip--air" aria-hidden="true">
-          <span class="chip__icon chip__icon--ok"></span>
-          <span><small>Atmosfera monitorada</small><b>Dentro do limite</b></span>
-        </div>
-        <div class="chip chip--team" aria-hidden="true">
-          <span class="chip__icon chip__icon--brand"></span>
-          <span><small>Equipe autorizada</small><b>NR-33 em dia</b></span>
-        </div>
-
-        <div class="stage">
-        <div class="laptop">
-          <div class="laptop__lid">
-            <div class="laptop__screen">
-              <img class="mock__still" src="assets/demo/demo-notebook-poster.jpg" alt="" width="1280" height="800" />
-              <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-notebook-poster.jpg" aria-hidden="true" tabindex="-1">
-                <source src="assets/demo/demo-notebook.webm" type="video/webm" />
-                <source src="assets/demo/demo-notebook.mp4" type="video/mp4" />
-              </video>
-            </div>
-          </div>
-          <div class="laptop__base"></div>
-        </div>
-
-        <div class="phone">
-          <span class="phone__btn phone__btn--l1"></span><span class="phone__btn phone__btn--l2"></span><span class="phone__btn phone__btn--l3"></span><span class="phone__btn phone__btn--r"></span>
-          <div class="phone__screen">
-            <div class="phone__status" aria-hidden="true">
-              <span class="phone__time">09:41</span>
-              <span class="phone__icons"><i></i><i></i><b></b></span>
-            </div>
-            <div class="phone__media">
-            <img class="mock__still" src="assets/demo/demo-celular-poster.jpg" alt="" width="600" height="1298" />
-            <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-celular-poster.jpg" aria-hidden="true" tabindex="-1">
-              <source src="assets/demo/demo-celular.webm" type="video/webm" />
-              <source src="assets/demo/demo-celular.mp4" type="video/mp4" />
-            </video>
-            </div>
-            <div class="phone__home" aria-hidden="true"><i></i></div>
-          </div>
-        </div>
-        </div>
+        <ul class="showcase__features" aria-label="Funcionalidades do PET Digital">
+          <li class="chip chip--air">
+            <span class="chip__icon"><app-icon name="gauge" [size]="18" /></span>
+            <span><b>Atmosfera monitorada</b><small>O₂, CO, H₂S e LEL</small></span>
+          </li>
+          <li class="chip chip--list">
+            <span class="chip__icon"><app-icon name="check" [size]="18" /></span>
+            <span><b>Checklist por norma</b><small>NR-33, NR-35, NR-10 e mais</small></span>
+          </li>
+          <li class="chip chip--badge">
+            <span class="chip__icon"><app-icon name="qr" [size]="18" /></span>
+            <span><b>Crachá em QR</b><small>Equipe validada em campo</small></span>
+          </li>
+          <li class="chip chip--sign">
+            <span class="chip__icon"><app-icon name="fingerprint" [size]="18" /></span>
+            <span><b>Assinatura eletrônica</b><small>Biometria, PIN ou SMS</small></span>
+          </li>
+          <li class="chip chip--evac">
+            <span class="chip__icon"><app-icon name="alert" [size]="18" /></span>
+            <span><b>Alerta de evacuação</b><small>Brigada avisada na hora</small></span>
+          </li>
+          <li class="chip chip--ai">
+            <span class="chip__icon"><app-icon name="sparkles" [size]="18" /></span>
+            <span><b>Análise por IA</b><small>Causas e anomalias no painel</small></span>
+          </li>
+        </ul>
       </div>
     </div>
   </section>
