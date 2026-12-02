@@ -34,6 +34,7 @@ import { WorkPermitSignature } from './work-permit-signatures/entities/work-perm
 import { WorkPermitSignaturesModule } from './work-permit-signatures/work-permit-signatures.module';
 import { ChecklistItem } from './checklist-items/entities/checklist-item.entity';
 import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
+import { LeadsModule } from './leads/leads.module';
 
 @Module({
   imports: [
@@ -103,6 +104,7 @@ import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
     EvacuationModule,
     WorkPermitSignaturesModule,
     ChecklistItemsModule,
+    LeadsModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
