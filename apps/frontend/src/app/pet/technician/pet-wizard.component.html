@@ -192,12 +192,11 @@
               <label>Empresa executante</label>
               <select
                 class="input"
-                [value]="fieldValue('empresa')"
                 (change)="onFieldChange('empresa', $event)"
               >
-                <option value="" disabled selected hidden>Selecione</option>
+                <option value="" disabled [selected]="!fieldValue('empresa')" hidden>Selecione</option>
                 @for (c of companyOptions(); track c) {
-                  <option>{{ c }}</option>
+                  <option [selected]="c === fieldValue('empresa')">{{ c }}</option>
                 }
               </select>
             </div>
@@ -246,12 +245,11 @@
               <label>Local específico</label>
               <select
                 class="input"
-                [value]="fieldValue('local')"
                 (change)="onFieldChange('local', $event)"
               >
-                <option value="" disabled selected hidden>Selecione</option>
+                <option value="" disabled [selected]="!fieldValue('local')" hidden>Selecione</option>
                 @for (l of locationOptions(); track l) {
-                  <option>{{ l }}</option>
+                  <option [selected]="l === fieldValue('local')">{{ l }}</option>
                 }
               </select>
             </div>
