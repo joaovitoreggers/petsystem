@@ -66,6 +66,33 @@ export class PetTechnicianComponent {
   // otimista (true) para não piscar a UI antes da resposta chegar.
   readonly biometricSupported = signal(true);
 
+  // Identidade exibida na home vem da sessão — antes era um nome fixo.
+  readonly userName = computed(() => this.state.session()?.user.name ?? '');
+  readonly userInitials = computed(() =>
+    this.userName()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join(''),
+  );
+  readonly userRole = computed(() => {
+    const role = this.state.session()?.user.role ?? '';
+    const labels: Record<string, string> = {
+      'platform-admin': 'Administrador da plataforma',
+      admin: 'Administrador',
+      gestor: 'Gestor SESMT',
+      tecnico: 'Técnico de segurança',
+      porteiro: 'Portaria',
+      operador: 'Operador',
+    };
+    return labels[role] ?? role;
+  });
+  readonly homeKicker = computed(() => {
+    const user = this.state.session()?.user;
+    return user?.branchName ? `Unidade ${user.branchName}` : (user?.companyGroupName ?? 'PET Digital');
+  });
+
   constructor(readonly state: PetStateService) {
     platformAuthenticatorIsAvailable()
       .then((available) => this.biometricSupported.set(available))

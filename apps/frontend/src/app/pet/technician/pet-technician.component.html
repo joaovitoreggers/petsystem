@@ -212,15 +212,13 @@
       @case ('home') {
         <div class="screen screen--home">
           <div class="home__header">
-            <div class="home__kicker">Unidade Matelândia · Turno A</div>
+            <div class="home__kicker">{{ homeKicker() }}</div>
             <div class="home__title">Permissões de entrada e trabalho</div>
             <div class="home__user">
-              <div class="home__avatar">BG</div>
+              <div class="home__avatar">{{ userInitials() }}</div>
               <div>
-                <div class="home__user-name">Bárbara M. Garlini</div>
-                <div class="home__user-role">
-                  Téc. Segurança do Trabalho · mat. 03177
-                </div>
+                <div class="home__user-name">{{ userName() }}</div>
+                <div class="home__user-role">{{ userRole() }}</div>
               </div>
               <button
                 type="button"

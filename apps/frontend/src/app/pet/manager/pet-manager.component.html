@@ -475,7 +475,7 @@
       <div class="dialog ai-dialog" (click)="$event.stopPropagation()">
         <div class="ai-dialog__letterhead">
           <div class="ai-dialog__letterhead-kicker">
-            Lar Cooperativa Agroindustrial · SESMT
+            {{ state.session()?.user?.companyGroupName ?? 'SESMT' }} · SESMT
           </div>
           <div class="dialog-title">Análise de IA — causas e anomalias</div>
           @if (aiGeneratedAt()) {
@@ -788,7 +788,7 @@
         />
         <div class="report__head-main">
           <div class="section-kicker">
-            Lar Cooperativa Agroindustrial · SESMT
+            {{ state.session()?.user?.companyGroupName ?? 'SESMT' }} · SESMT
           </div>
           <h2 class="report__title">
             Relatório de Permissões de Entrada e Trabalho

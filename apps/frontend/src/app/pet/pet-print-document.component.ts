@@ -1,5 +1,6 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { PetStateService } from './pet-state.service';
 import {
   ChecklistAnswer,
   GAS_LIMITS,
@@ -92,6 +93,8 @@ const SIGNATURE_LIFECYCLE_LABEL: Record<SignatureLifecycleEvent, string> = {
   styleUrls: ['./pet-print-document.component.scss', './manager/pet-report.scss'],
 })
 export class PetPrintDocumentComponent {
+  protected readonly state = inject(PetStateService);
+
   @Input({ required: true }) pet!: Pet;
   @Input({ required: true }) signatures!: WorkPermitSignature[];
 

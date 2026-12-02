@@ -28,7 +28,7 @@ export class PetLandingComponent implements AfterViewInit, OnDestroy {
     if (typeof IntersectionObserver === 'undefined') return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const targets = this.host.nativeElement.querySelectorAll<HTMLElement>(
-      '.section-head, .compare, .step, .feature, .panel-mock, .occurrence-card, .sec-statement, .compliance-card, .cta',
+      '.section-head, .compare, .step, .feature, .panel-mock, .sbx, .occurrence-card, .sec-statement, .compliance-card, .cta',
     );
     this.revealObserver = new IntersectionObserver(
       (entries) => {
