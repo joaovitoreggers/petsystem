@@ -35,7 +35,7 @@ export class EmployeesService {
   ) {}
 
   async findAll(scope?: TenantScope): Promise<Employee[]> {
-    const employees = await this.employeeRepository.findAll();
+    const employees = await this.employeeRepository.findAll(scope);
     return filterOwnedByScope(employees, scope);
   }
 

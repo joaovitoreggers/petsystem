@@ -95,3 +95,12 @@ export function tenantWhere(
     ? { companyGroupId: scope.companyGroupId, branchId: scope.branchId }
     : { companyGroupId: scope.companyGroupId };
 }
+
+/**
+ * Filial imposta pelo escopo: quem está preso a uma filial (não é
+ * platform-admin) só cria registros nela, independente do que vier no corpo
+ * da requisição ou no texto livre `unit`.
+ */
+export function restrictedBranchId(scope: TenantScope | undefined): string | null {
+  return scope && scope.role !== 'platform-admin' && scope.branchId ? scope.branchId : null;
+}

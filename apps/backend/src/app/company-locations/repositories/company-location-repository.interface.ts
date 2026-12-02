@@ -1,3 +1,4 @@
+import { TenantScope } from '../../auth/tenant-scope';
 import { CompanyLocation } from '../entities/company-location.entity';
 
 export interface CreateCompanyLocationData {
@@ -22,7 +23,7 @@ export interface UpdateCompanyLocationData {
  * modules go through CompanyLocationsService.
  */
 export interface ICompanyLocationRepository {
-  findAll(): Promise<CompanyLocation[]>;
+  findAll(scope?: TenantScope): Promise<CompanyLocation[]>;
   findById(id: string): Promise<CompanyLocation | null>;
   create(data: CreateCompanyLocationData): Promise<CompanyLocation>;
   update(id: string, data: UpdateCompanyLocationData): Promise<CompanyLocation | null>;

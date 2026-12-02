@@ -1,3 +1,4 @@
+import { TenantScope } from '../../auth/tenant-scope';
 import { Employee } from '../entities/employee.entity';
 
 export interface CreateEmployeeData {
@@ -24,7 +25,7 @@ export interface UpdateEmployeeData {
  * EmployeesService.
  */
 export interface IEmployeeRepository {
-  findAll(): Promise<Employee[]>;
+  findAll(scope?: TenantScope): Promise<Employee[]>;
   findById(id: string): Promise<Employee | null>;
   create(data: CreateEmployeeData): Promise<Employee>;
   update(id: string, data: UpdateEmployeeData): Promise<Employee | null>;

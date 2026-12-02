@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ChecklistItem } from '../checklist-items/entities/checklist-item.entity';
+import { CompanyLocation } from '../company-locations/entities/company-location.entity';
+import { EmergencyContact } from '../emergency-contacts/entities/emergency-contact.entity';
+import { EvacuationAlert } from '../evacuation/entities/evacuation-alert.entity';
+import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { Employee } from '../employees/entities/employee.entity';
 import { TeamMember } from '../team-members/entities/team-member.entity';
 import { User } from '../users/entities/user.entity';
@@ -22,7 +27,19 @@ import { TenancyReferenceGuardService } from './tenancy-reference-guard.service'
   // TenancyReferenceGuardService checar vínculos antes de excluir um
   // grupo/filial — ver o comentário lá. Não cria um ciclo porque esses
   // módulos é que importam TenancyModule, nunca o contrário.
-  imports: [TypeOrmModule.forFeature([CompanyGroup, Branch, User, TeamMember, WorkPermit, Employee])],
+  imports: [TypeOrmModule.forFeature([
+      CompanyGroup,
+      Branch,
+      User,
+      TeamMember,
+      WorkPermit,
+      Employee,
+      CompanyLocation,
+      EmergencyContact,
+      ChecklistItem,
+      EvacuationAlert,
+      WorkPermitSignature,
+    ])],
   controllers: [CompanyGroupsController, BranchesController],
   providers: [
     { provide: COMPANY_GROUP_REPOSITORY, useClass: CompanyGroupRepository },

@@ -221,6 +221,7 @@ describe('WorkPermitsService', () => {
       expect(workPermitSignaturesService.linkDraftToWorkPermit).toHaveBeenCalledWith(
         'draft-1',
         'PET-2026-0777',
+        scope.companyGroupId,
       );
     });
 

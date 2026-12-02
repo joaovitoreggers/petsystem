@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
  * Filial/unidade dentro de um grupo de empresas (ex.: Matelândia, dentro do
@@ -7,6 +7,7 @@ import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
  * continua existindo para não quebrar o front-end atual.
  */
 @Entity('branches')
+@Index('uq_branches_group_name', ['companyGroupId', 'name'], { unique: true })
 export class Branch {
   @PrimaryColumn('uuid')
   id!: string;

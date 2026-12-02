@@ -15,6 +15,7 @@ describe('CompanyGroupsService', () => {
 
   beforeEach(() => {
     repository = { findAll: jest.fn(), findById: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() };
+    repository.findAll.mockResolvedValue([]);
     referenceGuard = { companyGroupHasReferences: jest.fn().mockResolvedValue(false) };
     service = new CompanyGroupsService(
       repository,

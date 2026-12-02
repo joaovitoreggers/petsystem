@@ -36,7 +36,7 @@ export interface IWorkPermitSignatureRepository {
   create(data: CreateWorkPermitSignatureData): Promise<WorkPermitSignature>;
   findByDraftId(draftId: string): Promise<WorkPermitSignature[]>;
   findByWorkPermitId(workPermitId: string): Promise<WorkPermitSignature[]>;
-  linkDraftToWorkPermit(draftId: string, workPermitId: string): Promise<void>;
+  linkDraftToWorkPermit(draftId: string, workPermitId: string, companyGroupId?: string | null): Promise<void>;
 }
 
 export const WORK_PERMIT_SIGNATURE_REPOSITORY = Symbol('WORK_PERMIT_SIGNATURE_REPOSITORY');

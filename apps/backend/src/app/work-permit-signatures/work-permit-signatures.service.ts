@@ -421,8 +421,12 @@ export class WorkPermitSignaturesService {
     return signatures;
   }
 
-  async linkDraftToWorkPermit(draftId: string, workPermitId: string): Promise<void> {
-    await this.repository.linkDraftToWorkPermit(draftId, workPermitId);
+  async linkDraftToWorkPermit(
+    draftId: string,
+    workPermitId: string,
+    companyGroupId?: string | null,
+  ): Promise<void> {
+    await this.repository.linkDraftToWorkPermit(draftId, workPermitId, companyGroupId);
   }
 
   /**

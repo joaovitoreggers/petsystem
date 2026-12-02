@@ -22,6 +22,7 @@ describe('BranchesService', () => {
       update: jest.fn(),
       delete: jest.fn(),
     };
+    repository.findByCompanyGroup.mockResolvedValue([]);
     referenceGuard = { branchHasReferences: jest.fn().mockResolvedValue(false) };
     service = new BranchesService(repository, referenceGuard as unknown as TenancyReferenceGuardService);
   });
@@ -79,6 +80,7 @@ describe('BranchesService', () => {
 
   describe('update', () => {
     it('renames the branch', async () => {
+      repository.findById.mockResolvedValue(branch({}));
       repository.update.mockResolvedValue(branch({ name: 'Novo Nome' }));
 
       await expect(service.update('b1', { name: 'Novo Nome' })).resolves.toMatchObject({
@@ -117,6 +119,14 @@ describe('BranchesService', () => {
       await service.delete('b1');
 
       expect(repository.delete).toHaveBeenCalledWith('b1');
+    });
+  });
+
+  describe('unique names', () => {
+    it('rejects a duplicate branch name in the same group, ignoring case', async () => {
+      repository.findByCompanyGroup.mockResolvedValue([{ id: 'b1', companyGroupId: 'g1', name: 'Matriz' } as never]);
+      await expect(service.create({ companyGroupId: 'g1', name: ' matriz ' })).rejects.toThrow(ConflictException);
+      expect(repository.create).not.toHaveBeenCalled();
     });
   });
 });

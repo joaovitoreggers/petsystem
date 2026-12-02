@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { User } from './entities/user.entity';
 import { IUserRepository } from './repositories/user-repository.interface';
 import { UsersService } from './users.service';
@@ -316,6 +316,85 @@ describe('UsersService', () => {
       const result = await service.findAll({ role: 'gestor', companyGroupId: GROUP_ID, branchId: null });
 
       expect(result.map((u: User) => u.id)).toEqual(['1', '2']);
+    });
+  });
+
+  describe('role hierarchy', () => {
+    const gestor = { role: 'gestor', companyGroupId: GROUP_ID, branchId: null };
+    const admin = { role: 'admin', companyGroupId: GROUP_ID, branchId: null };
+
+    it('does not let a gestor create a platform-admin', async () => {
+      repository.findByEmail.mockResolvedValue(null);
+      await expect(
+        service.create({ name: 'x', email: 'x@x.com', password: '123456', role: 'platform-admin' }, gestor),
+      ).rejects.toThrow(ForbiddenException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('does not let an admin create a platform-admin', async () => {
+      repository.findByEmail.mockResolvedValue(null);
+      await expect(
+        service.create({ name: 'x', email: 'x@x.com', password: '123456', role: 'platform-admin' }, admin),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('does not let a gestor create an admin', async () => {
+      repository.findByEmail.mockResolvedValue(null);
+      await expect(
+        service.create({ name: 'x', email: 'x@x.com', password: '123456', role: 'admin' }, gestor),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('does not let a gestor promote someone to admin', async () => {
+      repository.findById.mockResolvedValue(user({ role: 'tecnico' }));
+      await expect(service.update('id', { role: 'admin' }, gestor)).rejects.toThrow(ForbiddenException);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('does not let a gestor edit or delete an admin', async () => {
+      repository.findById.mockResolvedValue(user({ role: 'admin' }));
+      await expect(service.update('id', { name: 'x' }, gestor)).rejects.toThrow(ForbiddenException);
+      await expect(service.delete('id', gestor)).rejects.toThrow(ForbiddenException);
+    });
+
+    it('does not let an admin edit a platform-admin', async () => {
+      repository.findById.mockResolvedValue(user({ role: 'platform-admin', companyGroupId: null }));
+      await expect(service.update('id', { password: 'novasenha' }, admin)).rejects.toThrow();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('lets platform-admin create another platform-admin', async () => {
+      repository.findByEmail.mockResolvedValue(null);
+      repository.create.mockResolvedValue(user({ role: 'platform-admin' }));
+      await service.create(
+        { name: 'x', email: 'x@x.com', password: '123456', role: 'platform-admin' },
+        { role: 'platform-admin', companyGroupId: null, branchId: null },
+      );
+      expect(repository.create).toHaveBeenCalled();
+    });
+  });
+
+  describe('branch validation', () => {
+    it('forces a branch-restricted creator to use their own branch', async () => {
+      repository.findByEmail.mockResolvedValue(null);
+      repository.create.mockResolvedValue(user({}));
+      await service.create(
+        { name: 'x', email: 'x@x.com', password: '123456', role: 'tecnico', branchId: 'other-branch' },
+        { role: 'gestor', companyGroupId: GROUP_ID, branchId: 'my-branch' },
+      );
+      expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ branchId: 'my-branch' }));
+    });
+
+    it('rejects a branch that belongs to another company group', async () => {
+      const branchRepo = { findOne: jest.fn().mockResolvedValue({ id: 'b1', companyGroupId: 'other-group' }) };
+      const svc = new UsersService(repository, branchRepo as never);
+      repository.findByEmail.mockResolvedValue(null);
+      await expect(
+        svc.create(
+          { name: 'x', email: 'x@x.com', password: '123456', role: 'tecnico', branchId: 'b1' },
+          { role: 'gestor', companyGroupId: GROUP_ID, branchId: null },
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });

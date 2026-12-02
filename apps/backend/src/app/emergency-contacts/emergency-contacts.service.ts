@@ -28,7 +28,7 @@ export class EmergencyContactsService {
   ) {}
 
   async findAll(scope?: TenantScope): Promise<EmergencyContact[]> {
-    const contacts = await this.emergencyContactRepository.findAll();
+    const contacts = await this.emergencyContactRepository.findAll(scope);
     return filterOwnedByScope(contacts, scope);
   }
 

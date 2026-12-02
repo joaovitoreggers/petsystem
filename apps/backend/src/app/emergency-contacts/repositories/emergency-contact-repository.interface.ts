@@ -1,3 +1,4 @@
+import { TenantScope } from '../../auth/tenant-scope';
 import { EmergencyContact } from '../entities/emergency-contact.entity';
 
 export interface CreateEmergencyContactData {
@@ -18,7 +19,7 @@ export interface UpdateEmergencyContactData {
  * modules go through EmergencyContactsService.
  */
 export interface IEmergencyContactRepository {
-  findAll(): Promise<EmergencyContact[]>;
+  findAll(scope?: TenantScope): Promise<EmergencyContact[]>;
   findById(id: string): Promise<EmergencyContact | null>;
   create(data: CreateEmergencyContactData): Promise<EmergencyContact>;
   update(id: string, data: UpdateEmergencyContactData): Promise<EmergencyContact | null>;

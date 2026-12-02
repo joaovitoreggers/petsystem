@@ -6,6 +6,13 @@ import {
 } from './repositories/branch-repository.interface';
 import { TenancyReferenceGuardService } from './tenancy-reference-guard.service';
 
+// 23505 = unique_violation: outro cadastro com o mesmo nome passou entre a
+// checagem (sem diferenciar maiúsculas) e o insert/update.
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; driverError?: { code?: string } };
+  return e?.code === '23505' || e?.driverError?.code === '23505';
+}
+
 export interface CreateBranchInput {
   companyGroupId: string;
   name: string;
@@ -62,12 +69,42 @@ export class BranchesService {
     );
   }
 
-  create(data: CreateBranchInput): Promise<Branch> {
-    return this.branchRepository.create(data);
+  // Nome de filial é único (sem diferenciar maiúsculas) dentro do grupo: o
+  // cadastro de PETs/funcionários resolve a filial pelo nome em texto livre,
+  // então duas iguais tornariam essa resolução ambígua.
+  private async assertNameAvailable(companyGroupId: string, name: string, ignoreId?: string): Promise<void> {
+    const existing = await this.findByCompanyGroupAndName(companyGroupId, name);
+    if (existing && existing.id !== ignoreId) {
+      throw new ConflictException('Já existe uma filial com esse nome neste grupo de empresas');
+    }
+  }
+
+  async create(data: CreateBranchInput): Promise<Branch> {
+    await this.assertNameAvailable(data.companyGroupId, data.name);
+    try {
+      return await this.branchRepository.create({ ...data, name: data.name.trim() });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException('Já existe uma filial com esse nome neste grupo de empresas');
+      }
+      throw err;
+    }
   }
 
   async update(id: string, data: UpdateBranchInput): Promise<Branch> {
-    const updated = await this.branchRepository.update(id, data);
+    if (data.name !== undefined) {
+      const current = await this.getByIdOrFail(id);
+      await this.assertNameAvailable(current.companyGroupId, data.name, id);
+    }
+    let updated: Branch | null;
+    try {
+      updated = await this.branchRepository.update(id, data.name !== undefined ? { ...data, name: data.name.trim() } : data);
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException('Já existe uma filial com esse nome neste grupo de empresas');
+      }
+      throw err;
+    }
     if (!updated) {
       throw new NotFoundException('Filial não encontrada');
     }

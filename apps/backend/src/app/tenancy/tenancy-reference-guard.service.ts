@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ChecklistItem } from '../checklist-items/entities/checklist-item.entity';
+import { CompanyLocation } from '../company-locations/entities/company-location.entity';
+import { EmergencyContact } from '../emergency-contacts/entities/emergency-contact.entity';
+import { EvacuationAlert } from '../evacuation/entities/evacuation-alert.entity';
+import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { Employee } from '../employees/entities/employee.entity';
 import { TeamMember } from '../team-members/entities/team-member.entity';
 import { User } from '../users/entities/user.entity';
@@ -23,6 +28,11 @@ export class TenancyReferenceGuardService {
     @InjectRepository(WorkPermit) private readonly workPermits: Repository<WorkPermit>,
     @InjectRepository(Employee) private readonly employees: Repository<Employee>,
     @InjectRepository(Branch) private readonly branches: Repository<Branch>,
+    @InjectRepository(CompanyLocation) private readonly locations: Repository<CompanyLocation>,
+    @InjectRepository(EmergencyContact) private readonly contacts: Repository<EmergencyContact>,
+    @InjectRepository(ChecklistItem) private readonly checklistItems: Repository<ChecklistItem>,
+    @InjectRepository(EvacuationAlert) private readonly alerts: Repository<EvacuationAlert>,
+    @InjectRepository(WorkPermitSignature) private readonly signatures: Repository<WorkPermitSignature>,
   ) {}
 
   async companyGroupHasReferences(companyGroupId: string): Promise<boolean> {
@@ -32,6 +42,11 @@ export class TenancyReferenceGuardService {
       this.teamMembers.count({ where: { companyGroupId } }),
       this.workPermits.count({ where: { companyGroupId } }),
       this.employees.count({ where: { companyGroupId } }),
+      this.locations.count({ where: { companyGroupId } }),
+      this.contacts.count({ where: { companyGroupId } }),
+      this.checklistItems.count({ where: { companyGroupId } }),
+      this.alerts.count({ where: { companyGroupId } }),
+      this.signatures.count({ where: { companyGroupId } }),
     ]);
     return counts.some((count) => count > 0);
   }
@@ -42,6 +57,11 @@ export class TenancyReferenceGuardService {
       this.teamMembers.count({ where: { branchId } }),
       this.workPermits.count({ where: { branchId } }),
       this.employees.count({ where: { branchId } }),
+      this.locations.count({ where: { branchId } }),
+      this.contacts.count({ where: { branchId } }),
+      this.checklistItems.count({ where: { branchId } }),
+      this.alerts.count({ where: { branchId } }),
+      this.signatures.count({ where: { branchId } }),
     ]);
     return counts.some((count) => count > 0);
   }

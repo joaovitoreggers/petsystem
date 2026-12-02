@@ -2,12 +2,18 @@ import {
   BadRequestException,
   ConflictException,
   Inject,
+  ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { Repository } from 'typeorm';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
+import { Branch } from '../tenancy/entities/branch.entity';
 import { User } from './entities/user.entity';
+import { UserSessionCache } from './user-session-cache';
 import {
   IUserRepository,
   USER_REPOSITORY,
@@ -15,6 +21,31 @@ import {
 
 const SALT_ROUNDS = 10;
 const NOT_FOUND_MESSAGE = 'Usuário não encontrado';
+
+// Hierarquia de papéis: ninguém atribui, edita ou exclui um papel acima do
+// próprio (um gestor não vira admin nem derruba um admin; só o platform-admin
+// cria outro platform-admin).
+const ROLE_RANK: Record<string, number> = {
+  'platform-admin': 100,
+  admin: 50,
+  gestor: 40,
+  tecnico: 10,
+  porteiro: 10,
+  operador: 10,
+};
+
+function rankOf(role: string): number {
+  return ROLE_RANK[role] ?? 0;
+}
+
+function assertCanManageRole(scope: TenantScope | undefined, targetRole: string): void {
+  if (!scope) {
+    return; // seed/uso interno
+  }
+  if (rankOf(targetRole) > rankOf(scope.role)) {
+    throw new ForbiddenException('Você não pode gerenciar um usuário com papel superior ao seu');
+  }
+}
 
 export interface CreateUserInput {
   name: string;
@@ -45,10 +76,24 @@ export class UsersService {
   constructor(
     @Inject(USER_REPOSITORY)
     private readonly userRepository: IUserRepository,
+    @Optional()
+    @InjectRepository(Branch)
+    private readonly branchRepository?: Repository<Branch>,
+    @Optional() private readonly sessionCache?: UserSessionCache,
   ) {}
 
+  private async assertBranchInGroup(branchId: string | null, companyGroupId: string | null): Promise<void> {
+    if (!branchId || !this.branchRepository) {
+      return;
+    }
+    const branch = await this.branchRepository.findOne({ where: { id: branchId } });
+    if (!branch || branch.companyGroupId !== companyGroupId) {
+      throw new BadRequestException('A filial informada não pertence ao grupo de empresas do usuário');
+    }
+  }
+
   async findAll(scope?: TenantScope): Promise<User[]> {
-    const users = await this.userRepository.findAll();
+    const users = await this.userRepository.findAll(scope);
     return filterOwnedByScope(users, scope);
   }
 
@@ -75,7 +120,9 @@ export class UsersService {
       throw new ConflictException('Este email já está em uso');
     }
 
+    assertCanManageRole(scope, data.role);
     const { companyGroupId, branchId } = resolveTenancy(data.role, data.companyGroupId, data.branchId, scope);
+    await this.assertBranchInGroup(branchId, companyGroupId);
 
     const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
     return this.userRepository.create({
@@ -95,6 +142,10 @@ export class UsersService {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    assertCanManageRole(scope, current.role);
+    if (data.role !== undefined) {
+      assertCanManageRole(scope, data.role);
+    }
 
     if (data.email !== undefined) {
       const existing = await this.userRepository.findByEmail(data.email);
@@ -110,6 +161,7 @@ export class UsersService {
       data.branchId !== undefined ? data.branchId : current.branchId ?? undefined,
       scope,
     );
+    await this.assertBranchInGroup(branchId, companyGroupId);
 
     const passwordHash = data.password
       ? await bcrypt.hash(data.password, SALT_ROUNDS)
@@ -125,6 +177,7 @@ export class UsersService {
       branchId,
     });
 
+    this.sessionCache?.invalidate(id);
     if (!updated) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
@@ -137,8 +190,10 @@ export class UsersService {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    assertCanManageRole(scope, current.role);
 
     const deleted = await this.userRepository.delete(id);
+    this.sessionCache?.invalidate(id);
     if (!deleted) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
@@ -183,5 +238,10 @@ function resolveTenancy(
       'Informe o grupo de empresas para este usuário',
     );
   }
-  return { companyGroupId, branchId: requestedBranchId ?? null };
+  // Ator restrito a uma filial só cadastra/edita usuários da própria filial.
+  const branchId =
+    scope && scope.role !== 'platform-admin' && scope.branchId
+      ? scope.branchId
+      : requestedBranchId ?? null;
+  return { companyGroupId, branchId };
 }

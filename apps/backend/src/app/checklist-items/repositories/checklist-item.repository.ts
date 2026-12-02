@@ -1,3 +1,4 @@
+import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -15,8 +16,8 @@ export class ChecklistItemRepository implements IChecklistItemRepository {
     private readonly repository: Repository<ChecklistItem>,
   ) {}
 
-  findAll(): Promise<ChecklistItem[]> {
-    return this.repository.find({ order: { createdAt: 'ASC' } });
+  findAll(scope?: TenantScope): Promise<ChecklistItem[]> {
+    return this.repository.find({ where: tenantWhere(scope), order: { createdAt: 'ASC' } });
   }
 
   findById(id: string): Promise<ChecklistItem | null> {

@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { TenantScope } from '../auth/tenant-scope';
 import { EmergencyContactsService } from '../emergency-contacts/emergency-contacts.service';
 import { WorkPermit } from '../work-permits/entities/work-permit.entity';
@@ -32,6 +32,13 @@ export class EvacuationService {
   ) {}
 
   async trigger(workPermitId: string | null, scope: TenantScope): Promise<TriggerEvacuationResult> {
+    // Sem grupo (platform-admin) a brigada seria a de TODOS os tenants: o
+    // alerta notificaria contatos de empresas que nada têm a ver com ele.
+    if (!scope.companyGroupId) {
+      throw new BadRequestException(
+        'Acione a evacuação com um usuário vinculado a um grupo de empresas',
+      );
+    }
     const permit = workPermitId
       ? await this.workPermitsService.findById(workPermitId, scope)
       : null;

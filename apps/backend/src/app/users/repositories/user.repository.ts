@@ -1,3 +1,4 @@
+import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { randomUUID } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,8 +17,8 @@ export class UserRepository implements IUserRepository {
     private readonly repository: Repository<User>,
   ) {}
 
-  findAll(): Promise<User[]> {
-    return this.repository.find({ order: { name: 'ASC' } });
+  findAll(scope?: TenantScope): Promise<User[]> {
+    return this.repository.find({ where: tenantWhere(scope), order: { name: 'ASC' } });
   }
 
   findById(id: string): Promise<User | null> {

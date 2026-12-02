@@ -889,4 +889,113 @@ describe('Multi-tenancy (integration)', () => {
         .expect(404);
     });
   });
+
+  describe('endurecimento: hierarquia de papéis, sessão e nomes', () => {
+    const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+    async function createGroup(name: string) {
+      const res = await request(app.getHttpServer())
+        .post('/api/company-groups')
+        .set(auth(platformAdminToken))
+        .send({ name })
+        .expect(201);
+      return res.body.id as string;
+    }
+
+    async function createUser(label: string, role: string, companyGroupId: string, branchId?: string) {
+      const res = await request(app.getHttpServer())
+        .post('/api/users')
+        .set(auth(platformAdminToken))
+        .send({ name: label, email: email(label), password: 'senha123', role, companyGroupId, branchId })
+        .expect(201);
+      return res.body.id as string;
+    }
+
+    it('a gestor cannot create a platform-admin nor an admin', async () => {
+      const groupId = await createGroup(`Hier ${uniqueSuffix}`);
+      await createUser('hier-gestor', 'gestor', groupId);
+      const { accessToken } = await login(email('hier-gestor'));
+
+      for (const role of ['platform-admin', 'admin']) {
+        await request(app.getHttpServer())
+          .post('/api/users')
+          .set(auth(accessToken))
+          .send({ name: 'Intruso', email: email(`intruso-${role}`), password: 'senha123', role })
+          .expect(403);
+      }
+    });
+
+    it('a gestor cannot edit or delete an admin of the same group', async () => {
+      const groupId = await createGroup(`Hier2 ${uniqueSuffix}`);
+      const adminId = await createUser('hier2-admin', 'admin', groupId);
+      await createUser('hier2-gestor', 'gestor', groupId);
+      const { accessToken } = await login(email('hier2-gestor'));
+
+      await request(app.getHttpServer())
+        .patch(`/api/users/${adminId}`)
+        .set(auth(accessToken))
+        .send({ password: 'trocada123' })
+        .expect(403);
+      await request(app.getHttpServer()).delete(`/api/users/${adminId}`).set(auth(accessToken)).expect(403);
+    });
+
+    it('rejects a user branch that belongs to another group', async () => {
+      const groupA = await createGroup(`BrA ${uniqueSuffix}`);
+      const groupB = await createGroup(`BrB ${uniqueSuffix}`);
+      const branch = await request(app.getHttpServer())
+        .post(`/api/company-groups/${groupB}/branches`)
+        .set(auth(platformAdminToken))
+        .send({ name: 'Filial B' })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/api/users')
+        .set(auth(platformAdminToken))
+        .send({
+          name: 'x',
+          email: email('cross-branch'),
+          password: 'senha123',
+          role: 'tecnico',
+          companyGroupId: groupA,
+          branchId: branch.body.id,
+        })
+        .expect(400);
+    });
+
+    it('invalidates the token of a deleted user immediately (cache is invalidated on delete)', async () => {
+      const groupId = await createGroup(`Del ${uniqueSuffix}`);
+      const userId = await createUser('del-user', 'tecnico', groupId);
+      const { accessToken } = await login(email('del-user'));
+      await request(app.getHttpServer()).get('/api/work-permits').set(auth(accessToken)).expect(200);
+
+      await request(app.getHttpServer()).delete(`/api/users/${userId}`).set(auth(platformAdminToken)).expect(204);
+
+      await request(app.getHttpServer()).get('/api/work-permits').set(auth(accessToken)).expect(401);
+    });
+
+    it('rejects duplicate group names and duplicate branch names in a group', async () => {
+      const name = `Dup ${uniqueSuffix}`;
+      const groupId = await createGroup(name);
+      await request(app.getHttpServer())
+        .post('/api/company-groups')
+        .set(auth(platformAdminToken))
+        .send({ name: name.toUpperCase() })
+        .expect(409);
+
+      await request(app.getHttpServer())
+        .post(`/api/company-groups/${groupId}/branches`)
+        .set(auth(platformAdminToken))
+        .send({ name: 'Matriz' })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/company-groups/${groupId}/branches`)
+        .set(auth(platformAdminToken))
+        .send({ name: 'matriz' })
+        .expect(409);
+    });
+
+    it('refuses to trigger an evacuation without a company group (platform-admin)', async () => {
+      await request(app.getHttpServer()).post('/api/evacuation/trigger').set(auth(platformAdminToken)).send({}).expect(400);
+    });
+  });
 });

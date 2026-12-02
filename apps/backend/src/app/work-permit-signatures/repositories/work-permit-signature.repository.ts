@@ -47,7 +47,15 @@ export class WorkPermitSignatureRepository implements IWorkPermitSignatureReposi
     return this.repository.find({ where: { workPermitId }, order: { signedAt: 'ASC' } });
   }
 
-  async linkDraftToWorkPermit(draftId: string, workPermitId: string): Promise<void> {
-    await this.repository.update({ draftId }, { workPermitId });
+  async linkDraftToWorkPermit(
+    draftId: string,
+    workPermitId: string,
+    companyGroupId?: string | null,
+  ): Promise<void> {
+    // Escopado ao tenant da PET: um draftId de outro grupo nunca é vinculado.
+    await this.repository.update(
+      companyGroupId ? { draftId, companyGroupId } : { draftId },
+      { workPermitId },
+    );
   }
 }

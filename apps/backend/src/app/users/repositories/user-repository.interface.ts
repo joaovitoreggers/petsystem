@@ -1,3 +1,4 @@
+import { TenantScope } from '../../auth/tenant-scope';
 import { User } from '../entities/user.entity';
 
 export interface CreateUserData {
@@ -25,7 +26,7 @@ export interface UpdateUserData {
  * Only UsersModule may depend on this token; other modules go through UsersService.
  */
 export interface IUserRepository {
-  findAll(): Promise<User[]>;
+  findAll(scope?: TenantScope): Promise<User[]>;
   findById(id: string): Promise<User | null>;
   findByEmail(email: string): Promise<User | null>;
   create(data: CreateUserData): Promise<User>;

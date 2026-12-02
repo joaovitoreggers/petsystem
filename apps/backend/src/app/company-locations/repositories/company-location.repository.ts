@@ -1,3 +1,4 @@
+import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -15,8 +16,8 @@ export class CompanyLocationRepository implements ICompanyLocationRepository {
     private readonly repository: Repository<CompanyLocation>,
   ) {}
 
-  findAll(): Promise<CompanyLocation[]> {
-    return this.repository.find({ order: { name: 'ASC' } });
+  findAll(scope?: TenantScope): Promise<CompanyLocation[]> {
+    return this.repository.find({ where: tenantWhere(scope), order: { name: 'ASC' } });
   }
 
   findById(id: string): Promise<CompanyLocation | null> {
