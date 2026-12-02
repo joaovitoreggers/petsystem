@@ -41,7 +41,7 @@ export class LeadsService {
     const port = Number(config.get<string>('SMTP_PORT', '587'));
     const user = config.get<string>('SMTP_USER');
     const pass = config.get<string>('SMTP_PASS');
-    this.to = config.get<string>('LEADS_TO_EMAIL') || 'contato@pitantech.com.br';
+    this.to = config.get<string>('LEADS_TO_EMAIL') || 'contato@pitantech.com';
     this.from = config.get<string>('SMTP_FROM') || user || this.to;
     const secureFlag = config.get<string>('SMTP_SECURE');
     this.transport = host
