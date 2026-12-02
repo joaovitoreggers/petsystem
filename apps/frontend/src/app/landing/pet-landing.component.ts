@@ -1,9 +1,5 @@
-import { Component, OnDestroy, signal } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-
-function formatClock(): string {
-  return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-}
 
 const WHATSAPP_NUMBER = '5545999894283';
 const WHATSAPP_MESSAGE = 'Olá! Vim pelo site do PET Digital e gostaria de agendar uma demonstração.';
@@ -22,13 +18,38 @@ const WHATSAPP_MESSAGE = 'Olá! Vim pelo site do PET Digital e gostaria de agend
   templateUrl: './pet-landing.component.html',
   styleUrl: './pet-landing.component.scss',
 })
-export class PetLandingComponent implements OnDestroy {
-  readonly clockText = signal(formatClock());
+export class PetLandingComponent implements AfterViewInit, OnDestroy {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private revealObserver?: IntersectionObserver;
   readonly whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(WHATSAPP_MESSAGE)}`;
 
-  private readonly clockIntervalId = setInterval(() => this.clockText.set(formatClock()), 30000);
+  /** Entrada suave ao rolar: só esconde o que ainda está abaixo da dobra. */
+  ngAfterViewInit(): void {
+    if (typeof IntersectionObserver === 'undefined') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const targets = this.host.nativeElement.querySelectorAll<HTMLElement>(
+      '.section-head, .compare, .step, .feature, .panel-mock, .occurrence-card, .sec-statement, .compliance-card, .cta',
+    );
+    this.revealObserver = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            e.target.classList.add('is-visible');
+            this.revealObserver?.unobserve(e.target);
+          }
+        }
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -6% 0px' },
+    );
+    targets.forEach((el, i) => {
+      if (el.getBoundingClientRect().top < window.innerHeight) return;
+      el.classList.add('reveal');
+      el.style.setProperty('--reveal-delay', `${(i % 3) * 80}ms`);
+      this.revealObserver?.observe(el);
+    });
+  }
 
   ngOnDestroy(): void {
-    clearInterval(this.clockIntervalId);
+    this.revealObserver?.disconnect();
   }
 }

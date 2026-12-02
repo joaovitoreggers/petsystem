@@ -32,45 +32,55 @@
         </div>
       </div>
 
-      <div class="device" role="img" aria-label="Tela inicial do PET Digital mostrando três permissões de trabalho, uma delas em alarme">
-        <div class="device__bar">
-          <div>
-            <div class="device__unit">Unidade Matelândia · Turno A</div>
-            <div class="device__title">Permissões de entrada e trabalho</div>
+      <div
+        class="stage"
+        role="img"
+        aria-label="Demonstração do PET Digital: no celular, o técnico emite uma permissão de entrada e trabalho passo a passo; no notebook, o gestor acompanha o painel e abre a análise de causas por inteligência artificial; no tablet, o SESMT gerencia os funcionários e a validade das NRs"
+      >
+        <div class="laptop">
+          <div class="laptop__lid">
+            <div class="laptop__screen">
+              <img class="mock__still" src="assets/demo/demo-notebook-poster.jpg" alt="" width="1280" height="800" />
+              <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-notebook-poster.jpg" aria-hidden="true" tabindex="-1">
+                <source src="assets/demo/demo-notebook.webm" type="video/webm" />
+                <source src="assets/demo/demo-notebook.mp4" type="video/mp4" />
+              </video>
+            </div>
           </div>
-          <div class="device__clock mono">{{ clockText() }}</div>
+          <div class="laptop__base"></div>
         </div>
-        <div class="device__tabs">
-          <b>Abertas · 3</b>
-          <span>Encerradas · 7</span>
+
+        <div class="tablet">
+          <div class="tablet__screen">
+            <div class="tablet__status" aria-hidden="true">
+              <span>09:41</span>
+              <span class="phone__icons"><i></i><i></i><b></b></span>
+            </div>
+            <div class="tablet__media">
+              <img class="mock__still" src="assets/demo/demo-tablet-poster.jpg" alt="" width="768" height="1024" />
+              <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-tablet-poster.jpg" aria-hidden="true" tabindex="-1">
+                <source src="assets/demo/demo-tablet.webm" type="video/webm" />
+                <source src="assets/demo/demo-tablet.mp4" type="video/mp4" />
+              </video>
+            </div>
+            <div class="tablet__home" aria-hidden="true"><i></i></div>
+          </div>
         </div>
-        <div class="device__list">
-          <div class="pcard">
-            <div class="pcard__top">
-              <span class="pcard__id mono">PET-2026-0418</span>
-              <span class="pill pill--ok">Aberta</span>
+        <div class="phone">
+          <span class="phone__btn phone__btn--l1"></span><span class="phone__btn phone__btn--l2"></span><span class="phone__btn phone__btn--l3"></span><span class="phone__btn phone__btn--r"></span>
+          <div class="phone__screen">
+            <div class="phone__status" aria-hidden="true">
+              <span class="phone__time">09:41</span>
+              <span class="phone__icons"><i></i><i></i><b></b></span>
             </div>
-            <div class="pcard__name">Silo de milho 04 · Matelândia</div>
-            <div class="pcard__sub">Espaço confinado · NR-33</div>
-            <div class="pcard__foot mono"><span>09:42 · 3 na equipe</span><span>O₂ 20.8%</span></div>
-          </div>
-          <div class="pcard">
-            <div class="pcard__top">
-              <span class="pcard__id mono">PET-2026-0417</span>
-              <span class="pill pill--alarm">Em alarme</span>
+            <div class="phone__media">
+            <img class="mock__still" src="assets/demo/demo-celular-poster.jpg" alt="" width="600" height="1298" />
+            <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-celular-poster.jpg" aria-hidden="true" tabindex="-1">
+              <source src="assets/demo/demo-celular.webm" type="video/webm" />
+              <source src="assets/demo/demo-celular.mp4" type="video/mp4" />
+            </video>
             </div>
-            <div class="pcard__name">Elevatória da ETE · Medianeira</div>
-            <div class="pcard__sub">Espaço confinado + Serviço elétrico · NR-33 · NR-10</div>
-            <div class="pcard__foot mono"><span>08:15 · 2 na equipe</span><span>H₂S 11.4 ppm</span></div>
-          </div>
-          <div class="pcard">
-            <div class="pcard__top">
-              <span class="pcard__id mono">PET-2026-0416</span>
-              <span class="pill pill--ok">Aberta</span>
-            </div>
-            <div class="pcard__name">Casa de caldeiras 02 · Matelândia</div>
-            <div class="pcard__sub">Espaço confinado + Trabalho em altura · NR-33 · NR-35</div>
-            <div class="pcard__foot mono"><span>07:30 · 4 na equipe</span><span>O₂ 20.9%</span></div>
+            <div class="phone__home" aria-hidden="true"><i></i></div>
           </div>
         </div>
       </div>
@@ -304,33 +314,6 @@
     </div>
   </section>
 
-  <section style="padding-block: 0 88px;">
-    <div class="wrap">
-      <div class="gasband">
-        <div>
-          <div class="g-label">O₂</div>
-          <div class="g-val">19.5–23%</div>
-          <div class="g-limit">faixa segura</div>
-        </div>
-        <div>
-          <div class="g-label">CO</div>
-          <div class="g-val">≤ 25 ppm</div>
-          <div class="g-limit">limite de exposição</div>
-        </div>
-        <div>
-          <div class="g-label">H₂S</div>
-          <div class="g-val">≤ 8 ppm</div>
-          <div class="g-limit">limite de exposição</div>
-        </div>
-        <div>
-          <div class="g-label">LEL</div>
-          <div class="g-val">≤ 10%</div>
-          <div class="g-limit">limite inferior de explosividade</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <section id="seguranca">
     <div class="wrap">
       <div class="section-head">
@@ -350,33 +333,6 @@
           <div class="check-row"><span class="check-item">✓ Histórico de medições de atmosfera, com hora e valor</span></div>
           <div class="check-row"><span class="check-item">✓ Ressalvas documentadas, com nome e motivo de quem liberou</span></div>
           <div class="check-row"><span class="check-item">✓ Relatório em PDF por período, pronto para apresentar</span></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="mercado">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="kicker">Mercado</span>
-        <h2>Um problema do tamanho da indústria brasileira</h2>
-        <p>NR-33 e NR-35 não são exceção — são rotina em dezenas de milhares de plantas industriais no Brasil.</p>
-      </div>
-      <div class="market-band">
-        <div class="market-stat">
-          <div class="market-stat__label">TAM</div>
-          <div class="market-stat__val">R$ 1,2 bi<span>/ano</span></div>
-          <div class="market-stat__desc">60 mil indústrias de médio e grande porte sob NR-33 e NR-35 no Brasil.</div>
-        </div>
-        <div class="market-stat">
-          <div class="market-stat__label">SAM</div>
-          <div class="market-stat__val">R$ 180 mi<span>/ano</span></div>
-          <div class="market-stat__desc">Foco em 10.000 plantas de Agro, Lácteos e Metalurgia em todo o país.</div>
-        </div>
-        <div class="market-stat">
-          <div class="market-stat__label">SOM</div>
-          <div class="market-stat__val">R$ 480 mil<span>de ARR</span></div>
-          <div class="market-stat__desc">Meta realista de 25 indústrias pagantes, escaladas via PoCs.</div>
         </div>
       </div>
     </div>
