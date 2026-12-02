@@ -1321,3 +1321,78 @@ footer {
 @media (max-width: 560px) {
   .hero__meta { flex-wrap: wrap; gap: 18px 22px; }
 }
+
+/* ── Aparelhos: notebook no centro, tablet e celular nas laterais ──────
+   Composição em camadas: o notebook fica à frente e maior; o tablet (à
+   esquerda) e o celular (à direita) ficam atrás dele, levemente inclinados
+   e com a base se dissolvendo, sobre um halo em arco. Posicionamento
+   absoluto dentro de um palco de proporção fixa. */
+.stage {
+  display: block;
+  aspect-ratio: 1.62 / 1;
+  padding: 0;
+  justify-content: initial;
+  gap: 0;
+}
+.stage::before {
+  inset: -4% -6% -2%;
+  background:
+    radial-gradient(closest-side at 50% 62%, color-mix(in srgb, var(--glow-steel) 60%, transparent), transparent 74%),
+    radial-gradient(closest-side at 50% 100%, color-mix(in srgb, var(--pitanga) 22%, transparent), transparent 70%);
+}
+/* Halo em arco atrás do conjunto. */
+.stage::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 8%;
+  right: 8%;
+  top: 2%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--steel) 28%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--steel) 12%, transparent), transparent 72%);
+  -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 72%);
+  mask-image: linear-gradient(180deg, #000 35%, transparent 72%);
+}
+.laptop {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 60%;
+  flex: none;
+  translate: -50% 0;
+  z-index: 3;
+}
+.tablet {
+  position: absolute;
+  left: 0;
+  bottom: 9%;
+  width: 27%;
+  flex: none;
+  order: 0;
+  rotate: -5deg;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+}
+.phone {
+  position: absolute;
+  right: 0;
+  bottom: 11%;
+  width: 16%;
+  flex: none;
+  order: 0;
+  rotate: 5deg;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+}
+/* A máscara cortaria a sombra projetada; as laterais não precisam dela. */
+.tablet::after, .phone::after { display: none; }
+@media (max-width: 560px) {
+  /* Sem o tablet, o celular continua ao lado do notebook. */
+  .stage { aspect-ratio: 1.4 / 1; }
+  .laptop { width: 82%; left: 0; translate: 0 0; }
+  .phone { width: 26%; }
+}
