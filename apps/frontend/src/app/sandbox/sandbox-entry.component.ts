@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { isValidEmail, normalizeEmail } from './sandbox-email';
 import { SandboxProfile } from './sandbox-types';
 import { SandboxService } from './sandbox.service';
 
@@ -32,8 +33,26 @@ const PROFILES: ProfileOption[] = [
   },
 ];
 
+const EMAIL_KEY = 'pet-sandbox.email';
+
+function readSavedEmail(): string {
+  try {
+    return localStorage.getItem(EMAIL_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveEmail(email: string): void {
+  try {
+    localStorage.setItem(EMAIL_KEY, email);
+  } catch {
+    // sem armazenamento: o e-mail só vale para esta entrada
+  }
+}
+
 /**
- * Porta de entrada do sandbox (`/sandbox`): explica o que é, deixa o
+ * Porta de entrada do sandbox (`/sandbox`): explica o que é, pede um e-mail válido, deixa o
  * visitante escolher um perfil e abre o sistema completo com dados de
  * demonstração. Recarrega a página ao entrar para o app subir já com a
  * sessão e o modo sandbox ligados.
@@ -67,6 +86,29 @@ const PROFILES: ProfileOption[] = [
           </button>
         }
       </div>
+
+      <form class="entry__email" (submit)="$event.preventDefault(); enter()" novalidate>
+        <label for="sbx-email">Seu e-mail</label>
+        <input
+          id="sbx-email"
+          name="email"
+          type="email"
+          inputmode="email"
+          autocomplete="email"
+          placeholder="nome@suaempresa.com.br"
+          [value]="email()"
+          (input)="onEmail($any($event.target).value)"
+          [attr.aria-invalid]="emailInvalid()"
+          aria-describedby="sbx-email-help"
+        />
+        <p id="sbx-email-help" class="entry__help">
+          Prefira o <b>e-mail comercial</b> — assim a equipe da Pitantech pode falar com a sua empresa sobre o
+          sistema. Qualquer e-mail válido é aceito. Ele fica só neste navegador.
+        </p>
+        @if (emailInvalid()) {
+          <p class="entry__error" role="alert">Informe um e-mail válido, como nome@empresa.com.br.</p>
+        }
+      </form>
 
       <div class="entry__actions">
         <button type="button" class="go" [disabled]="entering()" (click)="enter()">
@@ -106,6 +148,15 @@ const PROFILES: ProfileOption[] = [
     .go:hover:not(:disabled) { background: #b25f1f; }
     .go:disabled { opacity: .6; cursor: default; }
     .entry__hint { font-size: 14px; color: #5d6d7c; }
+    .entry__email { margin-top: 24px; display: grid; gap: 6px; max-width: 460px; }
+    .entry__email label { font-weight: 700; font-size: 14px; }
+    .entry__email input {
+      font: inherit; padding: 12px 14px; border: 1px solid #cfc8b8; border-radius: 10px;
+      background: #fffdf8; color: inherit;
+    }
+    .entry__email input:focus { outline: 2px solid #4a6580; outline-offset: 1px; }
+    .entry__email input[aria-invalid='true'] { border-color: #a02828; }
+    .entry__help { margin: 0; font-size: 13px; line-height: 1.45; color: #5d6d7c; }
     .entry__error { color: #a02828; margin-top: 16px; }
   `,
 })
@@ -114,12 +165,23 @@ export class SandboxEntryComponent {
   readonly selected = signal<SandboxProfile>('admin');
   readonly entering = signal(false);
   readonly error = signal<string | null>(null);
+  readonly email = signal(readSavedEmail());
+  readonly touched = signal(false);
+  readonly emailInvalid = () => this.touched() && !isValidEmail(this.email());
 
   constructor(private readonly sandbox: SandboxService) {}
 
+  onEmail(value: string): void {
+    this.email.set(value);
+    this.error.set(null);
+  }
+
   enter(): void {
+    this.touched.set(true);
+    if (!isValidEmail(this.email())) return;
     this.entering.set(true);
     try {
+      saveEmail(normalizeEmail(this.email()));
       this.sandbox.enter(this.selected());
       window.location.assign('/pet');
     } catch {
