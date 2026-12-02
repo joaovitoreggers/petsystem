@@ -11,6 +11,10 @@ const PASSWORD = 'senha123';
  */
 async function loginAs(page: Page, email: string): Promise<void> {
   await page.goto('/pet');
+  // A sessão sobrevive ao reload (sessionStorage da aba): descarta a anterior
+  // para trocar de usuário no mesmo teste e recarrega até a tela de login.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload();
   await page.getByRole('tab', { name: 'E-mail e senha' }).click();
   await page.getByPlaceholder('nome@petsystem.local').fill(email);
   await page.getByPlaceholder('Sua senha').fill(PASSWORD);
@@ -164,10 +168,11 @@ test.describe('Sidebar mostra o tenant da sessão', () => {
     );
   });
 
-  test('falls back to the static text before any login', async ({ page }) => {
+  test('shows only the login screen (no shell) before any login', async ({ page }) => {
     await page.goto('/pet');
 
-    await expect(page.locator('.shell__brand-unit').first()).toContainText('Lar Cooperativa · SESMT');
+    await expect(page.getByRole('tab', { name: 'E-mail e senha' })).toBeVisible();
+    await expect(page.locator('.shell__brand-unit')).toHaveCount(0);
   });
 });
 
@@ -216,13 +221,12 @@ test.describe('Filial real no formulário de funcionário (não mockada)', () =>
 });
 
 test.describe('Sessão não autenticada (fallback local)', () => {
-  test('the field screen still renders PETs via the local mock fallback, no crash', async ({ page }) => {
+  test('the login screen renders without a session, no crash and no menu', async ({ page }) => {
     await page.goto('/pet');
 
-    // Sem login, a tela de Campo (home por padrão) precisa continuar de pé
-    // com os dados mockados locais — é o fallback que absorve o 401 das
-    // rotas agora protegidas por JwtAuthGuard.
+    // Sem login o app esconde o menu e os painéis: só a tela de acesso, que
+    // precisa renderizar mesmo com as rotas protegidas respondendo 401.
     await expect(page.getByRole('tab', { name: 'Biometria do aparelho' })).toBeVisible();
-    await expect(navButton(page, 'Campo')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sair' })).toHaveCount(0);
   });
 });

@@ -258,7 +258,7 @@ export class PetStateService {
     }
   }
 
-  // Estado inicial vazio; loadFromBackend() (chamado no constructor)
+  // Estado inicial vazio; loadFromBackend() (chamado no constructor, se há sessão, e no login)
   // preenche com o conteúdo real da API assim que o back-end responde. Se a
   // chamada falhar (back-end fora do ar), as listas ficam vazias.
   readonly pets = signal<Pet[]>([]);
@@ -292,13 +292,15 @@ export class PetStateService {
       this.authToken.setToken(restored.accessToken);
       this.session.set(restored);
       this.screen.set('home');
+      // Só com sessão: sem token toda rota protegida responde 401, então a
+      // tela de login não deve disparar a carga (o login recarrega depois).
+      this.loadFromBackend();
     }
     // Token recusado pela API (expirado): volta ao login em vez de mostrar
     // telas vazias. Só vale se ainda há sessão — evita laço no próprio logout.
     this.authToken.onUnauthorized(() => {
       if (this.session()) this.logout();
     });
-    this.loadFromBackend();
     const enrollment = this.deviceAuth.get();
     this.biometricEnrollment.set(enrollment);
     // Sem passkey cadastrada neste aparelho, a aba de e-mail/senha é o
@@ -1329,6 +1331,14 @@ export class PetStateService {
     // — nenhum dos dois passa pelo botão do rodapé do assistente.
     if (step === 'metodo') return false;
     if (step === 'area') return this.selectedAreas().length > 0;
+    // Uma PET sem descrição do serviço, executante ou local não identifica
+    // o trabalho autorizado — o resto (telefone, horários) segue opcional.
+    if (step === 'atividade') {
+      const f = this.fields();
+      return [f.descricao, f.empresa, f.local, f.unidade].every(
+        (v) => v.trim() !== '',
+      );
+    }
     if (step === 'gases')
       return this.gasReadingComplete() && !this.atmosphereOutOfRange();
     if (step === 'check') return !this.checklistBlocked();
