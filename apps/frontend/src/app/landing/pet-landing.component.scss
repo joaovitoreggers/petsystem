@@ -1322,77 +1322,149 @@ footer {
   .hero__meta { flex-wrap: wrap; gap: 18px 22px; }
 }
 
-/* ── Aparelhos: notebook no centro, tablet e celular nas laterais ──────
-   Composição em camadas: o notebook fica à frente e maior; o tablet (à
-   esquerda) e o celular (à direita) ficam atrás dele, levemente inclinados
-   e com a base se dissolvendo, sobre um halo em arco. Posicionamento
-   absoluto dentro de um palco de proporção fixa. */
-.stage {
-  display: block;
-  aspect-ratio: 1.62 / 1;
-  padding: 0;
-  justify-content: initial;
-  gap: 0;
+/* ── Vitrine do hero: operários em campo + aparelhos ───────────────────
+   A foto ocupa o alto (os operários e o tablet ficam livres); notebook e
+   celular se apoiam sobre a base dela, e dois cartões flutuam nas áreas de
+   telhado. As cores quentes dos capacetes conversam com o laranja da marca. */
+.showcase {
+  position: relative;
+  isolation: isolate;
+  width: calc(100% + 24px);
+  margin-right: -24px;
 }
-.stage::before {
-  inset: -4% -6% -2%;
-  background:
-    radial-gradient(closest-side at 50% 62%, color-mix(in srgb, var(--glow-steel) 60%, transparent), transparent 74%),
-    radial-gradient(closest-side at 50% 100%, color-mix(in srgb, var(--pitanga) 22%, transparent), transparent 70%);
+.showcase__photo {
+  position: relative;
+  width: 90%;
+  margin: 0 0 0 auto;
+  aspect-ratio: 3 / 2;
 }
-/* Halo em arco atrás do conjunto. */
-.stage::after {
+/* Moldura deslocada atrás da foto, no tom da marca. */
+.showcase__photo::before {
   content: '';
   position: absolute;
+  inset: -18px 22px 22px -18px;
   z-index: -1;
-  left: 8%;
-  right: 8%;
-  top: 2%;
-  aspect-ratio: 1 / 1;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--steel) 28%, transparent);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--steel) 12%, transparent), transparent 72%);
-  -webkit-mask-image: linear-gradient(180deg, #000 35%, transparent 72%);
-  mask-image: linear-gradient(180deg, #000 35%, transparent 72%);
+  border-radius: 24px;
+  background: linear-gradient(150deg,
+    color-mix(in srgb, var(--pitanga) 38%, transparent),
+    color-mix(in srgb, var(--glow-steel) 22%, transparent) 55%,
+    transparent);
 }
-.laptop {
+.showcase__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 20px;
+  filter: saturate(0.92) contrast(1.03);
+}
+/* A base da foto escurece até o fundo do hero, para os aparelhos assentarem. */
+.showcase__photo::after {
+  content: '';
   position: absolute;
-  left: 50%;
-  bottom: 6%;
-  width: 60%;
-  flex: none;
-  translate: -50% 0;
-  z-index: 3;
+  inset: 0;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, rgba(6, 11, 16, 0.1) 0%, transparent 30%, transparent 62%, rgba(6, 11, 16, 0.78) 100%);
 }
-.tablet {
+
+.showcase .stage {
+  display: block;
+  width: 100%;
+  margin: -19% 0 0;
+  padding: 0;
+  aspect-ratio: 2.45 / 1;
+  gap: 0;
+  z-index: 2;
+}
+.showcase .stage::before {
+  inset: 20% -4% -20%;
+  background:
+    radial-gradient(closest-side at 36% 55%, color-mix(in srgb, var(--glow-steel) 46%, transparent), transparent 74%),
+    radial-gradient(closest-side at 78% 70%, color-mix(in srgb, var(--pitanga) 22%, transparent), transparent 70%);
+}
+.showcase .laptop {
   position: absolute;
   left: 0;
-  bottom: 9%;
-  width: 27%;
+  bottom: 4%;
+  width: 62%;
   flex: none;
-  order: 0;
-  rotate: -5deg;
-  z-index: 1;
-  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
-  mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+  z-index: 2;
 }
-.phone {
+.showcase .phone {
   position: absolute;
-  right: 0;
-  bottom: 11%;
-  width: 16%;
+  right: 1%;
+  bottom: 2%;
+  width: 17%;
   flex: none;
   order: 0;
-  rotate: 5deg;
-  z-index: 1;
-  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
-  mask-image: linear-gradient(180deg, #000 62%, transparent 98%);
+  rotate: 4deg;
+  z-index: 3;
 }
-/* A máscara cortaria a sombra projetada; as laterais não precisam dela. */
-.tablet::after, .phone::after { display: none; }
+.showcase .laptop::after { bottom: -30px; }
+.showcase .phone::after { bottom: -24px; }
+
+.chip {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #17212a;
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.55);
+  animation: chip-float 7s ease-in-out infinite;
+}
+.chip small { display: block; font-size: 11px; line-height: 1.3; color: #5b6a76; }
+.chip b { display: block; font-size: 13.5px; line-height: 1.3; }
+.chip--air { left: 1%; top: 7%; }
+.chip--team { right: 0; top: 26%; animation-delay: -3.5s; }
+.chip__icon {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+/* Marca de conferido desenhada em CSS. */
+.chip__icon::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  width: 7px;
+  height: 13px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.chip__icon--ok { background: #e2f4ea; color: #1f8a56; }
+.chip__icon--brand { background: color-mix(in srgb, var(--pitanga) 18%, #fff); color: var(--pitanga); }
+
+@keyframes chip-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+
+@media (max-width: 900px) {
+  .showcase { width: 100%; max-width: 640px; margin-inline: auto; }
+  .showcase .stage { max-width: none; }
+}
 @media (max-width: 560px) {
-  /* Sem o tablet, o celular continua ao lado do notebook. */
-  .stage { aspect-ratio: 1.4 / 1; }
-  .laptop { width: 82%; left: 0; translate: 0 0; }
-  .phone { width: 26%; }
+  .showcase__photo { width: 96%; margin-inline: auto; }
+  .showcase__photo::before { inset: -10px 14px 14px -8px; }
+  .showcase .stage { margin-top: -12%; aspect-ratio: 2.1 / 1; }
+  .showcase .laptop { width: 70%; }
+  .showcase .phone { width: 22%; }
+  .chip { gap: 7px; padding: 7px 10px 7px 7px; border-radius: 11px; }
+  .chip small { font-size: 9px; }
+  .chip b { font-size: 11px; }
+  .chip__icon { width: 26px; height: 26px; border-radius: 8px; }
+  .chip__icon::after { left: 10px; top: 6px; width: 5px; height: 10px; }
+  .chip--team { top: 22%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip { animation: none; }
 }
