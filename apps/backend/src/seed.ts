@@ -242,17 +242,21 @@ async function seed() {
   }
 
   for (const data of SEED_TEAM_MEMBERS) {
-    const existing = await teamMembersService.findByRegistration(data.registration);
+    const groupScope = { role: 'admin', companyGroupId: groupId, branchId: null };
+    const existing = await teamMembersService.findByRegistration(data.registration, groupScope);
     if (existing) {
-      if (!existing.companyGroupId) {
-        await teamMembersService.backfillTenancy(existing.registration, {
-          companyGroupId: groupId,
-          branchId: branchIdByName.get(data.unit) ?? null,
-        });
-        Logger.log(`Team member backfilled with tenant: ${data.name} (mat. ${data.registration})`);
-      } else {
-        Logger.log(`Team member already exists, skipping: ${data.name} (mat. ${data.registration})`);
-      }
+      Logger.log(`Team member already exists, skipping: ${data.name} (mat. ${data.registration})`);
+      continue;
+    }
+    // Registro antigo, de antes da multi-tenancy (sem grupo): adota-o em vez
+    // de criar um duplicado.
+    const orphan = await teamMembersService.findByRegistration(data.registration);
+    if (orphan && !orphan.companyGroupId) {
+      await teamMembersService.backfillTenancy(orphan.id, {
+        companyGroupId: groupId,
+        branchId: branchIdByName.get(data.unit) ?? null,
+      });
+      Logger.log(`Team member backfilled with tenant: ${data.name} (mat. ${data.registration})`);
       continue;
     }
     await teamMembersService.create({

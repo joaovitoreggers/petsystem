@@ -44,7 +44,7 @@ export class WorkPermitsService {
   ) {}
 
   async findAll(scope?: TenantScope): Promise<WorkPermit[]> {
-    const permits = await this.workPermitRepository.findAll();
+    const permits = await this.workPermitRepository.findAll(scope);
     return filterOwnedByScope(permits, scope);
   }
 

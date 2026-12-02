@@ -1,3 +1,4 @@
+import { TenantScope } from '../../auth/tenant-scope';
 import {
   WorkPermit,
   WorkPermitChecklistAnswer,
@@ -55,7 +56,7 @@ export interface CloseWorkPermitData {
  * go through WorkPermitsService.
  */
 export interface IWorkPermitRepository {
-  findAll(): Promise<WorkPermit[]>;
+  findAll(scope?: TenantScope): Promise<WorkPermit[]>;
   findById(id: string): Promise<WorkPermit | null>;
   create(data: CreateWorkPermitData): Promise<WorkPermit>;
   close(id: string, data: CloseWorkPermitData): Promise<WorkPermit | null>;

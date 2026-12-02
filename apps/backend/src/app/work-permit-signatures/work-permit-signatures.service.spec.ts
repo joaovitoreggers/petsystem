@@ -1,3 +1,4 @@
+import { InMemoryEphemeralStore } from '../ephemeral-store/in-memory-ephemeral-store';
 import { BadRequestException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from '../auth/auth.service';
@@ -101,6 +102,7 @@ describe('WorkPermitSignaturesService', () => {
       usersService as unknown as UsersService,
       teamMembersService as unknown as TeamMembersService,
       notificationsService as unknown as NotificationsService,
+      new InMemoryEphemeralStore(),
     );
   });
 

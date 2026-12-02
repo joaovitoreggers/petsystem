@@ -17,6 +17,7 @@ import type {
 import { BranchesService } from '../tenancy/branches.service';
 import { CompanyGroupsService } from '../tenancy/company-groups.service';
 import { UsersService } from '../users/users.service';
+import { EPHEMERAL_STORE, EphemeralStore } from '../ephemeral-store/ephemeral-store';
 import {
   IWebAuthnCredentialRepository,
   WEBAUTHN_CREDENTIAL_REPOSITORY,
@@ -40,28 +41,17 @@ export interface LoginResult {
 
 interface PendingChallenge {
   challenge: string;
-  expiresAt: number;
 }
 
 @Injectable()
 export class AuthService {
-  // Desafios de WebAuthn em memória — vivem só o tempo de uma cerimônia
-  // (segundos), então não precisam sobreviver a um restart nem ser
-  // compartilhados entre instâncias, igual a todo o resto deste back-end
-  // (sem Redis nem sessão distribuída em lugar nenhum). Cadastro é
-  // guardado por usuário (a rota já exige sessão real); login é guardado
-  // por um id aleatório devolvido ao cliente, já que nesse momento ainda
-  // não se sabe quem é o usuário — é exatamente esse o ponto de uma
-  // credencial "discoverable".
-  private readonly registrationChallenges = new Map<string, PendingChallenge>();
-  private readonly authenticationChallenges = new Map<string, PendingChallenge>();
-  // Mapa próprio (não authenticationChallenges) para a cerimônia de
-  // "assinar com biometria" — mesmo formato, mas conceitualmente separada
-  // do login: aqui o challenge é o hash do conteúdo assinado, não um valor
-  // aleatório qualquer, e nunca deve poder ser confundida com uma tentativa
-  // de login.
-  private readonly signatureChallenges = new Map<string, PendingChallenge>();
-
+  // Desafios de WebAuthn: ficam no EphemeralStore (Redis em produção), com
+  // prazo de 5 min e uso único (`take`). Cadastro é guardado por usuário (a
+  // rota já exige sessão real); login por um id aleatório devolvido ao
+  // cliente, já que nesse momento ainda não se sabe quem é o usuário — é
+  // exatamente esse o ponto de uma credencial "discoverable". A cerimônia de
+  // "assinar com biometria" usa prefixo próprio: o challenge ali é o hash do
+  // conteúdo assinado e nunca deve poder ser confundido com um login.
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
@@ -70,6 +60,8 @@ export class AuthService {
     private readonly branchesService: BranchesService,
     @Inject(WEBAUTHN_CREDENTIAL_REPOSITORY)
     private readonly webAuthnCredentialRepository: IWebAuthnCredentialRepository,
+    @Inject(EPHEMERAL_STORE)
+    private readonly store: EphemeralStore,
   ) {}
 
   async validateCredentials(
@@ -160,17 +152,13 @@ export class AuthService {
         userVerification: 'required',
       },
     });
-    this.registrationChallenges.set(userId, {
-      challenge: options.challenge,
-      expiresAt: Date.now() + CHALLENGE_TTL_MS,
-    });
+    await this.store.set(`webauthn:reg:${userId}`, { challenge: options.challenge }, CHALLENGE_TTL_MS);
     return options;
   }
 
   async verifyRegistration(userId: string, response: RegistrationResponseJSON): Promise<void> {
-    const pending = this.registrationChallenges.get(userId);
-    this.registrationChallenges.delete(userId);
-    if (!pending || pending.expiresAt < Date.now()) {
+    const pending = await this.store.take<PendingChallenge>(`webauthn:reg:${userId}`);
+    if (!pending) {
       throw new UnauthorizedException('Cadastro de biometria expirou — tente novamente');
     }
     const verification = await verifyRegistrationResponse({
@@ -211,10 +199,7 @@ export class AuthService {
       userVerification: 'required',
     });
     const challengeId = randomUUID();
-    this.authenticationChallenges.set(challengeId, {
-      challenge: options.challenge,
-      expiresAt: Date.now() + CHALLENGE_TTL_MS,
-    });
+    await this.store.set(`webauthn:login:${challengeId}`, { challenge: options.challenge }, CHALLENGE_TTL_MS);
     return { options, challengeId };
   }
 
@@ -222,9 +207,8 @@ export class AuthService {
     challengeId: string,
     response: AuthenticationResponseJSON,
   ): Promise<LoginResult> {
-    const pending = this.authenticationChallenges.get(challengeId);
-    this.authenticationChallenges.delete(challengeId);
-    if (!pending || pending.expiresAt < Date.now()) {
+    const pending = await this.store.take<PendingChallenge>(`webauthn:login:${challengeId}`);
+    if (!pending) {
       throw new UnauthorizedException('Login por biometria expirou — tente novamente');
     }
     const credential = await this.webAuthnCredentialRepository.findById(response.id);
@@ -288,10 +272,7 @@ export class AuthService {
       allowCredentials: credentials.map((c) => ({ id: c.id, transports: c.transports })),
     });
     const challengeId = randomUUID();
-    this.signatureChallenges.set(challengeId, {
-      challenge: options.challenge,
-      expiresAt: Date.now() + CHALLENGE_TTL_MS,
-    });
+    await this.store.set(`webauthn:sig:${challengeId}`, { challenge: options.challenge }, CHALLENGE_TTL_MS);
     return { options, challengeId };
   }
 
@@ -300,9 +281,8 @@ export class AuthService {
     challengeId: string,
     response: AuthenticationResponseJSON,
   ): Promise<{ credentialId: string }> {
-    const pending = this.signatureChallenges.get(challengeId);
-    this.signatureChallenges.delete(challengeId);
-    if (!pending || pending.expiresAt < Date.now()) {
+    const pending = await this.store.take<PendingChallenge>(`webauthn:sig:${challengeId}`);
+    if (!pending) {
       throw new UnauthorizedException('Assinatura por biometria expirou — tente novamente');
     }
     const credential = await this.webAuthnCredentialRepository.findById(response.id);

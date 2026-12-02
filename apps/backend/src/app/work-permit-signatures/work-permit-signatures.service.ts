@@ -7,6 +7,7 @@ import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/ten
 import { DeliveryStatus, NotificationChannel, NotificationsService } from '../notifications/notifications.service';
 import { TeamMembersService } from '../team-members/team-members.service';
 import { UsersService } from '../users/users.service';
+import { EPHEMERAL_STORE, EphemeralStore } from '../ephemeral-store/ephemeral-store';
 import { computeContentHash } from './canonical-snapshot';
 import {
   SignatureGeolocation,
@@ -24,6 +25,7 @@ const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS = 15 * 60 * 1000;
+const BIOMETRIC_PENDING_TTL_MS = 5 * 60 * 1000;
 
 const SIGNATURE_ROLE_LABEL: Record<SignaturePetRole, string> = {
   emitente: 'técnico emitente',
@@ -41,11 +43,6 @@ interface PendingBiometricSignature {
   contentSnapshot: Record<string, unknown>;
 }
 
-interface PinLockoutState {
-  failedAttempts: number;
-  lockedUntil: number | null;
-}
-
 interface PendingOtpSignature {
   code: string;
   signerType: SignerType;
@@ -58,8 +55,6 @@ interface PendingOtpSignature {
   workPermitId: string | null;
   contentHash: string;
   contentSnapshot: Record<string, unknown>;
-  attempts: number;
-  expiresAt: number;
 }
 
 export interface RequestBiometricOptionsInput {
@@ -122,21 +117,11 @@ export interface VerifyOtpSignatureInput {
  */
 @Injectable()
 export class WorkPermitSignaturesService {
-  // Guarda o que está sendo assinado entre a chamada de /options e /verify —
-  // chave é o mesmo challengeId devolvido pelo AuthService, que guarda só o
-  // desafio WebAuthn em si (não o conteúdo). Uso único: removido no primeiro
-  // /verify, sucedido ou não — reflete o mesmo comportamento de
-  // AuthService.loginWithBiometric para o desafio em si.
-  private readonly pendingBiometricSignatures = new Map<string, PendingBiometricSignature>();
-
-  // Contador de tentativas de PIN por matrícula — mesmo raciocínio de um
-  // cartão de débito: bloqueia temporariamente depois de errar demais, pra
-  // limitar força bruta sobre um PIN curto (4-6 dígitos).
-  private readonly pinLockouts = new Map<string, PinLockoutState>();
-
-  // Códigos OTP pendentes, por otpId — TTL curto (5 min), uso único.
-  private readonly pendingOtpSignatures = new Map<string, PendingOtpSignature>();
-
+  // O que está sendo assinado entre a chamada de /options e /verify, os
+  // códigos SMS pendentes e as tentativas de PIN ficam no EphemeralStore
+  // (Redis em produção): compartilhados entre instâncias, com prazo
+  // próprio e uso único. A chave da biometria é o mesmo challengeId
+  // devolvido pelo AuthService, que guarda só o desafio WebAuthn em si.
   constructor(
     @Inject(WORK_PERMIT_SIGNATURE_REPOSITORY)
     private readonly repository: IWorkPermitSignatureRepository,
@@ -144,6 +129,8 @@ export class WorkPermitSignaturesService {
     private readonly usersService: UsersService,
     private readonly teamMembersService: TeamMembersService,
     private readonly notificationsService: NotificationsService,
+    @Inject(EPHEMERAL_STORE)
+    private readonly store: EphemeralStore,
   ) {}
 
   async requestBiometricSignatureOptions(
@@ -154,7 +141,7 @@ export class WorkPermitSignaturesService {
       input.userId,
       Buffer.from(contentHash, 'hex'),
     );
-    this.pendingBiometricSignatures.set(challengeId, {
+    await this.store.set(`sig:bio:${challengeId}`, {
       userId: input.userId,
       petRole: input.petRole,
       lifecycleEvent: input.lifecycleEvent,
@@ -162,13 +149,12 @@ export class WorkPermitSignaturesService {
       workPermitId: input.workPermitId ?? null,
       contentHash,
       contentSnapshot: input.contentSnapshot,
-    });
+    } satisfies PendingBiometricSignature, BIOMETRIC_PENDING_TTL_MS);
     return { options, challengeId };
   }
 
   async verifyBiometricSignature(input: VerifyBiometricSignatureInput): Promise<WorkPermitSignature> {
-    const pending = this.pendingBiometricSignatures.get(input.challengeId);
-    this.pendingBiometricSignatures.delete(input.challengeId);
+    const pending = await this.store.take<PendingBiometricSignature>(`sig:bio:${input.challengeId}`);
     if (!pending || pending.userId !== input.userId) {
       throw new UnauthorizedException('Assinatura por biometria expirou — tente novamente');
     }
@@ -216,7 +202,7 @@ export class WorkPermitSignaturesService {
    * login).
    */
   async verifyCrachaPinSignature(input: VerifyCrachaPinSignatureInput): Promise<WorkPermitSignature> {
-    const member = await this.teamMembersService.findByRegistration(input.registration);
+    const member = await this.teamMembersService.findByRegistration(input.registration, input.scope);
     if (!member) {
       throw new BadRequestException('Funcionário não encontrado para este crachá');
     }
@@ -228,14 +214,14 @@ export class WorkPermitSignaturesService {
       );
     }
 
-    this.assertPinNotLocked(input.registration);
+    await this.assertPinNotLocked(member.id);
 
     const pinMatches = await bcrypt.compare(input.pin, member.pinHash);
     if (!pinMatches) {
-      this.registerFailedPinAttempt(input.registration);
+      await this.registerFailedPinAttempt(member.id);
       throw new UnauthorizedException('PIN incorreto');
     }
-    this.pinLockouts.delete(input.registration);
+    await this.store.delete(`pin:fail:${member.id}`);
 
     const contentHash = computeContentHash(input.contentSnapshot);
     return this.repository.create({
@@ -256,26 +242,18 @@ export class WorkPermitSignaturesService {
     });
   }
 
-  private assertPinNotLocked(registration: string): void {
-    const state = this.pinLockouts.get(registration);
-    if (!state?.lockedUntil) {
-      return;
-    }
-    if (state.lockedUntil > Date.now()) {
+  private async assertPinNotLocked(memberId: string): Promise<void> {
+    if ((await this.store.getCount(`pin:fail:${memberId}`)) >= PIN_MAX_ATTEMPTS) {
       throw new UnauthorizedException(
         'Muitas tentativas de PIN incorretas — tente de novo em alguns minutos',
       );
     }
-    this.pinLockouts.delete(registration);
   }
 
-  private registerFailedPinAttempt(registration: string): void {
-    const state = this.pinLockouts.get(registration) ?? { failedAttempts: 0, lockedUntil: null };
-    state.failedAttempts += 1;
-    if (state.failedAttempts >= PIN_MAX_ATTEMPTS) {
-      state.lockedUntil = Date.now() + PIN_LOCKOUT_MS;
-    }
-    this.pinLockouts.set(registration, state);
+  // O contador expira PIN_LOCKOUT_MS depois do último erro: erros antigos
+  // não contam, e quem atinge o limite fica bloqueado até o prazo acabar.
+  private async registerFailedPinAttempt(memberId: string): Promise<void> {
+    await this.store.increment(`pin:fail:${memberId}`, PIN_LOCKOUT_MS);
   }
 
   /**
@@ -301,7 +279,7 @@ export class WorkPermitSignaturesService {
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const contentHash = computeContentHash(input.contentSnapshot);
     const otpId = randomUUID();
-    this.pendingOtpSignatures.set(otpId, {
+    await this.store.set(`sig:otp:${otpId}`, {
       code,
       signerType: signer.signerType,
       signerUserId: signer.signerUserId,
@@ -313,9 +291,7 @@ export class WorkPermitSignaturesService {
       workPermitId: input.workPermitId ?? null,
       contentHash,
       contentSnapshot: input.contentSnapshot,
-      attempts: 0,
-      expiresAt: Date.now() + OTP_TTL_MS,
-    });
+    } satisfies PendingOtpSignature, OTP_TTL_MS);
 
     const delivery = await this.notificationsService.sendVerificationCode(signer.phone, code, input.channel);
     return {
@@ -352,7 +328,7 @@ export class WorkPermitSignaturesService {
     if (!input.registration) {
       throw new BadRequestException('Informe a matrícula do funcionário que está assinando');
     }
-    const member = await this.teamMembersService.findByRegistration(input.registration);
+    const member = await this.teamMembersService.findByRegistration(input.registration, input.scope);
     if (!member) {
       throw new BadRequestException('Funcionário não encontrado para esta matrícula');
     }
@@ -367,23 +343,30 @@ export class WorkPermitSignaturesService {
   }
 
   async verifyOtpSignatureCode(input: VerifyOtpSignatureInput): Promise<WorkPermitSignature> {
-    const pending = this.pendingOtpSignatures.get(input.otpId);
-    if (!pending) {
-      throw new UnauthorizedException('Código expirado — peça um novo código');
+    const key = `sig:otp:${input.otpId}`;
+    const attemptsKey = `${key}:attempts`;
+    const expired = () => new UnauthorizedException('Código expirado — peça um novo código');
+
+    const peek = await this.store.get<PendingOtpSignature>(key);
+    if (!peek) {
+      throw expired();
     }
-    if (pending.expiresAt < Date.now()) {
-      this.pendingOtpSignatures.delete(input.otpId);
-      throw new UnauthorizedException('Código expirado — peça um novo código');
-    }
-    if (pending.attempts >= OTP_MAX_ATTEMPTS) {
-      this.pendingOtpSignatures.delete(input.otpId);
+    if ((await this.store.getCount(attemptsKey)) >= OTP_MAX_ATTEMPTS) {
+      await this.store.delete(key);
+      await this.store.delete(attemptsKey);
       throw new UnauthorizedException('Muitas tentativas incorretas — peça um novo código');
     }
-    if (pending.code !== input.code) {
-      pending.attempts += 1;
+    if (peek.code !== input.code) {
+      await this.store.increment(attemptsKey, OTP_TTL_MS);
       throw new UnauthorizedException('Código incorreto');
     }
-    this.pendingOtpSignatures.delete(input.otpId);
+    // Uso único mesmo com dois pedidos simultâneos com o código certo: só
+    // um deles consegue retirar o registro.
+    const pending = await this.store.take<PendingOtpSignature>(key);
+    if (!pending) {
+      throw expired();
+    }
+    await this.store.delete(attemptsKey);
 
     return this.repository.create({
       workPermitId: pending.workPermitId,

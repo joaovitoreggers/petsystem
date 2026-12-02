@@ -37,6 +37,7 @@ JWT_EXPIRES_IN=8h
 WEBAUTHN_RP_ID=app.seudominio.com.br
 WEBAUTHN_RP_ORIGIN=https://app.seudominio.com.br
 PUBLIC_APP_URL=https://app.seudominio.com.br
+REDIS_URL=redis://<serviço Redis>:6379
 # Opcionais (ver .env.example): OPENAI_API_KEY, OPENAI_MODEL, TWILIO_*
 ```
 
@@ -44,6 +45,12 @@ PUBLIC_APP_URL=https://app.seudominio.com.br
 `PUBLIC_APP_URL` levam `https://` e nenhuma barra no final. Precisam bater com o
 domínio do front-end, senão o navegador recusa a biometria.
 
+- **Redis:** crie um serviço Redis (versão 6.2 ou mais nova) no mesmo projeto e
+  aponte `REDIS_URL` para ele. É onde ficam os códigos por SMS/WhatsApp, os
+  desafios de biometria, os bloqueios de PIN e os contadores do limite de
+  requisições. Sem `REDIS_URL` o backend funciona, mas guarda tudo na memória do
+  processo e só pode rodar em **uma** instância (reiniciar derruba os códigos
+  pendentes). Para ter várias instâncias do backend, `REDIS_URL` é obrigatória.
 - **Health check** (opcional): `GET /api/health` na porta 3000.
 
 ## 3. Front-end

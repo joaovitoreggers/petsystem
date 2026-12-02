@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
@@ -62,6 +63,7 @@ export class WorkPermitSignaturesController {
     });
   }
 
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @Post('cracha-pin/verify')
   @HttpCode(HttpStatus.CREATED)
   verifyCrachaPin(
@@ -81,6 +83,7 @@ export class WorkPermitSignaturesController {
     });
   }
 
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @Post('otp/send')
   @HttpCode(HttpStatus.OK)
   sendOtp(
@@ -100,6 +103,7 @@ export class WorkPermitSignaturesController {
     });
   }
 
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @Post('otp/verify')
   @HttpCode(HttpStatus.CREATED)
   verifyOtp(

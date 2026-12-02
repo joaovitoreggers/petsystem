@@ -9,6 +9,7 @@ const GROUP_ID = 'gggggggg-gggg-gggg-gggg-gggggggggggg';
 
 function teamMember(overrides: Partial<TeamMember>): TeamMember {
   return {
+    id: 'member-id-1',
     registration: '04812',
     name: 'Jonas R. Kirchner',
     role: 'Mecânico industrial',
@@ -57,9 +58,25 @@ describe('TeamMembersService', () => {
           company: 'Lar',
           unit: 'Matelândia',
           documents: {},
+          companyGroupId: GROUP_ID,
         }),
       ).rejects.toThrow(ConflictException);
       expect(repository.create).not.toHaveBeenCalled();
+      // A matrícula só precisa ser única dentro do grupo.
+      expect(repository.findByRegistration).toHaveBeenCalledWith('04812', GROUP_ID);
+    });
+
+    it('lets two different company groups use the same registration number', async () => {
+      repository.findByRegistration.mockResolvedValue(null);
+      repository.create.mockResolvedValue(teamMember({ companyGroupId: 'other-group' }));
+
+      await service.create(
+        { registration: '04812', name: 'Fulano', role: 'Mecânico', company: 'X', unit: 'U', documents: {} },
+        { role: 'gestor', companyGroupId: 'other-group', branchId: null },
+      );
+
+      expect(repository.findByRegistration).toHaveBeenCalledWith('04812', 'other-group');
+      expect(repository.create).toHaveBeenCalled();
     });
 
     it('creates the team member when the registration is free', async () => {
@@ -222,8 +239,8 @@ describe('TeamMembersService', () => {
       await service.setPin('04812', '1234', { role: 'gestor', companyGroupId: GROUP_ID, branchId: null });
 
       expect(repository.update).toHaveBeenCalledTimes(1);
-      const [registration, data] = repository.update.mock.calls[0];
-      expect(registration).toBe('04812');
+      const [id, data] = repository.update.mock.calls[0];
+      expect(id).toBe('member-id-1');
       expect(data.pinHash).toBeDefined();
       expect(data.pinHash).not.toBe('1234');
       await expect(bcrypt.compare('1234', data.pinHash as string)).resolves.toBe(true);

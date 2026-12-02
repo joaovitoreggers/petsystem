@@ -1,5 +1,8 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
+import helmet from 'helmet';
 import { AppModule } from './app/app.module';
 
 async function bootstrap() {
@@ -14,10 +17,20 @@ async function bootstrap() {
       'JWT_SECRET ausente ou igual ao padrão "dev-secret": defina um segredo forte antes de expor este ambiente.',
     );
   }
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Atrás de proxy (nginx/Traefik) o IP real vem em X-Forwarded-For; só
+  // confia em proxies de rede privada, para o limite por IP não ser burlável.
+  app.set('trust proxy', process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal');
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(compression());
+  app.enableShutdownHooks();
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
-  app.enableCors();
+  // CORS_ORIGIN: lista separada por vírgula. Sem ela, mantém o comportamento
+  // anterior (qualquer origem) — a autenticação é por token no cabeçalho,
+  // não por cookie.
+  const origins = process.env.CORS_ORIGIN?.split(',').map((o) => o.trim()).filter(Boolean);
+  app.enableCors(origins?.length ? { origin: origins } : undefined);
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, transform: true }),
   );

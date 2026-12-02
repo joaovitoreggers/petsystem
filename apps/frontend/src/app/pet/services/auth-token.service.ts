@@ -19,4 +19,18 @@ export class AuthTokenService {
   getToken(): string | null {
     return this.token;
   }
+
+  // Chamado pelo interceptor quando a API recusa o token (expirado ou
+  // inválido) — quem registra o tratamento é o PetStateService, que leva o
+  // usuário de volta à tela de login. Fica aqui, e não no interceptor, pelo
+  // mesmo motivo do token: evitar dependência circular.
+  private unauthorizedHandler: (() => void) | null = null;
+
+  onUnauthorized(handler: () => void): void {
+    this.unauthorizedHandler = handler;
+  }
+
+  notifyUnauthorized(): void {
+    this.unauthorizedHandler?.();
+  }
 }

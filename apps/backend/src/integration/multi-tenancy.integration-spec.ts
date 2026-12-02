@@ -452,6 +452,42 @@ describe('Multi-tenancy (integration)', () => {
           .expect(200);
       });
     });
+
+    it('permite a mesma matrícula em dois grupos, mas não duas vezes no mesmo grupo', async () => {
+      const registration = `MESMA-${uniqueSuffix}`;
+      const payload = {
+        registration,
+        name: 'Funcionário Homônimo',
+        role: 'Técnico',
+        company: 'Empresa',
+        unit: 'Matriz',
+        documents: {},
+      };
+
+      await request(app.getHttpServer())
+        .post('/api/team-members')
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send(payload)
+        .expect(201);
+      await request(app.getHttpServer())
+        .post('/api/team-members')
+        .set('Authorization', `Bearer ${userB_Token}`)
+        .send(payload)
+        .expect(201);
+      await request(app.getHttpServer())
+        .post('/api/team-members')
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send(payload)
+        .expect(409);
+
+      for (const token of [adminAToken, userB_Token]) {
+        const list = await request(app.getHttpServer())
+          .get('/api/team-members')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(list.body.filter((m: { registration: string }) => m.registration === registration)).toHaveLength(1);
+      }
+    });
   });
 
   describe('regressão: limpar a filial de um usuário via PATCH /users/:id', () => {
@@ -598,7 +634,10 @@ describe('Multi-tenancy (integration)', () => {
         .patch(`/api/employees/${employeeAId}`)
         .set('Authorization', `Bearer ${userB_Token}`)
         .send({ name: 'Hackeado' })
-        .expect(404);
+        // Este usuário (perfil 'porteiro') não tem permissão de escrita em
+        // funcionários: o RolesGuard barra com 403 antes de chegar na checagem
+        // de tenant. De qualquer forma, o registro de outro tenant não muda.
+        .expect(403);
 
       const list = await request(app.getHttpServer())
         .get('/api/employees')

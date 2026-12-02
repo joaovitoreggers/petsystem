@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -25,6 +26,7 @@ import { AuthenticatedUser } from './jwt-payload.interface';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(LocalAuthGuard)
@@ -61,6 +63,7 @@ export class AuthController {
   // existir qualquer sessão — a credencial "discoverable" é quem diz ao
   // navegador qual passkey oferecer, sem o servidor saber quem é o
   // usuário de antemão.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Post('webauthn/login/options')
   @HttpCode(HttpStatus.OK)
   getAuthenticationOptions(): Promise<{
@@ -70,6 +73,7 @@ export class AuthController {
     return this.authService.getAuthenticationOptions();
   }
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('webauthn/login/verify')
   @HttpCode(HttpStatus.OK)
   loginWithBiometric(@Body() dto: VerifyWebAuthnLoginDto): Promise<LoginResult> {

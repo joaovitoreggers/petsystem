@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 export type WorkPermitStatus = 'aberta' | 'fechada' | 'ocorrencia';
 
@@ -70,6 +70,8 @@ export interface WorkPermitTeamMember {
  * legível PET-<ano>-<sequencial> em vez de uuid, pois é exibido ao usuário
  * em toda a interface.
  */
+@Index(['companyGroupId', 'branchId'])
+@Index(['date'])
 @Entity('work_permits')
 export class WorkPermit {
   @PrimaryColumn('varchar')
