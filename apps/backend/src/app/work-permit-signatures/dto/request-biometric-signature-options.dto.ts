@@ -1,5 +1,5 @@
 import { IsIn, IsObject, IsOptional, IsString } from 'class-validator';
-import { SIGNATURE_LIFECYCLE_EVENTS, SignatureLifecycleEvent } from '../entities/work-permit-signature.entity';
+import { SIGNATURE_LIFECYCLE_EVENTS, type SignatureLifecycleEvent } from '../entities/work-permit-signature.entity';
 
 /**
  * `petRole` nunca é 'executante' aqui de propósito: biometria depende de

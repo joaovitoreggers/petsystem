@@ -8,11 +8,7 @@ import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
 import { buildOpeningSnapshot } from './opening-snapshot';
-import {
-  CreateWorkPermitData,
-  IWorkPermitRepository,
-  WORK_PERMIT_REPOSITORY,
-} from './repositories/work-permit-repository.interface';
+import { type IWorkPermitRepository, WORK_PERMIT_REPOSITORY } from './repositories/work-permit-repository.interface';
 
 // `companyGroupId`/`branchId` não fazem parte do DTO (o controller nunca os
 // recebe do cliente, resolve a partir da sessão) — só o seed os informa

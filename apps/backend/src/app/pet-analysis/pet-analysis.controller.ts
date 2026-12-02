@@ -1,7 +1,7 @@
 import { Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { AuthenticatedUser } from '../auth/jwt-payload.interface';
+import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { PetAnalysisResult } from './pet-analysis.types';
 import { PetAnalysisService } from './pet-analysis.service';

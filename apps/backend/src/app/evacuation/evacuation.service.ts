@@ -4,10 +4,7 @@ import { EmergencyContactsService } from '../emergency-contacts/emergency-contac
 import { WorkPermit } from '../work-permits/entities/work-permit.entity';
 import { WorkPermitsService } from '../work-permits/work-permits.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import {
-  EVACUATION_ALERT_REPOSITORY,
-  IEvacuationAlertRepository,
-} from './repositories/evacuation-alert-repository.interface';
+import { EVACUATION_ALERT_REPOSITORY, type IEvacuationAlertRepository } from './repositories/evacuation-alert-repository.interface';
 import {
   PublicEvacuationStatus,
   TriggerEvacuationResult,
