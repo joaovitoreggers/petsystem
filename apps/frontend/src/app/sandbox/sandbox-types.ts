@@ -69,4 +69,6 @@ export interface SandboxData {
   signatures: WorkPermitSignature[];
   alerts: SandboxAlert[];
   pendingOtps: SandboxPendingOtp[];
+  /** Fotos do local por id da PET, como data URL (sandbox antigo salvo não tem o campo). */
+  photos?: Record<string, string>;
 }

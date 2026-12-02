@@ -65,6 +65,8 @@ export interface IWorkPermitRepository {
   create(data: CreateWorkPermitData): Promise<WorkPermit>;
   close(id: string, data: CloseWorkPermitData): Promise<WorkPermit | null>;
   addReading(id: string, data: AddReadingData): Promise<WorkPermit | null>;
+  savePhoto(id: string, mime: string, data: Buffer): Promise<WorkPermit | null>;
+  findPhoto(id: string): Promise<{ mime: string; data: Buffer } | null>;
   updateTenancy(
     id: string,
     data: { companyGroupId: string | null; branchId: string | null },

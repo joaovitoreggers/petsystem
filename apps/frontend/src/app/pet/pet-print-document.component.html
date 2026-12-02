@@ -169,6 +169,11 @@
     }
   }
 
+  @if (pet.photoMime) {
+    <h4>{{ sectionNumber('photo') }}. Foto do local</h4>
+    <app-pet-site-photo [petId]="pet.id" />
+  }
+
   @if (eventRows.length > 0) {
     <h4>{{ sectionNumber('events') }}. Registro de eventos</h4>
     <div class="table-wrap">

@@ -179,6 +179,15 @@ export class WorkPermit {
   @Column({ name: 'fire_watch_rounds', type: 'jsonb', nullable: true })
   fireWatchRounds?: WorkPermitFireWatchRound[];
 
+  // Foto do ponto de entrada (etapa "Checklist e foto" do assistente). O
+  // binário fica fora das consultas normais (`select: false`) — só a rota de
+  // foto o lê; `photoMime` indica ao front-end se existe uma.
+  @Column({ name: 'photo_mime', type: 'varchar', nullable: true })
+  photoMime?: string | null;
+
+  @Column({ name: 'photo_data', type: 'bytea', nullable: true, select: false })
+  photoData?: Buffer | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
 }

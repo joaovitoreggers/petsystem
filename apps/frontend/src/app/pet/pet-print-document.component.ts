@@ -1,5 +1,6 @@
 import { Component, Input, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { PetSitePhotoComponent } from './pet-site-photo.component';
 import { PetStateService } from './pet-state.service';
 import {
   ChecklistAnswer,
@@ -88,7 +89,7 @@ const SIGNATURE_LIFECYCLE_LABEL: Record<SignatureLifecycleEvent, string> = {
 @Component({
   selector: 'app-pet-print-document',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, PetSitePhotoComponent],
   templateUrl: './pet-print-document.component.html',
   styleUrls: ['./pet-print-document.component.scss', './manager/pet-report.scss'],
 })
@@ -221,6 +222,7 @@ export class PetPrintDocumentComponent {
     if (this.hasGas) ids.push('gas');
     ids.push('team');
     if (this.checklistGroups.length > 0) ids.push('checklist');
+    if (this.pet.photoMime) ids.push('photo');
     if (this.eventRows.length > 0) ids.push('events');
     ids.push('signatures');
     return ids;

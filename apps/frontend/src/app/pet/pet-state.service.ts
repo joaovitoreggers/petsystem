@@ -50,6 +50,7 @@ import {
 import { AuthApiService, AuthenticatedUser, LoginResult } from './services/auth-api.service';
 import { AuthTokenService } from './services/auth-token.service';
 import { DeviceAuthService, BiometricEnrollment } from './services/device-auth.service';
+import { dataUrlToBlob } from './site-photo';
 import { requestSandboxExit } from '../sandbox/sandbox-exit';
 import { isSandboxActive } from '../sandbox/sandbox-flag';
 import { startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser';
@@ -626,6 +627,11 @@ export class PetStateService {
   // durante o preenchimento do assistente, como as assinaturas.
   readonly sitePhoto = signal<string | null>(null);
 
+  // Envio da foto depois que a PET já foi emitida. A emissão nunca falha por
+  // causa da foto (as assinaturas já estão valendo) — se o envio falhar, a
+  // tela de "PET emitida" avisa e oferece tentar de novo.
+  readonly photoUploadState = signal<'sending' | 'ok' | 'failed' | null>(null);
+
   setSitePhoto(dataUrl: string | null): void {
     this.sitePhoto.set(dataUrl);
   }
@@ -1139,6 +1145,7 @@ export class PetStateService {
     this.executorSigned.set(false);
     this.criticalAlerts.set([]);
     this.sitePhoto.set(null);
+    this.photoUploadState.set(null);
     this.draftId.set(crypto.randomUUID());
     this.emitenteCoordinates.set(null);
     this.openingTimestamp.set(null);
@@ -1435,6 +1442,25 @@ export class PetStateService {
     this.pets.update((list) => [pet, ...list]);
     this.emittedPetId.set(pet.id);
     this.screen.set('emitida');
+    if (this.sitePhoto()) void this.uploadSitePhoto(pet.id);
+  }
+
+  retryPhotoUpload(): void {
+    const id = this.emittedPetId();
+    if (id && this.sitePhoto() && this.photoUploadState() === 'failed') void this.uploadSitePhoto(id);
+  }
+
+  private async uploadSitePhoto(petId: string): Promise<void> {
+    const photo = this.sitePhoto();
+    if (!photo) return;
+    this.photoUploadState.set('sending');
+    try {
+      const updated = await firstValueFrom(this.workPermitsApi.uploadPhoto(petId, dataUrlToBlob(photo)));
+      this.pets.update((list) => list.map((p) => (p.id === petId ? updated : p)));
+      this.photoUploadState.set('ok');
+    } catch {
+      this.photoUploadState.set('failed');
+    }
   }
 }
 

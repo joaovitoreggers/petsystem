@@ -1,4 +1,11 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
@@ -9,6 +16,7 @@ import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
 import { findGasViolations } from './gas-limits';
 import { buildOpeningSnapshot } from './opening-snapshot';
+import { detectImageMime, MAX_SITE_PHOTO_BYTES } from './site-photo';
 import { type IWorkPermitRepository, WORK_PERMIT_REPOSITORY } from './repositories/work-permit-repository.interface';
 
 // `companyGroupId`/`branchId` não fazem parte do DTO (o controller nunca os
@@ -162,6 +170,50 @@ export class WorkPermitsService {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     return updated;
+  }
+
+  /**
+   * Anexa (ou troca) a foto do ponto de entrada. O tipo é conferido pelo
+   * conteúdo do arquivo, e uma PET já encerrada não aceita mudança — o
+   * registro encerrado é o que foi assinado.
+   */
+  async setPhoto(id: string, data: Buffer, scope?: TenantScope): Promise<WorkPermit> {
+    const current = await this.workPermitRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    }
+    assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    if (current.status === 'fechada') {
+      throw new ConflictException('A PET já foi encerrada: não é possível alterar a foto');
+    }
+    if (data.length === 0) {
+      throw new BadRequestException('Envie a imagem no corpo da requisição');
+    }
+    if (data.length > MAX_SITE_PHOTO_BYTES) {
+      throw new PayloadTooLargeException('A foto passa de 5 MB');
+    }
+    const mime = detectImageMime(data);
+    if (!mime) {
+      throw new BadRequestException('Formato de imagem não suportado — use JPEG, PNG ou WebP');
+    }
+    const updated = await this.workPermitRepository.savePhoto(id, mime, data);
+    if (!updated) {
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    }
+    return updated;
+  }
+
+  async getPhoto(id: string, scope?: TenantScope): Promise<{ mime: string; data: Buffer }> {
+    const current = await this.workPermitRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    }
+    assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    const photo = await this.workPermitRepository.findPhoto(id);
+    if (!photo) {
+      throw new NotFoundException('Esta PET não tem foto');
+    }
+    return photo;
   }
 
   // Só para a migração do seed: preenche grupo/filial em PETs que já

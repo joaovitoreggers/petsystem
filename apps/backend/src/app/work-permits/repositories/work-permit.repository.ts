@@ -127,6 +127,26 @@ export class WorkPermitRepository implements IWorkPermitRepository {
     });
   }
 
+  async savePhoto(id: string, mime: string, data: Buffer): Promise<WorkPermit | null> {
+    const result = await this.repository.update({ id }, { photoMime: mime, photoData: data });
+    if (!result.affected) {
+      return null;
+    }
+    return this.repository.findOneBy({ id });
+  }
+
+  async findPhoto(id: string): Promise<{ mime: string; data: Buffer } | null> {
+    const permit = await this.repository
+      .createQueryBuilder('permit')
+      .addSelect('permit.photoData')
+      .where('permit.id = :id', { id })
+      .getOne();
+    if (!permit?.photoMime || !permit.photoData) {
+      return null;
+    }
+    return { mime: permit.photoMime, data: permit.photoData };
+  }
+
   async updateTenancy(
     id: string,
     data: { companyGroupId: string | null; branchId: string | null },

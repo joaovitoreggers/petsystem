@@ -614,6 +614,9 @@
               hidden
               (change)="onPhotoSelected($event)"
             />
+            @if (photoError(); as photoErr) {
+              <div class="callout callout--bad" role="alert">{{ photoErr }}</div>
+            }
             @if (state.sitePhoto(); as photo) {
               <div class="photo__preview" (click)="triggerPhotoPicker()">
                 <img [src]="photo" alt="Foto do ponto de entrada" />

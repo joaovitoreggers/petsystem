@@ -4,6 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import compression from 'compression';
 import helmet from 'helmet';
 import { AppModule } from './app/app.module';
+import { SITE_PHOTO_BODY_PARSER } from './app/work-permits/site-photo';
 
 async function bootstrap() {
   // Em produção, o segredo padrão deixaria qualquer um forjar tokens de
@@ -23,6 +24,8 @@ async function bootstrap() {
   app.set('trust proxy', process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal');
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(compression());
+  // Foto do local da PET chega como corpo binário (PUT /work-permits/:id/photo).
+  app.useBodyParser('raw', SITE_PHOTO_BODY_PARSER);
   app.enableShutdownHooks();
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);

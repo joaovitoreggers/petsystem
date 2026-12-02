@@ -332,6 +332,19 @@
             e equipe autorizada. Acompanhe a leitura dos medidores na aba de
             detalhe.
           </div>
+          @switch (state.photoUploadState()) {
+            @case ('sending') {
+              <div class="emitida__text" role="status">Enviando a foto do local…</div>
+            }
+            @case ('failed') {
+              <div class="callout callout--bad emitida__photo-error" role="alert">
+                A PET foi emitida, mas a foto do local não foi enviada.
+                <button type="button" class="btn btn-secondary" (click)="state.retryPhotoUpload()">
+                  Tentar enviar de novo
+                </button>
+              </div>
+            }
+          }
           <div class="emitida__actions">
             <button
               type="button"
@@ -510,6 +523,13 @@
                       <span class="tag tag-neutral">{{ round.hora }} · {{ round.nome }}</span>
                     }
                   </div>
+                </div>
+              }
+
+              @if (pet.photoMime) {
+                <div>
+                  <div class="section-kicker">Foto do local</div>
+                  <app-pet-site-photo [petId]="pet.id" />
                 </div>
               }
 
