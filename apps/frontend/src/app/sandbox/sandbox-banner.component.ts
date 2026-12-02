@@ -1,4 +1,6 @@
 import { Component } from '@angular/core';
+import { SandboxExitDialogComponent } from './sandbox-exit-dialog.component';
+import { requestSandboxExit } from './sandbox-exit';
 import { SandboxProfile } from './sandbox-types';
 import { SandboxService } from './sandbox.service';
 
@@ -13,6 +15,7 @@ const LABEL: Record<SandboxProfile, string> = {
 @Component({
   selector: 'app-sandbox-banner',
   standalone: true,
+  imports: [SandboxExitDialogComponent],
   template: `
     <div class="bar" role="region" aria-label="Sandbox">
       <span class="bar__tag">SANDBOX</span>
@@ -28,6 +31,7 @@ const LABEL: Record<SandboxProfile, string> = {
       <button type="button" (click)="restart()">Reiniciar dados</button>
       <button type="button" class="bar__exit" (click)="leave()">Sair do sandbox</button>
     </div>
+    <app-sandbox-exit-dialog />
   `,
   styles: `
     .bar {
@@ -71,7 +75,6 @@ export class SandboxBannerComponent {
   }
 
   leave(): void {
-    this.sandbox.exit();
-    window.location.assign('/');
+    requestSandboxExit();
   }
 }

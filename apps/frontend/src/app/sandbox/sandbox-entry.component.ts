@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { isValidEmail, normalizeEmail } from './sandbox-email';
+import { isValidEmail, normalizeEmail, readSavedEmail, saveEmail } from './sandbox-email';
 import { SandboxProfile } from './sandbox-types';
 import { SandboxService } from './sandbox.service';
 
@@ -32,24 +32,6 @@ const PROFILES: ProfileOption[] = [
     description: 'Visão da Pitantech: grupos de empresas e filiais (multiempresa), além de tudo o mais.',
   },
 ];
-
-const EMAIL_KEY = 'pet-sandbox.email';
-
-function readSavedEmail(): string {
-  try {
-    return localStorage.getItem(EMAIL_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function saveEmail(email: string): void {
-  try {
-    localStorage.setItem(EMAIL_KEY, email);
-  } catch {
-    // sem armazenamento: o e-mail só vale para esta entrada
-  }
-}
 
 /**
  * Porta de entrada do sandbox (`/sandbox`): explica o que é, pede um e-mail válido, deixa o
