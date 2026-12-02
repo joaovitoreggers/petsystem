@@ -38,6 +38,8 @@ export class TeamMemberRepository implements ITeamMemberRepository {
       name: data.name,
       role: data.role,
       company: data.company,
+      companyId: data.companyId ?? null,
+      teamId: data.teamId ?? null,
       unit: data.unit,
       companyGroupId: data.companyGroupId ?? null,
       branchId: data.branchId ?? null,
@@ -60,6 +62,8 @@ export class TeamMemberRepository implements ITeamMemberRepository {
     if (data.name !== undefined) member.name = data.name;
     if (data.role !== undefined) member.role = data.role;
     if (data.company !== undefined) member.company = data.company;
+    if (data.companyId !== undefined) member.companyId = data.companyId;
+    if (data.teamId !== undefined) member.teamId = data.teamId;
     if (data.unit !== undefined) member.unit = data.unit;
     if (data.companyGroupId !== undefined) member.companyGroupId = data.companyGroupId;
     if (data.branchId !== undefined) member.branchId = data.branchId;

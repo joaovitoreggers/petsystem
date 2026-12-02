@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
+import { CompaniesService } from '../companies/companies.service';
+import { WorkTeamsService } from '../companies/work-teams.service';
 import { BranchesService } from '../tenancy/branches.service';
 import { TeamMember } from './entities/team-member.entity';
 import { CreateTeamMemberData, type ITeamMemberRepository, TEAM_MEMBER_REPOSITORY, UpdateTeamMemberData } from './repositories/team-member-repository.interface';
 
-export type CreateTeamMemberInput = CreateTeamMemberData;
+export type CreateTeamMemberInput = Omit<CreateTeamMemberData, 'company'> & { company?: string };
 export type UpdateTeamMemberInput = UpdateTeamMemberData;
 
 const NOT_FOUND_MESSAGE = 'Funcionário não encontrado';
@@ -21,6 +23,8 @@ export class TeamMembersService {
     @Inject(TEAM_MEMBER_REPOSITORY)
     private readonly teamMemberRepository: ITeamMemberRepository,
     private readonly branchesService: BranchesService,
+    private readonly companiesService: CompaniesService,
+    private readonly workTeamsService: WorkTeamsService,
   ) {}
 
   async findAll(scope?: TenantScope): Promise<TeamMember[]> {
@@ -48,8 +52,16 @@ export class TeamMembersService {
     const branchId =
       restrictedBranchId(scope) ??
       (data.branchId !== undefined ? data.branchId : await this.resolveBranchId(companyGroupId, data.unit));
+    const affiliation = await this.resolveAffiliation(companyGroupId, data);
     try {
-      return await this.teamMemberRepository.create({ ...data, companyGroupId, branchId });
+      return await this.teamMemberRepository.create({
+        ...data,
+        ...affiliation,
+        company: affiliation.company ?? data.company ?? '',
+        isThirdParty: affiliation.isThirdParty ?? data.isThirdParty,
+        companyGroupId,
+        branchId,
+      });
     } catch (err) {
       // 23505 = unique_violation: outro cadastro com a mesma matrícula passou
       // entre a checagem acima e o insert.
@@ -72,8 +84,13 @@ export class TeamMembersService {
       data.unit !== undefined
         ? await this.resolveBranchId(current.companyGroupId, data.unit)
         : undefined;
+    const affiliation =
+      data.companyId !== undefined || data.teamId !== undefined
+        ? await this.resolveAffiliation(current.companyGroupId, data, current)
+        : {};
     const updated = await this.teamMemberRepository.update(current.id, {
       ...data,
+      ...affiliation,
       ...(branchId !== undefined ? { branchId } : {}),
     });
     if (!updated) {
@@ -113,6 +130,44 @@ export class TeamMembersService {
     data: { companyGroupId: string | null; branchId: string | null },
   ): Promise<void> {
     await this.teamMemberRepository.update(id, data);
+  }
+
+  // Vínculo empresa/equipe: ambos têm de ser do mesmo grupo do funcionário e a
+  // equipe, da empresa escolhida. Com empresa cadastrada, o nome e o "terceiro"
+  // do funcionário vêm dela (o cadastro manda, não o texto livre).
+  private async resolveAffiliation(
+    companyGroupId: string | null,
+    data: { companyId?: string | null; teamId?: string | null; company?: string },
+    current?: TeamMember,
+  ): Promise<{ companyId?: string | null; teamId?: string | null; company?: string; isThirdParty?: boolean }> {
+    const companyId = data.companyId !== undefined ? data.companyId : (current?.companyId ?? null);
+    if (!companyId) {
+      if (data.teamId) {
+        throw new BadRequestException('Escolha a empresa antes da equipe');
+      }
+      if (!current && !data.company) {
+        throw new BadRequestException('Informe a empresa do funcionário');
+      }
+      return {};
+    }
+    const company = await this.companiesService.findById(companyId);
+    if (!company || !companyGroupId || company.companyGroupId !== companyGroupId) {
+      throw new BadRequestException('Empresa não encontrada');
+    }
+    // Trocar de empresa sem escolher equipe solta a equipe antiga (era de outra empresa).
+    const teamId =
+      data.teamId !== undefined
+        ? data.teamId
+        : current && current.companyId !== company.id
+          ? null
+          : (current?.teamId ?? null);
+    if (teamId) {
+      const team = await this.workTeamsService.findById(teamId);
+      if (!team || team.companyId !== company.id) {
+        throw new BadRequestException('Equipe não encontrada nessa empresa');
+      }
+    }
+    return { companyId: company.id, teamId, company: company.name, isThirdParty: company.isThirdParty };
   }
 
   // Tenta casar o texto livre `unit` com uma filial cadastrada no grupo

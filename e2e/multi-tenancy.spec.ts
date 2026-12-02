@@ -36,36 +36,36 @@ function navButton(page: Page, label: string) {
 }
 
 test.describe('Navegação por papel', () => {
-  test('gestor sees Usuários but not Empresas', async ({ page }) => {
+  test('gestor sees Usuários but not Grupos', async ({ page }) => {
     await loginAs(page, 'gestor@petsystem.local');
 
     await expect(navButton(page, 'Usuários')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Empresas' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Grupos' })).toHaveCount(0);
   });
 
-  test('platform-admin sees both Usuários and Empresas', async ({ page }) => {
+  test('platform-admin sees both Usuários and Grupos', async ({ page }) => {
     await loginAs(page, 'platform-admin@petsystem.local');
 
     await expect(navButton(page, 'Usuários')).toBeVisible();
-    await expect(navButton(page, 'Empresas')).toBeVisible();
+    await expect(navButton(page, 'Grupos')).toBeVisible();
   });
 
-  test('a plain técnico session sees neither Usuários nor Empresas', async ({ page }) => {
+  test('a plain técnico session sees neither Usuários nor Grupos', async ({ page }) => {
     await loginAs(page, 'porteiro@petsystem.local');
 
     await expect(page.getByRole('button', { name: 'Usuários' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Empresas' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Grupos' })).toHaveCount(0);
   });
 });
 
-test.describe('Empresas — grupos e filiais (platform-admin)', () => {
+test.describe('Grupos — grupos e filiais (platform-admin)', () => {
   test('creates a company group and a branch inside it', async ({ page }) => {
     const suffix = Date.now();
     const groupName = `E2E Group ${suffix}`;
     const branchName = `E2E Branch ${suffix}`;
 
     await loginAs(page, 'platform-admin@petsystem.local');
-    await navButton(page, 'Empresas').click();
+    await navButton(page, 'Grupos').click();
 
     await page.getByPlaceholder('Nome do novo grupo').fill(groupName);
     await page.getByRole('button', { name: 'Criar grupo' }).click();
@@ -85,7 +85,7 @@ test.describe('Empresas — grupos e filiais (platform-admin)', () => {
     const renamedBranchName = `${branchName} (renomeada)`;
 
     await loginAs(page, 'platform-admin@petsystem.local');
-    await navButton(page, 'Empresas').click();
+    await navButton(page, 'Grupos').click();
 
     await page.getByPlaceholder('Nome do novo grupo').fill(groupName);
     await page.getByRole('button', { name: 'Criar grupo' }).click();
@@ -188,7 +188,7 @@ test.describe('Filial real no formulário de funcionário (não mockada)', () =>
     // Prepara um tenant novo com uma filial de nome que nunca aparece no
     // fallback mockado (Matelândia/Medianeira/Céu Azul/Itaipulândia/Missal).
     await loginAs(page, 'platform-admin@petsystem.local');
-    await navButton(page, 'Empresas').click();
+    await navButton(page, 'Grupos').click();
     await page.getByPlaceholder('Nome do novo grupo').fill(groupName);
     await page.getByRole('button', { name: 'Criar grupo' }).click();
     await expect(page.getByRole('button', { name: groupName })).toBeVisible();

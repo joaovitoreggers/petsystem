@@ -6,6 +6,8 @@ export interface CreateTeamMemberData {
   name: string;
   role: string;
   company: string;
+  companyId?: string | null;
+  teamId?: string | null;
   unit: string;
   companyGroupId?: string | null;
   branchId?: string | null;
@@ -18,6 +20,8 @@ export interface UpdateTeamMemberData {
   name?: string;
   role?: string;
   company?: string;
+  companyId?: string | null;
+  teamId?: string | null;
   unit?: string;
   companyGroupId?: string | null;
   branchId?: string | null;

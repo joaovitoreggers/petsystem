@@ -67,7 +67,6 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   // Atividade e local: sem os campos o botão fica travado.
   await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
   await wizard.locator('textarea').fill('Limpeza interna do silo (e2e)');
-  await wizard.locator('select').nth(1).selectOption({ index: 1 });
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   // Medição atmosférica: fora do limite bloqueia, dentro libera.
@@ -134,7 +133,6 @@ test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura'
   await wizard.getByRole('button', { name: /Cadastrar por lugar de risco/ }).click();
   await wizard.getByRole('button', { name: /Silo de soja 09/ }).click();
   await wizard.locator('textarea').fill('Inspeção (e2e)');
-  await wizard.locator('select').nth(1).selectOption({ index: 1 });
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   const gauges = wizard.locator('.gauge__input');

@@ -1,9 +1,11 @@
 import {
   ChecklistCustomItem,
+  Company,
   CompanyLocation,
   EmergencyContact,
   Pet,
   TeamMember,
+  WorkTeam,
 } from '../pet/pet-mock-data';
 import { WorkPermitSignature } from '../pet/services/work-permit-signatures-api.service';
 
@@ -62,6 +64,8 @@ export interface SandboxData {
   branches: SandboxBranch[];
   users: SandboxUser[];
   teamMembers: SandboxTeamMember[];
+  companies: Company[];
+  workTeams: WorkTeam[];
   locations: (CompanyLocation & { branchId?: string | null })[];
   contacts: EmergencyContact[];
   checklistItems: ChecklistCustomItem[];

@@ -8,6 +8,8 @@ import { PetBrigadeComponent } from './brigade/pet-brigade.component';
 import { PetChecklistItemsComponent } from './checklist-items/pet-checklist-items.component';
 import { PetUsersComponent } from './users/pet-users.component';
 import { PetCompaniesComponent } from './companies/pet-companies.component';
+import { PetRegistryCompaniesComponent } from './registry/pet-registry-companies.component';
+import { PetRegistryTeamsComponent } from './registry/pet-registry-teams.component';
 import { SandboxBannerComponent } from '../sandbox/sandbox-banner.component';
 import { isSandboxActive } from '../sandbox/sandbox-flag';
 import { IconComponent, IconName } from '../shared/icon.component';
@@ -35,6 +37,8 @@ interface NavItem {
     PetChecklistItemsComponent,
     PetUsersComponent,
     PetCompaniesComponent,
+    PetRegistryCompaniesComponent,
+    PetRegistryTeamsComponent,
     SandboxBannerComponent,
     IconComponent,
   ],
@@ -64,6 +68,22 @@ export class PetShellComponent {
       label: 'Funcionários',
       shortLabel: 'Equipe',
       description: 'Cadastro e validade das NRs',
+      icon: 'team',
+      badge: () => null,
+    },
+    {
+      id: 'empresas',
+      label: 'Empresas',
+      shortLabel: 'Empresas',
+      description: 'Empresas dos funcionários (ex.: Lar, DWM)',
+      icon: 'building',
+      badge: () => null,
+    },
+    {
+      id: 'equipes',
+      label: 'Equipes',
+      shortLabel: 'Equipes',
+      description: 'Equipes de cada empresa (ex.: Manutenção)',
       icon: 'team',
       badge: () => null,
     },
@@ -100,9 +120,9 @@ export class PetShellComponent {
       badge: () => null,
     },
     {
-      id: 'empresas',
-      label: 'Empresas',
-      shortLabel: 'Empresas',
+      id: 'grupos',
+      label: 'Grupos',
+      shortLabel: 'Grupos',
       description: 'Grupos de empresas e filiais (tenants)',
       icon: 'building',
       badge: () => null,
@@ -110,13 +130,13 @@ export class PetShellComponent {
   ];
 
   // "Usuários" só aparece com sessão de admin/gestor/platform-admin — a
-  // mesma checagem que libera editar/excluir em Funcionários. "Empresas" é
+  // mesma checagem que libera editar/excluir em Funcionários. "Grupos" é
   // mais restrita ainda: só platform-admin gerencia a estrutura de tenants.
   // O back-end (RolesGuard) é quem aplica de verdade; isto só evita
   // oferecer uma aba cujas rotas de escrita a API recusaria.
   readonly navItems = computed(() =>
     this.allNavItems.filter((item) => {
-      if (item.id === 'empresas') return this.state.isPlatformAdmin();
+      if (item.id === 'grupos') return this.state.isPlatformAdmin();
       if (item.id === 'usuarios') return this.state.canManageTeam();
       return true;
     }),
@@ -142,7 +162,7 @@ export class PetShellComponent {
       if (role === 'usuarios' && !this.state.canManageTeam()) {
         this.state.setRole('tecnico');
       }
-      if (role === 'empresas' && !this.state.isPlatformAdmin()) {
+      if (role === 'grupos' && !this.state.isPlatformAdmin()) {
         this.state.setRole('tecnico');
       }
     });

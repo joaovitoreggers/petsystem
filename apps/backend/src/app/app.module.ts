@@ -34,6 +34,9 @@ import { WorkPermitSignature } from './work-permit-signatures/entities/work-perm
 import { WorkPermitSignaturesModule } from './work-permit-signatures/work-permit-signatures.module';
 import { ChecklistItem } from './checklist-items/entities/checklist-item.entity';
 import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
+import { Company } from './companies/entities/company.entity';
+import { WorkTeam } from './companies/entities/work-team.entity';
+import { CompaniesModule } from './companies/companies.module';
 import { LeadsModule } from './leads/leads.module';
 
 @Module({
@@ -77,6 +80,8 @@ import { LeadsModule } from './leads/leads.module';
           EvacuationAlert,
           WorkPermitSignature,
           ChecklistItem,
+          Company,
+          WorkTeam,
         ],
         // Sem migrations neste projeto: o esquema é criado/ajustado a partir
         // das entidades. Em produção com dados reais, prefira
@@ -104,6 +109,7 @@ import { LeadsModule } from './leads/leads.module';
     EvacuationModule,
     WorkPermitSignaturesModule,
     ChecklistItemsModule,
+    CompaniesModule,
     LeadsModule,
   ],
   controllers: [AppController],

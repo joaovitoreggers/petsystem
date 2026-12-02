@@ -51,7 +51,7 @@ describe('Multi-tenancy (integration)', () => {
     // cada execução ser determinística, independente do que sobrou de uma
     // rodada anterior.
     await dataSource.query(
-      'TRUNCATE TABLE team_members, work_permits, employees, access_events, users, branches, company_groups RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE companies, work_teams, team_members, work_permits, employees, access_events, users, branches, company_groups RESTART IDENTITY CASCADE',
     );
 
     const usersService = moduleRef.get(UsersService);

@@ -189,30 +189,6 @@
           </div>
           <div class="atividade__row">
             <div class="field">
-              <label>Empresa executante</label>
-              <select
-                class="input"
-                (change)="onFieldChange('empresa', $event)"
-              >
-                <option value="" disabled [selected]="!fieldValue('empresa')" hidden>Selecione</option>
-                @for (c of companyOptions(); track c) {
-                  <option [selected]="c === fieldValue('empresa')">{{ c }}</option>
-                }
-              </select>
-            </div>
-            <div class="field">
-              <label>Telefone da empresa</label>
-              <input
-                class="input"
-                type="tel"
-                inputmode="tel"
-                [value]="fieldValue('telefone')"
-                (input)="onFieldChange('telefone', $event)"
-              />
-            </div>
-          </div>
-          <div class="atividade__row">
-            <div class="field">
               <label>Início previsto</label>
               <input
                 class="input"
@@ -261,8 +237,7 @@
 
           @if (!state.canAdvance()) {
             <div class="area-note" role="status">
-              Preencha descrição, empresa executante, unidade e local
-              específico para avançar.
+              Preencha descrição, unidade e local específico para avançar.
             </div>
           }
 

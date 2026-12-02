@@ -61,7 +61,9 @@ export class SandboxService {
         const parsed = JSON.parse(raw) as SandboxData;
         // Os dados de partida são relativos ao dia em que foram gerados: num
         // dia novo, recomeça para o painel não parecer velho.
-        if (parsed?.version === 1 && parsed.seededOn === todayIso()) {
+        if (parsed?.version === 1 &&
+          parsed.seededOn === todayIso() &&
+          Array.isArray(parsed.companies)) {
           this.data = parsed;
           return parsed;
         }

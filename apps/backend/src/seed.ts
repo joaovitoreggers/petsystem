@@ -6,6 +6,7 @@ import { CompanyGroupsService } from './app/tenancy/company-groups.service';
 import { EmployeesService } from './app/employees/employees.service';
 import { UsersService } from './app/users/users.service';
 import { WorkPermitsService } from './app/work-permits/work-permits.service';
+import { RegistryBackfillService } from './app/companies/registry-backfill.service';
 import { TeamMembersService } from './app/team-members/team-members.service';
 import { CompanyLocationsService } from './app/company-locations/company-locations.service';
 import { EmergencyContactsService } from './app/emergency-contacts/emergency-contacts.service';
@@ -269,6 +270,10 @@ async function seed() {
     });
     Logger.log(`Team member created: ${data.name} (mat. ${data.registration})`);
   }
+
+  // Empresas e equipes dos funcionários saem do texto "Empresa · Equipe" do
+  // seed (mesma migração que roda na subida da API).
+  await app.get(RegistryBackfillService).run();
 
   const existingLocations = await companyLocationsService.findAll({
     role: 'platform-admin',

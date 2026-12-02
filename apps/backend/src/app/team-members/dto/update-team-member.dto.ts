@@ -1,4 +1,4 @@
-import { IsBoolean, IsObject, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { IsBoolean, IsObject, IsOptional, IsString, IsUUID, Matches, MinLength, ValidateIf } from 'class-validator';
 
 export class UpdateTeamMemberDto {
   @IsOptional()
@@ -15,6 +15,16 @@ export class UpdateTeamMemberDto {
   @IsString()
   @MinLength(1)
   company?: string;
+
+  @IsOptional()
+  @IsUUID()
+  companyId?: string;
+
+  // null desvincula a equipe (mantendo a empresa).
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsUUID()
+  teamId?: string | null;
 
   @IsOptional()
   @IsString()

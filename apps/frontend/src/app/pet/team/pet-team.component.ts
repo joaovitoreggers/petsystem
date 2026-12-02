@@ -32,6 +32,7 @@ interface TeamMemberView {
   member: TeamMember;
   initials: string;
   vinculo: string;
+  teamName: string;
   documents: DocumentView[];
   status: BadgeItemStatus;
   nextDocLabel: string;
@@ -86,9 +87,9 @@ export class PetTeamComponent {
   readonly cadName = signal('');
   readonly cadRegistration = signal('');
   readonly cadRole = signal('');
-  readonly cadCompany = signal('');
+  readonly cadCompanyId = signal('');
+  readonly cadTeamId = signal('');
   readonly cadUnit = signal('');
-  readonly cadVinculo = signal<'Próprio' | 'Terceiro'>('Próprio');
   readonly cadDocDates = signal<Record<string, string>>({ ASO: '' });
   readonly cadPhone = signal('');
 
@@ -182,6 +183,7 @@ export class PetTeamComponent {
         .slice(0, 2)
         .join(''),
       vinculo: member.isThirdParty ? 'terceiro' : 'próprio',
+      teamName: this.state.workTeams().find((t) => t.id === member.teamId)?.name ?? '',
       documents,
       status,
       nextDocLabel: next ? `${next.code} · ${next.dateLabel}` : '—',
@@ -273,9 +275,9 @@ export class PetTeamComponent {
     this.cadName.set('');
     this.cadRegistration.set('');
     this.cadRole.set('');
-    this.cadCompany.set('');
+    this.cadCompanyId.set(this.companyOptions()[0]?.id ?? '');
+    this.cadTeamId.set('');
     this.cadUnit.set(this.unitOptions()[0] ?? '');
-    this.cadVinculo.set('Próprio');
     this.cadDocDates.set({ ASO: '' });
     this.cadPhone.set('');
     this.modalOpen.set(true);
@@ -288,9 +290,9 @@ export class PetTeamComponent {
     this.cadName.set(member.name);
     this.cadRegistration.set(member.registration);
     this.cadRole.set(member.role);
-    this.cadCompany.set(member.company);
+    this.cadCompanyId.set(member.companyId ?? '');
+    this.cadTeamId.set(member.teamId ?? '');
     this.cadUnit.set(member.unit);
-    this.cadVinculo.set(member.isThirdParty ? 'Terceiro' : 'Próprio');
     this.cadDocDates.set({ ...member.documents });
     this.cadPhone.set(member.phone ?? '');
     this.modalOpen.set(true);
@@ -337,11 +339,32 @@ export class PetTeamComponent {
     this.cadDocDates.update((dates) => ({ ...dates, [code]: iso }));
   }
 
+  readonly companyOptions = computed(() =>
+    [...this.state.companies()].sort((a, b) => a.name.localeCompare(b.name)),
+  );
+  readonly selectedCompany = computed(
+    () => this.state.companies().find((c) => c.id === this.cadCompanyId()) ?? null,
+  );
+  /** Equipes da empresa escolhida no formulário. */
+  readonly teamOptions = computed(() =>
+    this.state
+      .workTeams()
+      .filter((t) => t.companyId === this.cadCompanyId())
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
+
+  setCadCompany(id: string): void {
+    this.cadCompanyId.set(id);
+    // A equipe pertence a uma empresa: trocar de empresa solta a equipe.
+    this.cadTeamId.set('');
+  }
+
   readonly cadMissing = computed(() => {
     const missing: string[] = [];
     if (!this.cadName().trim()) missing.push('nome');
     if (!this.cadRegistration().trim()) missing.push('matrícula');
     if (!this.cadRole().trim()) missing.push('função');
+    if (!this.cadCompanyId()) missing.push('empresa');
     const dates = this.cadDocDates();
     const codes = Object.keys(dates);
     if (codes.length === 0) missing.push('ao menos um documento');
@@ -385,9 +408,9 @@ export class PetTeamComponent {
         await this.state.updateTeamMember(registration, {
           name: this.cadName().trim(),
           role: this.cadRole().trim(),
-          company: this.cadCompany().trim(),
+          companyId: this.cadCompanyId(),
+          teamId: this.cadTeamId() || null,
           unit: this.cadUnit(),
-          isThirdParty: this.cadVinculo() === 'Terceiro',
           documents,
           phone: this.cadPhone().trim() || undefined,
         });
@@ -408,9 +431,11 @@ export class PetTeamComponent {
       name: this.cadName().trim(),
       registration: this.cadRegistration().trim(),
       role: this.cadRole().trim(),
-      company: this.cadCompany().trim(),
+      company: this.selectedCompany()?.name ?? '',
+      companyId: this.cadCompanyId(),
+      teamId: this.cadTeamId() || null,
       unit: this.cadUnit(),
-      isThirdParty: this.cadVinculo() === 'Terceiro',
+      isThirdParty: this.selectedCompany()?.isThirdParty ?? false,
       documents,
       phone: this.cadPhone().trim() || undefined,
     });
@@ -419,9 +444,9 @@ export class PetTeamComponent {
     this.cadName.set('');
     this.cadRegistration.set('');
     this.cadRole.set('');
-    this.cadCompany.set('');
+    this.cadCompanyId.set(this.companyOptions()[0]?.id ?? '');
+    this.cadTeamId.set('');
     this.cadUnit.set(this.unitOptions()[0] ?? '');
-    this.cadVinculo.set('Próprio');
     this.cadDocDates.set({ ASO: '' });
     this.cadPhone.set('');
   }

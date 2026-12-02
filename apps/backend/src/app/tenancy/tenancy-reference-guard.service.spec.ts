@@ -11,7 +11,7 @@ function repoWithCount(count: number) {
 }
 
 describe('TenancyReferenceGuardService', () => {
-  function build(counts: { users?: number; teamMembers?: number; workPermits?: number; employees?: number; branches?: number; others?: number }) {
+  function build(counts: { users?: number; teamMembers?: number; workPermits?: number; employees?: number; branches?: number; others?: number; companies?: number }) {
     const users = repoWithCount(counts.users ?? 0);
     const teamMembers = repoWithCount(counts.teamMembers ?? 0);
     const workPermits = repoWithCount(counts.workPermits ?? 0);
@@ -28,6 +28,7 @@ describe('TenancyReferenceGuardService', () => {
       repoWithCount(0) as never,
       repoWithCount(0) as never,
       repoWithCount(0) as never,
+      repoWithCount(counts.companies ?? 0) as never,
     );
     return { service, users, teamMembers, workPermits, employees, branches };
   }
@@ -60,6 +61,11 @@ describe('TenancyReferenceGuardService', () => {
     const { service } = build({ others: 1 });
     await expect(service.companyGroupHasReferences('g1')).resolves.toBe(true);
     await expect(service.branchHasReferences('b1')).resolves.toBe(true);
+  });
+
+  it('blocks deleting a group that still has registered companies', async () => {
+    const { service } = build({ companies: 1 });
+    await expect(service.companyGroupHasReferences('g1')).resolves.toBe(true);
   });
 
   describe('branchHasReferences', () => {
