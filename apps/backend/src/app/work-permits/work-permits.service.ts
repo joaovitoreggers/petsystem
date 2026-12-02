@@ -7,6 +7,7 @@ import { buildClosingSnapshot } from './closing-snapshot';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
+import { findGasViolations } from './gas-limits';
 import { buildOpeningSnapshot } from './opening-snapshot';
 import { type IWorkPermitRepository, WORK_PERMIT_REPOSITORY } from './repositories/work-permit-repository.interface';
 
@@ -76,6 +77,19 @@ export class WorkPermitsService {
       return permit;
     }
 
+    // A atmosfera é conferida aqui também, não só no assistente (defesa em
+    // profundidade, mesmo raciocínio de gas-limits.ts): uma PET assinada com
+    // leitura fora do limite nunca deveria ser emitida, e o alarme não vem
+    // do cliente.
+    const openingReading = data.gas ? openingReadingFor(data) : null;
+    if (openingReading && openingReading.violations.length > 0) {
+      throw new BadRequestException(
+        `Emissão bloqueada: atmosfera fora do limite de segurança (${openingReading.violations
+          .map((v) => v.message)
+          .join(' ')})`,
+      );
+    }
+
     // Com draftId: exige assinatura real do emitente e do executante para
     // este mesmo conteúdo — `technician` nunca vem do corpo aqui, sempre do
     // nome capturado na assinatura (ver WorkPermitSignaturesService).
@@ -93,6 +107,10 @@ export class WorkPermitsService {
       technician: emitente.signerName,
       companyGroupId,
       branchId,
+      alarm: false,
+      // A leitura da abertura entra no histórico de medições da PET, como as
+      // seguintes (addReading) — antes a PET nascia sem nenhuma leitura.
+      ...(openingReading ? { readings: [openingReading.entry] } : {}),
     });
     await this.workPermitSignaturesService.linkDraftToWorkPermit(data.draftId, permit.id, companyGroupId);
     return permit;
@@ -165,6 +183,18 @@ export class WorkPermitsService {
     const branch = await this.branchesService.findByCompanyGroupAndName(companyGroupId, unit);
     return branch?.id ?? null;
   }
+}
+
+function openingReadingFor(data: CreateWorkPermitInput) {
+  const gas = data.gas as WorkPermitGasReading;
+  const time = data.start;
+  return {
+    violations: findGasViolations(gas, time),
+    entry: {
+      time,
+      text: `O₂ ${gas.o2.toFixed(1)}% · CO ${gas.co.toFixed(0)} ppm · H₂S ${gas.h2s.toFixed(1)} ppm · LEL ${gas.lel.toFixed(0)}%`,
+    },
+  };
 }
 
 // `closedBy` vem sempre do nome capturado na(s) assinatura(s) de

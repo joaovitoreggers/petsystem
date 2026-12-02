@@ -68,6 +68,8 @@ services:
       DB_POOL_MAX: ${DB_POOL_MAX:-30}
       DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-true}
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
+      # Só para e2e (ver e2e.sh): a suíte faz mais de 20 logins por minuto.
+      THROTTLE_DISABLED: ${THROTTLE_DISABLED:-false}
       PORT: 3000
       NODE_ENV: production
     depends_on:

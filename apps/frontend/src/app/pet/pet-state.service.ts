@@ -1324,6 +1324,12 @@ export class PetStateService {
   }
 
   // ── Navegação do wizard ──────────────────────────────────────────
+  // NR-33: toda entrada em espaço confinado tem um vigia designado fora do
+  // espaço. O assistente já tem o campo "Vigia" — antes a PET saía sem ele.
+  missingVigia(): boolean {
+    return this.selectedAreas().includes('confinado') && this.vigiaTeam().length === 0;
+  }
+
   canAdvance(): boolean {
     const step = this.currentStep();
     // Sem "Avançar" genérico aqui: os dois botões da etapa decidem o
@@ -1342,7 +1348,7 @@ export class PetStateService {
     if (step === 'gases')
       return this.gasReadingComplete() && !this.atmosphereOutOfRange();
     if (step === 'check') return !this.checklistBlocked();
-    if (step === 'qr') return this.authorizedTeam().length > 0;
+    if (step === 'qr') return this.authorizedTeam().length > 0 && !this.missingVigia();
     if (step === 'sig') return this.technicianSigned() && this.executorSigned();
     return true;
   }
