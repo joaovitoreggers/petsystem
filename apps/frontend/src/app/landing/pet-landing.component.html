@@ -7,6 +7,7 @@
       <a href="#como-funciona">Como funciona</a>
       <a href="#painel">Painel de gestão</a>
       <a href="#funcionalidades">Funcionalidades</a>
+      <a href="#sandbox">Sandbox</a>
       <a href="#seguranca">Confiança</a>
       <a routerLink="/pet" class="btn btn--ghost-dark">Entrar</a>
       <a routerLink="/sandbox" class="btn btn--steel">Testar agora</a>
@@ -311,6 +312,33 @@
           </div>
           <h3>Causas prováveis por IA</h3>
           <p>Relatório com principais causas, pontos fora do padrão e recomendações, pronto pra reunião de segurança — sem juntar PET por PET manualmente.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sandbox">
+    <div class="wrap">
+      <div class="sbx">
+        <div class="sbx__intro">
+          <span class="kicker kicker--on-ink">Sandbox</span>
+          <h2>Teste o sistema completo, agora, sem cadastro</h2>
+          <p>Abra o PET Digital com dados de demonstração e use como se fosse o seu: emita uma permissão, registre medições, acione uma evacuação, veja o painel e a análise de causas.</p>
+          <ul class="sbx__list">
+            <li><b>Individual:</b> o ambiente é só seu, neste navegador.</li>
+            <li><b>Sem risco:</b> nada é enviado a servidor nem ao banco de dados.</li>
+            <li><b>Completo:</b> todos os módulos, com 4 perfis de acesso para experimentar.</li>
+          </ul>
+          <div class="sbx__actions">
+            <a routerLink="/sandbox" class="btn btn--amber">Entrar no sandbox</a>
+            <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--ghost-dark">Prefiro uma demonstração guiada</a>
+          </div>
+        </div>
+        <div class="sbx__profiles" aria-label="Perfis disponíveis no sandbox">
+          <div class="sbx__profile"><b>Técnico de campo</b><span>Emite, mede e encerra permissões, com assinatura eletrônica.</span></div>
+          <div class="sbx__profile"><b>Gestor SESMT</b><span>Painel de gestão, análise de causas por IA e relatórios.</span></div>
+          <div class="sbx__profile"><b>Administrador da empresa</b><span>Funcionários e NRs, locais, brigada, checklist e usuários.</span></div>
+          <div class="sbx__profile"><b>Administrador da plataforma</b><span>Grupos de empresas e filiais (multiempresa).</span></div>
         </div>
       </div>
     </div>

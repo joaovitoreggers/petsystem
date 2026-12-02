@@ -1088,13 +1088,44 @@ section { padding-block: 104px; }
 .feature:hover { transform: translateY(-3px); border-color: var(--steel); }
 .nr-tag { border-style: dashed; }
 .step__num { border-style: dashed; }
-.panel-mock, .cta {
+.panel-mock, .cta, .sbx {
   outline: 1px dashed var(--dash-on-ink);
   outline-offset: -10px;
 }
 .panel-mock { border: 1px dashed var(--dash-on-ink); outline: 0; }
 .history__row--head, .history__row { border-bottom-style: dashed; }
 footer { border-top-style: dashed; border-top-color: var(--dash); }
+
+/* Sandbox */
+.sbx {
+  background: var(--ink);
+  color: #eef2f5;
+  border-radius: 16px;
+  padding: 48px 40px;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 40px;
+  align-items: center;
+}
+@media (max-width: 900px) {
+  .sbx { grid-template-columns: 1fr; padding: 32px 22px; gap: 28px; }
+}
+.sbx h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; margin: 10px 0 14px; color: #fff; }
+.sbx__intro p { color: var(--mist); max-width: 54ch; margin: 0 0 18px; }
+.kicker--on-ink { color: var(--steel-soft); }
+.sbx__list { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 8px; color: #dbe3ea; }
+.sbx__list li { padding-left: 18px; position: relative; }
+.sbx__list li::before { content: '✓'; position: absolute; left: 0; color: var(--steel-soft); }
+.sbx__actions { display: flex; gap: 14px; flex-wrap: wrap; }
+.sbx__profiles { display: grid; gap: 12px; }
+.sbx__profile {
+  border-left: 2px solid var(--line-on-ink);
+  padding-left: 16px;
+  display: grid;
+  gap: 2px;
+}
+.sbx__profile b { color: #fff; }
+.sbx__profile span { color: var(--mist); font-size: 14px; }
 
 /* Entrada suave ao rolar */
 .reveal {
@@ -1109,8 +1140,10 @@ footer { border-top-style: dashed; border-top-color: var(--dash); }
 }
 
 /* Botão secundário sobre fundo escuro (chamada final) */
-.cta .btn--ghost-dark {
+.cta .btn--ghost-dark,
+.sbx .btn--ghost-dark {
   color: #f0f2f4;
   border-color: var(--dash-on-ink);
 }
-.cta .btn--ghost-dark:hover { border-color: var(--steel-soft); }
+.cta .btn--ghost-dark:hover,
+.sbx .btn--ghost-dark:hover { border-color: var(--steel-soft); }
