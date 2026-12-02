@@ -84,9 +84,8 @@ img { max-width: 100%; display: block; }
   text-decoration: none;
 }
 .foot-logo {
-  background: #fff;
-  padding: 6px 10px;
-  border-radius: 8px;
+  height: 56px;
+  width: auto;
   flex: none;
 }
 .brand__word {
@@ -954,15 +953,23 @@ footer {
 .nav__row { padding-block: 16px; }
 .brand { color: #fff; gap: 12px; }
 .brand__logo {
-  width: 42px;
-  height: 42px;
-  padding: 5px;
-  border-radius: 50%;
-  background: #fff;
-  object-fit: contain;
+  display: block;
+  height: 40px;
+  width: auto;
   flex: none;
 }
-.brand__word { font-size: 22px; letter-spacing: 0.02em; }
+.brand__word {
+  font-size: 19px;
+  letter-spacing: 0.06em;
+  padding-left: 14px;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  line-height: 1;
+}
+@media (max-width: 560px) {
+  .brand { gap: 10px; }
+  .brand__logo { height: 36px; }
+  .brand__word { font-size: 16px; padding-left: 10px; }
+}
 .brand__word b { color: var(--pitanga); }
 .nav__row { flex-wrap: nowrap; }
 .nav__links a, .brand__word { white-space: nowrap; }
