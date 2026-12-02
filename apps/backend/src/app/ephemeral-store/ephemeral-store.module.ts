@@ -28,7 +28,13 @@ export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
           }
           return null;
         }
-        const client = new Redis(url, { maxRetriesPerRequest: 2, enableOfflineQueue: false });
+        const client = new Redis(url, {
+          // Comandos emitidos antes da conexão ficar pronta esperam na fila
+          // (sem isso, a primeira requisição depois de subir poderia falhar);
+          // com o Redis fora do ar, falham rápido em vez de pendurar a requisição.
+          maxRetriesPerRequest: 1,
+          connectTimeout: 5_000,
+        });
         client.on('error', (err) => Logger.error(`Redis: ${err.message}`, undefined, 'EphemeralStore'));
         return client;
       },

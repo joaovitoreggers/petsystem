@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import type Redis from 'ioredis';
 import { EphemeralStoreModule, REDIS_CLIENT } from './ephemeral-store/ephemeral-store.module';
+import { FailOpenThrottlerStorage } from './ephemeral-store/fail-open-throttler-storage';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
@@ -48,7 +49,7 @@ import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
       useFactory: (redis: Redis | null) => ({
         throttlers: [{ ttl: 60_000, limit: Number(process.env.THROTTLE_LIMIT ?? 300) }],
         skipIf: () => process.env.THROTTLE_DISABLED === 'true',
-        ...(redis ? { storage: new ThrottlerStorageRedisService(redis) } : {}),
+        ...(redis ? { storage: new FailOpenThrottlerStorage(new ThrottlerStorageRedisService(redis)) } : {}),
       }),
     }),
     TypeOrmModule.forRootAsync({
