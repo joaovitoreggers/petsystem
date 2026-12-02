@@ -1,6 +1,5 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IconComponent } from '../shared/icon.component';
 
 const WHATSAPP_NUMBER = '5545999894283';
 const WHATSAPP_MESSAGE = 'Olá! Vim pelo site do PET Digital e gostaria de agendar uma demonstração.';
@@ -15,7 +14,7 @@ const WHATSAPP_MESSAGE = 'Olá! Vim pelo site do PET Digital e gostaria de agend
 @Component({
   selector: 'app-pet-landing',
   standalone: true,
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink],
   templateUrl: './pet-landing.component.html',
   styleUrl: './pet-landing.component.scss',
 })
