@@ -50,7 +50,8 @@ import {
 import { AuthApiService, AuthenticatedUser, LoginResult } from './services/auth-api.service';
 import { AuthTokenService } from './services/auth-token.service';
 import { DeviceAuthService, BiometricEnrollment } from './services/device-auth.service';
-import { deactivateSandboxFlag, isSandboxActive } from '../sandbox/sandbox-flag';
+import { requestSandboxExit } from '../sandbox/sandbox-exit';
+import { isSandboxActive } from '../sandbox/sandbox-flag';
 import { startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser';
 
 export type PortalRole = 'tecnico' | 'gestor' | 'equipe' | 'locais' | 'brigada' | 'checklist' | 'usuarios' | 'empresas';
@@ -918,8 +919,7 @@ export class PetStateService {
   logout(): void {
     // No sandbox, sair significa deixar a demonstração e voltar ao site.
     if (isSandboxActive()) {
-      deactivateSandboxFlag();
-      window.location.assign('/');
+      requestSandboxExit();
       return;
     }
     // Diferente do token de aparelho antigo, uma passkey de verdade não é

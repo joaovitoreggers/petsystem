@@ -18,3 +18,22 @@ export function isValidEmail(value: string): boolean {
   }
   return EMAIL_RE.test(email);
 }
+
+const EMAIL_KEY = 'pet-sandbox.email';
+
+/** E-mail informado na entrada do sandbox, guardado só neste navegador. */
+export function readSavedEmail(): string {
+  try {
+    return localStorage.getItem(EMAIL_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveEmail(email: string): void {
+  try {
+    localStorage.setItem(EMAIL_KEY, email);
+  } catch {
+    // sem armazenamento: o e-mail só vale para esta entrada
+  }
+}
