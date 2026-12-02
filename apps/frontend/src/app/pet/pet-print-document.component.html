@@ -6,7 +6,7 @@
       alt="Pitantech — tecnologia que transforma"
     />
     <div class="report__head-main">
-      <div class="section-kicker">Lar Cooperativa Agroindustrial · SESMT</div>
+      <div class="section-kicker">{{ state.session()?.user?.companyGroupName ?? 'SESMT' }} · SESMT</div>
       <h2 class="report__title">Permissão de Entrada e Trabalho</h2>
       <div class="report__period">
         {{ pet.id }} · {{ areaLabel }} · {{ nr }}

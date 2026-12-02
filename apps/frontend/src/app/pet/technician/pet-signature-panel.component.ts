@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, computed, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
+import { isSandboxActive } from '../../sandbox/sandbox-flag';
 import { startAuthentication, WebAuthnError } from '@simplewebauthn/browser';
 import {
   OtpChannel,
@@ -155,7 +156,10 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
       const { options, challengeId } = await firstValueFrom(
         this.signaturesApi.requestBiometricOptions(this.requestBase()),
       );
-      const response = await startAuthentication({ optionsJSON: options });
+      // No sandbox não há passkey de verdade: a confirmação é simulada.
+      const response = isSandboxActive()
+        ? ({ id: 'sandbox', rawId: 'sandbox', type: 'public-key', response: {}, clientExtensionResults: {} } as never)
+        : await startAuthentication({ optionsJSON: options });
       const signature = await firstValueFrom(
         this.signaturesApi.verifyBiometric({
           challengeId,

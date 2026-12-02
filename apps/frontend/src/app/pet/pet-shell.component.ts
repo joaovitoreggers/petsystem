@@ -8,6 +8,8 @@ import { PetBrigadeComponent } from './brigade/pet-brigade.component';
 import { PetChecklistItemsComponent } from './checklist-items/pet-checklist-items.component';
 import { PetUsersComponent } from './users/pet-users.component';
 import { PetCompaniesComponent } from './companies/pet-companies.component';
+import { SandboxBannerComponent } from '../sandbox/sandbox-banner.component';
+import { isSandboxActive } from '../sandbox/sandbox-flag';
 import { IconComponent, IconName } from '../shared/icon.component';
 import { riskAreaNames, riskAreaNrs } from './pet-mock-data';
 
@@ -33,6 +35,7 @@ interface NavItem {
     PetChecklistItemsComponent,
     PetUsersComponent,
     PetCompaniesComponent,
+    SandboxBannerComponent,
     IconComponent,
   ],
   templateUrl: './pet-shell.component.html',
@@ -124,6 +127,8 @@ export class PetShellComponent {
       this.navItems().find((item) => item.id === this.state.role()) ??
       this.navItems()[0],
   );
+
+  readonly sandboxActive = isSandboxActive();
 
   readonly evacStartedAt = signal('');
   readonly statusLinkCopied = signal(false);

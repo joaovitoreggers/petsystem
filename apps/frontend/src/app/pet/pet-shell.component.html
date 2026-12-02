@@ -1,3 +1,6 @@
+@if (sandboxActive) {
+  <app-sandbox-banner />
+}
 @if (!state.session()) {
   <!-- Sem sessão: só a tela de login — nada do menu ou dos painéis. -->
   <app-pet-technician />

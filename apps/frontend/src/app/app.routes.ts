@@ -1,5 +1,6 @@
 import { Route } from '@angular/router';
 import { PetLandingComponent } from './landing/pet-landing.component';
+import { SandboxEntryComponent } from './sandbox/sandbox-entry.component';
 import { PetEvacuationStatusComponent } from './pet/evacuation-status/pet-evacuation-status.component';
 
 export const appRoutes: Route[] = [
@@ -8,6 +9,7 @@ export const appRoutes: Route[] = [
   // por SMS/WhatsApp na evacuação, aberto por quem pode nunca ter feito
   // login. Ver EvacuationController.publicStatus.
   { path: 'status/:id', component: PetEvacuationStatusComponent },
+  { path: 'sandbox', component: SandboxEntryComponent },
   { path: 'pet', loadChildren: () => import('./pet/pet.routes').then((m) => m.petRoutes) },
   { path: '**', redirectTo: '' },
 ];
