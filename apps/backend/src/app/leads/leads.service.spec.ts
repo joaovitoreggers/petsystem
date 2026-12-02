@@ -20,11 +20,11 @@ describe('LeadsService', () => {
     expect(sendMail).not.toHaveBeenCalled();
   });
 
-  it('envia para contato@pitantech.com.br com o texto base e reply-to do lead', async () => {
+  it('envia para contato@pitantech.com com o texto base e reply-to do lead', async () => {
     const svc = make({ SMTP_HOST: 'smtp.x', SMTP_USER: 'u', SMTP_PASS: 'p' });
     expect(await svc.capture({ email: ' Ana@Empresa.com.br ', profile: 'gestor' })).toBe('sent');
     const mail = sendMail.mock.calls[0][0];
-    expect(mail.to).toBe('contato@pitantech.com.br');
+    expect(mail.to).toBe('contato@pitantech.com');
     expect(mail.replyTo).toBe('ana@empresa.com.br');
     expect(mail.subject).toContain('ana@empresa.com.br');
     expect(mail.text).toContain('Tipo de e-mail: comercial');

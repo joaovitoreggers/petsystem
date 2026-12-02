@@ -55,7 +55,7 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      LEADS_TO_EMAIL: ${LEADS_TO_EMAIL:-contato@pitantech.com.br}
+      LEADS_TO_EMAIL: ${LEADS_TO_EMAIL:-contato@pitantech.com}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:58080}
       # Produção em escala: CORS_ORIGIN (origens separadas por vírgula),
       # DB_POOL_MAX (conexões), DB_SYNCHRONIZE=false (quando houver migrations),
