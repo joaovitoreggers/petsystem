@@ -102,7 +102,9 @@
               </div>
             </td>
             <td data-label="Vínculo" class="team__company">
-              {{ row.member.company }}
+              {{ row.member.company }}@if (row.teamName) {
+                · {{ row.teamName }}
+              }
               <span class="team__vinculo">{{ row.vinculo }}</span>
             </td>
             <td data-label="Unidade" class="team__unit">
@@ -247,13 +249,32 @@
           />
         </div>
         <div class="field" style="flex: 1; min-width: 200px">
-          <label>Empresa</label>
-          <input
+          <label for="func-empresa">Empresa</label>
+          <select
+            id="func-empresa"
             class="input"
-            placeholder="ex. Manutenção · Terceirizada"
-            [value]="cadCompany()"
-            (input)="cadCompany.set($any($event.target).value)"
-          />
+            (change)="setCadCompany($any($event.target).value)"
+          >
+            @if (companyOptions().length === 0) {
+              <option value="">Cadastre uma empresa primeiro</option>
+            }
+            @for (c of companyOptions(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === cadCompanyId()">{{ c.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="field" style="flex: 1; min-width: 200px">
+          <label for="func-equipe">Equipe</label>
+          <select
+            id="func-equipe"
+            class="input"
+            (change)="cadTeamId.set($any($event.target).value)"
+          >
+            <option value="" [selected]="cadTeamId() === ''">Sem equipe</option>
+            @for (t of teamOptions(); track t.id) {
+              <option [value]="t.id" [selected]="t.id === cadTeamId()">{{ t.name }}</option>
+            }
+          </select>
         </div>
       </div>
       <div class="team__form-row">
@@ -271,14 +292,12 @@
         </div>
         <div class="field" style="flex: 1; min-width: 180px">
           <label>Vínculo</label>
-          <select
-            class="input"
-            [value]="cadVinculo()"
-            (change)="cadVinculo.set($any($event.target).value)"
-          >
-            <option>Próprio</option>
-            <option>Terceiro</option>
-          </select>
+          <div class="input" style="display: flex; align-items: center">
+            {{ selectedCompany()?.isThirdParty ? 'Terceiro' : 'Próprio' }}
+            <span class="text-muted" style="margin-left: 8px; font-size: var(--text-sm)"
+              >definido pela empresa</span
+            >
+          </div>
         </div>
       </div>
       <div class="team__form-row">

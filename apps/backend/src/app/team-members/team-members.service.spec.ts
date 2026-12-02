@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { CompaniesService } from '../companies/companies.service';
+import { WorkTeamsService } from '../companies/work-teams.service';
 import { BranchesService } from '../tenancy/branches.service';
 import { TeamMember } from './entities/team-member.entity';
 import { ITeamMemberRepository } from './repositories/team-member-repository.interface';
@@ -14,6 +16,8 @@ function teamMember(overrides: Partial<TeamMember>): TeamMember {
     name: 'Jonas R. Kirchner',
     role: 'Mecânico industrial',
     company: 'Lar · Manutenção',
+    companyId: null,
+    teamId: null,
     unit: 'Matelândia',
     companyGroupId: GROUP_ID,
     branchId: null,
@@ -30,6 +34,8 @@ describe('TeamMembersService', () => {
   let service: TeamMembersService;
   let repository: jest.Mocked<ITeamMemberRepository>;
   let branchesService: jest.Mocked<BranchesService>;
+  let companiesService: jest.Mocked<CompaniesService>;
+  let workTeamsService: jest.Mocked<WorkTeamsService>;
 
   beforeEach(() => {
     repository = {
@@ -43,7 +49,64 @@ describe('TeamMembersService', () => {
       findByCompanyGroupAndName: jest.fn().mockResolvedValue(null),
       findByCompanyGroup: jest.fn().mockResolvedValue([]),
     } as unknown as jest.Mocked<BranchesService>;
-    service = new TeamMembersService(repository, branchesService);
+    companiesService = { findById: jest.fn().mockResolvedValue(null) } as unknown as jest.Mocked<CompaniesService>;
+    workTeamsService = { findById: jest.fn().mockResolvedValue(null) } as unknown as jest.Mocked<WorkTeamsService>;
+    service = new TeamMembersService(repository, branchesService, companiesService, workTeamsService);
+  });
+
+  describe('vínculo com empresa e equipe', () => {
+    const base = { registration: '1', name: 'N', role: 'R', unit: 'Matelândia', documents: {} };
+    const company = { id: 'c1', companyGroupId: GROUP_ID, name: 'DWM', isThirdParty: true };
+
+    beforeEach(() => {
+      repository.findByRegistration.mockResolvedValue(null);
+      repository.create.mockImplementation(async (d) => teamMember(d as Partial<TeamMember>));
+    });
+
+    it('create: o nome e o "terceiro" vêm da empresa cadastrada', async () => {
+      companiesService.findById.mockResolvedValue(company as never);
+      workTeamsService.findById.mockResolvedValue({ id: 't1', companyId: 'c1', companyGroupId: GROUP_ID, name: 'Terceirizados' } as never);
+
+      await service.create({ ...base, companyId: 'c1', teamId: 't1' }, { role: 'admin', companyGroupId: GROUP_ID, branchId: null });
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ companyId: 'c1', teamId: 't1', company: 'DWM', isThirdParty: true }),
+      );
+    });
+
+    it('create: recusa empresa de outro grupo', async () => {
+      companiesService.findById.mockResolvedValue({ ...company, companyGroupId: 'outro' } as never);
+      await expect(
+        service.create({ ...base, companyId: 'c1' }, { role: 'admin', companyGroupId: GROUP_ID, branchId: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('create: recusa equipe que não é da empresa escolhida', async () => {
+      companiesService.findById.mockResolvedValue(company as never);
+      workTeamsService.findById.mockResolvedValue({ id: 't9', companyId: 'outra', companyGroupId: GROUP_ID, name: 'X' } as never);
+      await expect(
+        service.create({ ...base, companyId: 'c1', teamId: 't9' }, { role: 'admin', companyGroupId: GROUP_ID, branchId: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('create: exige empresa (cadastrada ou o texto antigo)', async () => {
+      await expect(
+        service.create({ ...base }, { role: 'admin', companyGroupId: GROUP_ID, branchId: null }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('update: trocar de empresa solta a equipe antiga', async () => {
+      repository.findByRegistration.mockResolvedValue(teamMember({ companyId: 'c0', teamId: 't0' }));
+      repository.update.mockResolvedValue(teamMember({}));
+      companiesService.findById.mockResolvedValue(company as never);
+
+      await service.update('04812', { companyId: 'c1' }, { role: 'admin', companyGroupId: GROUP_ID, branchId: null });
+
+      expect(repository.update).toHaveBeenCalledWith(
+        'member-id-1',
+        expect.objectContaining({ companyId: 'c1', teamId: null, company: 'DWM' }),
+      );
+    });
   });
 
   describe('create', () => {

@@ -8,7 +8,7 @@ export type CreateTeamMemberPayload = TeamMember;
 
 export type UpdateTeamMemberPayload = Partial<
   Pick<TeamMember, 'name' | 'role' | 'company' | 'unit' | 'isThirdParty' | 'documents' | 'phone'>
->;
+> & { companyId?: string; teamId?: string | null };
 
 @Injectable({ providedIn: 'root' })
 export class TeamMembersApiService {

@@ -76,15 +76,35 @@ export function buildSeed(): SandboxData {
     ...extra,
   });
   const coop = 'Cooperativa Demo';
+  const metal = 'Metal Serv Ltda';
+  const brigada = 'Brigada Segura';
+  const company = (name: string, isThirdParty = false) => ({ id: newId(), name, isThirdParty });
+  const companies = [company(coop), company(metal, true), company(brigada, true)];
+  const team = (companyName: string, name: string) => ({
+    id: newId(),
+    companyId: companies.find((c) => c.name === companyName)?.id ?? '',
+    name,
+  });
+  const workTeams = [
+    team(coop, 'Operação'),
+    team(coop, 'Manutenção'),
+    team(coop, 'SESMT'),
+    team(metal, 'Terceirizados'),
+    team(brigada, 'Resgate'),
+  ];
+  const link = (companyName: string, teamName: string) => ({
+    companyId: companies.find((c) => c.name === companyName)?.id ?? null,
+    teamId: workTeams.find((t) => t.name === teamName && t.companyId === companies.find((c) => c.name === companyName)?.id)?.id ?? null,
+  });
   const teamMembers: SandboxTeamMember[] = [
-    member('10231', 'Anderson Pereira', 'Operador de silo', coop, 'Matelândia', { ASO: 210, 'NR-33': 340, 'NR-35': 300 }, { pin: '1234', phone: '+5545999990001' }),
-    member('10244', 'Beatriz Lima', 'Técnica de segurança', coop, 'Matelândia', { ASO: 150, 'NR-33': 400, 'NR-35': 380, 'NR-10': 220 }, { pin: '4321', phone: '+5545999990002' }),
-    member('10258', 'Carlos Nogueira', 'Eletricista', coop, 'Medianeira', { ASO: 25, 'NR-10': 18, 'NR-35': 260 }, { pin: '2468' }),
-    member('10277', 'Daniela Souza', 'Mecânica industrial', coop, 'Medianeira', { ASO: 120, 'NR-12': 200, 'NR-35': -12 }),
-    member('10291', 'Eduardo Martins', 'Soldador', 'Metal Serv Ltda', 'Matelândia', { ASO: 90, 'NR-18': 150, 'NR-33': 28 }, { isThirdParty: true, pin: '1357' }),
-    member('10305', 'Fernanda Rocha', 'Vigia de espaço confinado', coop, 'Cascavel', { ASO: 300, 'NR-33': 310 }, { phone: '+5545999990003' }),
-    member('10319', 'Gustavo Teixeira', 'Resgatista', 'Brigada Segura', 'Matelândia', { ASO: 80, 'NR-33': 60, 'NR-35': 55 }, { isThirdParty: true }),
-    member('10333', 'Helena Duarte', 'Operadora de caldeira', coop, 'Medianeira', { ASO: -5, 'NR-13': 120 }),
+    member('10231', 'Anderson Pereira', 'Operador de silo', coop, 'Matelândia', { ASO: 210, 'NR-33': 340, 'NR-35': 300 }, { pin: '1234', phone: '+5545999990001', ...link(coop, 'Operação') }),
+    member('10244', 'Beatriz Lima', 'Técnica de segurança', coop, 'Matelândia', { ASO: 150, 'NR-33': 400, 'NR-35': 380, 'NR-10': 220 }, { pin: '4321', phone: '+5545999990002', ...link(coop, 'SESMT') }),
+    member('10258', 'Carlos Nogueira', 'Eletricista', coop, 'Medianeira', { ASO: 25, 'NR-10': 18, 'NR-35': 260 }, { pin: '2468', ...link(coop, 'Manutenção') }),
+    member('10277', 'Daniela Souza', 'Mecânica industrial', coop, 'Medianeira', { ASO: 120, 'NR-12': 200, 'NR-35': -12 }, link(coop, 'Manutenção')),
+    member('10291', 'Eduardo Martins', 'Soldador', metal, 'Matelândia', { ASO: 90, 'NR-18': 150, 'NR-33': 28 }, { isThirdParty: true, pin: '1357', ...link(metal, 'Terceirizados') }),
+    member('10305', 'Fernanda Rocha', 'Vigia de espaço confinado', coop, 'Cascavel', { ASO: 300, 'NR-33': 310 }, { phone: '+5545999990003', ...link(coop, 'Operação') }),
+    member('10319', 'Gustavo Teixeira', 'Resgatista', brigada, 'Matelândia', { ASO: 80, 'NR-33': 60, 'NR-35': 55 }, { isThirdParty: true, ...link(brigada, 'Resgate') }),
+    member('10333', 'Helena Duarte', 'Operadora de caldeira', coop, 'Medianeira', { ASO: -5, 'NR-13': 120 }, link(coop, 'Operação')),
   ];
 
   const locations = [
@@ -223,6 +243,8 @@ export function buildSeed(): SandboxData {
     branches,
     users,
     teamMembers,
+    companies,
+    workTeams,
     locations,
     contacts,
     checklistItems,

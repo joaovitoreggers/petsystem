@@ -139,6 +139,10 @@ export class SandboxBackend {
         return this.tenancy(method, rest, body);
       case 'team-members':
         return this.teamMembers(method, rest, body);
+      case 'companies':
+        return this.companies(method, rest, body);
+      case 'work-teams':
+        return this.workTeams(method, rest, body);
       case 'company-locations':
         return this.simpleCrud(method, rest, body, 'locations', 'Local');
       case 'emergency-contacts':
@@ -359,6 +363,7 @@ export class SandboxBackend {
         fail(409, 'Já existe um funcionário cadastrado com essa matrícula');
       }
       const member = { ...(body as SandboxData['teamMembers'][number]), pin: null };
+      Object.assign(member, this.affiliation(body, null));
       this.data.teamMembers.push(member);
       return ok(strip(member), 201);
     }
@@ -374,10 +379,119 @@ export class SandboxBackend {
       for (const key of ['name', 'role', 'company', 'unit', 'isThirdParty', 'documents', 'phone'] as const) {
         if (body[key] !== undefined) (member as unknown as Body)[key] = body[key];
       }
+      if (body['companyId'] !== undefined || body['teamId'] !== undefined) {
+        Object.assign(member, this.affiliation(body, member));
+      }
       return ok(strip(member));
     }
     if (method === 'DELETE') {
       this.data.teamMembers = this.data.teamMembers.filter((m) => m.registration !== registration);
+      return noContent();
+    }
+    return fail(404, 'Rota não encontrada');
+  }
+
+  // Empresa/equipe do funcionário: a equipe tem de ser da empresa; o nome e o
+  // "terceiro" vêm do cadastro da empresa (mesma regra do back-end).
+  private affiliation(body: Body, current: SandboxData['teamMembers'][number] | null): Body {
+    const companyId = body['companyId'] !== undefined ? body['companyId'] : (current?.companyId ?? null);
+    if (!companyId) {
+      if (body['teamId']) fail(400, 'Escolha a empresa antes da equipe');
+      return {};
+    }
+    const company = this.data.companies.find((c) => c.id === companyId);
+    if (!company) return fail(400, 'Empresa não encontrada');
+    const teamId =
+      body['teamId'] !== undefined
+        ? body['teamId']
+        : current && current.companyId !== company.id
+          ? null
+          : (current?.teamId ?? null);
+    if (teamId && !this.data.workTeams.some((t) => t.id === teamId && t.companyId === company.id)) {
+      fail(400, 'Equipe não encontrada nessa empresa');
+    }
+    return { companyId: company.id, teamId, company: company.name, isThirdParty: company.isThirdParty };
+  }
+
+  // ── empresas e equipes ────────────────────────────────────────────────
+  private companies(method: string, rest: string[], body: Body): SandboxResult {
+    this.me();
+    const id = rest[0];
+    if (method === 'GET') return ok(this.data.companies);
+    this.requireRole('admin', 'gestor');
+    const nameTaken = (name: string, except?: string) =>
+      this.data.companies.some((c) => c.id !== except && c.name.toLowerCase() === name.toLowerCase());
+    if (method === 'POST') {
+      const name = String(body['name'] ?? '').trim().replace(/\s+/g, ' ');
+      if (!name) fail(400, 'Informe o nome da empresa');
+      if (nameTaken(name)) fail(409, 'Já existe uma empresa com esse nome');
+      const created = { id: newId(), name, isThirdParty: body['isThirdParty'] === true };
+      this.data.companies.push(created);
+      return ok(created, 201);
+    }
+    const company = this.data.companies.find((c) => c.id === id);
+    if (!company) return fail(404, 'Empresa não encontrada');
+    if (method === 'PATCH') {
+      if (body['name'] !== undefined) {
+        const name = String(body['name']).trim().replace(/\s+/g, ' ');
+        if (!name) fail(400, 'Informe o nome da empresa');
+        if (nameTaken(name, company.id)) fail(409, 'Já existe uma empresa com esse nome');
+        company.name = name;
+      }
+      if (body['isThirdParty'] !== undefined) company.isThirdParty = body['isThirdParty'] === true;
+      for (const m of this.data.teamMembers.filter((x) => x.companyId === company.id)) {
+        m.company = company.name;
+        m.isThirdParty = company.isThirdParty;
+      }
+      return ok(company);
+    }
+    if (method === 'DELETE') {
+      const teams = this.data.workTeams.filter((t) => t.companyId === company.id).length;
+      if (teams > 0) fail(409, `A empresa ainda tem ${teams} equipe(s): exclua as equipes antes de excluir a empresa`);
+      const members = this.data.teamMembers.filter((m) => m.companyId === company.id).length;
+      if (members > 0) {
+        fail(409, `A empresa ainda tem ${members} funcionário(s) vinculado(s): mude o vínculo deles antes de excluir`);
+      }
+      this.data.companies = this.data.companies.filter((c) => c.id !== company.id);
+      return noContent();
+    }
+    return fail(404, 'Rota não encontrada');
+  }
+
+  private workTeams(method: string, rest: string[], body: Body): SandboxResult {
+    this.me();
+    const id = rest[0];
+    if (method === 'GET') return ok(this.data.workTeams);
+    this.requireRole('admin', 'gestor');
+    const duplicate = (companyId: string, name: string, except?: string) =>
+      this.data.workTeams.some(
+        (t) => t.id !== except && t.companyId === companyId && t.name.toLowerCase() === name.toLowerCase(),
+      );
+    const message = 'Essa empresa já tem uma equipe com esse nome';
+    if (method === 'POST') {
+      if (!this.data.companies.some((c) => c.id === body['companyId'])) fail(400, 'Empresa não encontrada');
+      const name = String(body['name'] ?? '').trim().replace(/\s+/g, ' ');
+      if (!name) fail(400, 'Informe o nome da equipe');
+      if (duplicate(body['companyId'], name)) fail(409, message);
+      const created = { id: newId(), companyId: String(body['companyId']), name };
+      this.data.workTeams.push(created);
+      return ok(created, 201);
+    }
+    const team = this.data.workTeams.find((t) => t.id === id);
+    if (!team) return fail(404, 'Equipe não encontrada');
+    if (method === 'PATCH') {
+      const name = String(body['name'] ?? team.name).trim().replace(/\s+/g, ' ');
+      if (!name) fail(400, 'Informe o nome da equipe');
+      if (duplicate(team.companyId, name, team.id)) fail(409, message);
+      team.name = name;
+      return ok(team);
+    }
+    if (method === 'DELETE') {
+      const members = this.data.teamMembers.filter((m) => m.teamId === team.id).length;
+      if (members > 0) {
+        fail(409, `A equipe ainda tem ${members} funcionário(s) vinculado(s): mude o vínculo deles antes de excluir`);
+      }
+      this.data.workTeams = this.data.workTeams.filter((t) => t.id !== team.id);
       return noContent();
     }
     return fail(404, 'Rota não encontrada');

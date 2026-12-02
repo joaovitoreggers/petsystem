@@ -550,11 +550,28 @@ export interface EmergencyContact {
   phone: string;
 }
 
+/** Empresa dos funcionários (ex.: Lar, DWM). `isThirdParty` marca as terceiras. */
+export interface Company {
+  id: string;
+  name: string;
+  isThirdParty: boolean;
+}
+
+/** Equipe de uma empresa (ex.: Lar → Manutenção). */
+export interface WorkTeam {
+  id: string;
+  companyId: string;
+  name: string;
+}
+
 export interface TeamMember {
   name: string;
   registration: string;
   role: string;
+  /** Nome da empresa (cópia exibida); o vínculo de verdade é companyId/teamId. */
   company: string;
+  companyId?: string | null;
+  teamId?: string | null;
   unit: string;
   isThirdParty?: boolean;
   documents: Record<string, string>;

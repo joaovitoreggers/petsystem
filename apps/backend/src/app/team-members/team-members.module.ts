@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CompaniesModule } from '../companies/companies.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { TeamMember } from './entities/team-member.entity';
 import { TEAM_MEMBER_REPOSITORY } from './repositories/team-member-repository.interface';
@@ -8,7 +9,7 @@ import { TeamMembersController } from './team-members.controller';
 import { TeamMembersService } from './team-members.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TeamMember]), TenancyModule],
+  imports: [TypeOrmModule.forFeature([TeamMember]), TenancyModule, CompaniesModule],
   controllers: [TeamMembersController],
   providers: [
     { provide: TEAM_MEMBER_REPOSITORY, useClass: TeamMemberRepository },

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChecklistItem } from '../checklist-items/entities/checklist-item.entity';
+import { Company } from '../companies/entities/company.entity';
 import { CompanyLocation } from '../company-locations/entities/company-location.entity';
 import { EmergencyContact } from '../emergency-contacts/entities/emergency-contact.entity';
 import { EvacuationAlert } from '../evacuation/entities/evacuation-alert.entity';
@@ -28,6 +29,7 @@ import { TenancyReferenceGuardService } from './tenancy-reference-guard.service'
   // grupo/filial — ver o comentário lá. Não cria um ciclo porque esses
   // módulos é que importam TenancyModule, nunca o contrário.
   imports: [TypeOrmModule.forFeature([
+    Company,
       CompanyGroup,
       Branch,
       User,

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ChecklistItem } from '../checklist-items/entities/checklist-item.entity';
+import { Company } from '../companies/entities/company.entity';
 import { CompanyLocation } from '../company-locations/entities/company-location.entity';
 import { EmergencyContact } from '../emergency-contacts/entities/emergency-contact.entity';
 import { EvacuationAlert } from '../evacuation/entities/evacuation-alert.entity';
@@ -33,6 +34,7 @@ export class TenancyReferenceGuardService {
     @InjectRepository(ChecklistItem) private readonly checklistItems: Repository<ChecklistItem>,
     @InjectRepository(EvacuationAlert) private readonly alerts: Repository<EvacuationAlert>,
     @InjectRepository(WorkPermitSignature) private readonly signatures: Repository<WorkPermitSignature>,
+    @InjectRepository(Company) private readonly companies: Repository<Company>,
   ) {}
 
   async companyGroupHasReferences(companyGroupId: string): Promise<boolean> {
@@ -47,6 +49,7 @@ export class TenancyReferenceGuardService {
       this.checklistItems.count({ where: { companyGroupId } }),
       this.alerts.count({ where: { companyGroupId } }),
       this.signatures.count({ where: { companyGroupId } }),
+      this.companies.count({ where: { companyGroupId } }),
     ]);
     return counts.some((count) => count > 0);
   }

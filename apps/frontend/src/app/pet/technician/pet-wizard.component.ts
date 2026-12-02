@@ -47,8 +47,6 @@ const TEAM_ROLE_FIELDS: TeamRoleField[] = [
 type WizardFieldName =
   | 'descricao'
   | 'tipo'
-  | 'empresa'
-  | 'telefone'
   | 'inicio'
   | 'fim'
   | 'local'
@@ -274,13 +272,6 @@ export class PetWizardComponent implements OnDestroy {
       nome: (event.target as HTMLInputElement).value,
     });
   }
-
-  // Empresas executantes já presentes no cadastro de funcionários.
-  readonly companyOptions = computed(() =>
-    [...new Set(this.state.teamMembers().map((m) => m.company).filter(Boolean))].sort((a, b) =>
-      a.localeCompare(b),
-    ),
-  );
 
   // Nomes dos locais cadastrados pela empresa (ver "Locais" no menu).
   readonly locationOptions = computed(() => this.state.companyLocations().map((l) => l.name));

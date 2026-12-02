@@ -25,8 +25,16 @@ export class TeamMember {
   @Column()
   role!: string;
 
+  // Nome da empresa (cópia de `Company.name` para exibição); o vínculo de
+  // verdade é `companyId`/`teamId`, mantidos em sincronia pelo service.
   @Column()
   company!: string;
+
+  @Column({ name: 'company_id', type: 'uuid', nullable: true })
+  companyId!: string | null;
+
+  @Column({ name: 'team_id', type: 'uuid', nullable: true })
+  teamId!: string | null;
 
   @Column()
   unit!: string;

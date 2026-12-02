@@ -102,6 +102,8 @@ function createState(
     emergencyContactsApi as never,
     evacuationApi as never,
     checklistItemsApi as never,
+    { findAll: jest.fn(() => of([])) } as never,
+    { findAll: jest.fn(() => of([])) } as never,
     authApi as never,
     authToken as never,
     deviceAuth as never,
@@ -522,20 +524,31 @@ describe('PetStateService — etapa "Atividade e local" do assistente', () => {
     return state;
   }
 
-  it('só libera "Avançar" com descrição, empresa, unidade e local preenchidos', () => {
+  it('só libera "Avançar" com descrição, unidade e local preenchidos', () => {
     const state = onAtividade();
     expect(state.currentStep()).toBe('atividade');
-    // Local e unidade vêm do cadastro do local; faltam descrição e empresa.
+    // Local e unidade vêm do cadastro do local; falta a descrição.
+    expect(state.canAdvance()).toBe(false);
+
+    state.setField('descricao', '   ');
     expect(state.canAdvance()).toBe(false);
 
     state.setField('descricao', 'Limpeza do silo');
-    expect(state.canAdvance()).toBe(false);
-
-    state.setField('empresa', '   ');
-    expect(state.canAdvance()).toBe(false);
-
-    state.setField('empresa', 'Lar · Manutenção');
     expect(state.canAdvance()).toBe(true);
+  });
+
+  it('deduz a empresa executante das empresas dos funcionários da equipe autorizada', () => {
+    const state = onAtividade();
+    state.teamMembers.set([
+      { name: 'A', registration: '1', role: 'r', company: 'Lar', unit: 'u', documents: {} },
+      { name: 'B', registration: '2', role: 'r', company: 'DWM', unit: 'u', documents: {} },
+      { name: 'C', registration: '3', role: 'r', company: 'Outra', unit: 'u', documents: {} },
+    ]);
+    state.authorizedTeam.set([
+      { name: 'A', registration: '1', role: 'r', company: 'Lar', items: [] },
+      { name: 'B', registration: '2', role: 'r', company: 'DWM', items: [] },
+    ]);
+    expect(state.executingCompanies()).toBe('DWM, Lar');
   });
 
   it('em espaço confinado exige um vigia designado (NR-33) antes de avançar da equipe', () => {

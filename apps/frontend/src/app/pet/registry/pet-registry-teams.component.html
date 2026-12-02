@@ -1,0 +1,144 @@
+<div class="registry">
+  <div class="registry__head">
+    <div class="section-kicker">Cadastro de equipes · SESMT</div>
+    <h1 class="registry__title">Equipes</h1>
+    <div class="registry__head-row">
+      <div class="registry__head-text">
+        Equipes de cada empresa (ex.: Lar → Manutenção, DWM → Terceirizados).
+        Na emissão da PET, a empresa executante é deduzida das equipes
+        escolhidas — não é mais digitada.
+      </div>
+      @if (state.canManageTeam()) {
+        <button
+          type="button"
+          class="btn btn-primary registry__new"
+          [disabled]="companyOptions().length === 0"
+          (click)="openCreate()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar equipe
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="table-wrap registry__table">
+    <table class="table table--cards-wide">
+      <thead>
+        <tr>
+          <th style="width: 34%">Equipe</th>
+          <th>Empresa</th>
+          <th>Funcionários</th>
+          @if (state.canManageTeam()) {
+            <th style="width: 90px">Ações</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.team.id) {
+          <tr>
+            <td data-label="Equipe">
+              <div class="registry__name">
+                <app-icon name="team" [size]="16" />
+                <span>{{ row.team.name }}</span>
+              </div>
+            </td>
+            <td data-label="Empresa">{{ row.company }}</td>
+            <td data-label="Funcionários">{{ row.members }}</td>
+            @if (state.canManageTeam()) {
+              <td data-label="Ações" class="registry__actions">
+                <button type="button" class="btn-icon-ghost" title="Editar equipe" (click)="openEdit(row.team)">
+                  <app-icon name="pencil" [size]="16" />
+                </button>
+                <button
+                  type="button"
+                  class="btn-icon-ghost btn-icon-ghost--danger"
+                  title="Excluir equipe"
+                  (click)="openDelete(row.team)"
+                >
+                  <app-icon name="trash" [size]="16" />
+                </button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (rows().length === 0) {
+    <div class="empty-state registry__empty">
+      <app-industrial-art class="empty-state__art" scene="clipboard" />
+      <div class="empty-state__title">Nenhuma equipe cadastrada</div>
+      <div class="empty-state__text">
+        @if (companyOptions().length === 0) {
+          Cadastre primeiro uma empresa na aba Empresas.
+        } @else {
+          Cadastre as equipes de cada empresa (ex.: Manutenção, Terceirizados).
+        }
+      </div>
+    </div>
+  }
+</div>
+
+@if (modalOpen()) {
+  <div class="dialog-backdrop" (click)="closeModal()">
+    <div class="dialog registry__dialog" (click)="$event.stopPropagation()">
+      <div class="dialog-title">{{ editingId() ? 'Editar equipe' : 'Cadastrar equipe' }}</div>
+      <div class="field">
+        <label for="equipe-empresa">Empresa</label>
+        <select
+          id="equipe-empresa"
+          class="input"
+          [disabled]="editingId() !== null"
+          [value]="cadCompanyId()"
+          (change)="cadCompanyId.set($any($event.target).value)"
+        >
+          @for (c of companyOptions(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === cadCompanyId()">{{ c.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label for="equipe-nome">Nome da equipe</label>
+        <input
+          id="equipe-nome"
+          class="input"
+          placeholder="ex. Manutenção, Terceirizados"
+          [value]="cadName()"
+          (input)="cadName.set($any($event.target).value)"
+        />
+      </div>
+      @if (saveError()) {
+        <div class="registry__form-error">{{ saveError() }}</div>
+      }
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" [disabled]="!canSave()" (click)="save()">
+          {{ saving() ? 'Salvando…' : editingId() ? 'Salvar alterações' : 'Cadastrar equipe' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (deleteTarget(); as target) {
+  <div class="dialog-backdrop" (click)="closeDelete()">
+    <div class="dialog registry__delete-dialog" (click)="$event.stopPropagation()">
+      <div class="dialog-title">Excluir equipe</div>
+      <div class="dialog-body">
+        Tem certeza que quer excluir <strong>{{ target.name }}</strong>? A equipe só pode ser
+        excluída sem funcionários vinculados.
+      </div>
+      @if (deleteError()) {
+        <div class="registry__form-error">{{ deleteError() }}</div>
+      }
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" (click)="closeDelete()">Cancelar</button>
+        <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="confirmDelete()">
+          {{ deleting() ? 'Excluindo…' : 'Excluir definitivamente' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

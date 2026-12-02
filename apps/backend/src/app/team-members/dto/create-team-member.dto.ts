@@ -1,4 +1,4 @@
-import { IsBoolean, IsObject, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { IsBoolean, IsObject, IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
 
 export class CreateTeamMemberDto {
   @IsString()
@@ -13,9 +13,20 @@ export class CreateTeamMemberDto {
   @MinLength(1)
   role!: string;
 
+  // Vínculo com o cadastro de empresas/equipes; `company` (texto livre) só
+  // vale para integrações antigas que ainda não conhecem o cadastro.
+  @IsOptional()
+  @IsUUID()
+  companyId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  teamId?: string;
+
+  @IsOptional()
   @IsString()
   @MinLength(1)
-  company!: string;
+  company?: string;
 
   @IsString()
   @MinLength(1)

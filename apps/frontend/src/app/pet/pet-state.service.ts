@@ -6,6 +6,7 @@ import {
   BadgeItem,
   ChecklistAnswer,
   ChecklistCustomItem,
+  Company,
   CompanyLocation,
   CriticalAlert,
   EmergencyContact,
@@ -18,6 +19,7 @@ import {
   PetTeamRole,
   RiskAreaId,
   TeamMember,
+  WorkTeam,
   WizardStepId,
   buildChecklistGroups,
   emptyFireWatchRounds,
@@ -36,6 +38,7 @@ import {
   CreateCompanyLocationPayload,
   UpdateCompanyLocationPayload,
 } from './services/company-locations-api.service';
+import { CompaniesApiService, CompanyPayload, WorkTeamsApiService } from './services/registry-api.service';
 import {
   CreateEmergencyContactPayload,
   EmergencyContactsApiService,
@@ -55,7 +58,17 @@ import { requestSandboxExit } from '../sandbox/sandbox-exit';
 import { isSandboxActive } from '../sandbox/sandbox-flag';
 import { startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser';
 
-export type PortalRole = 'tecnico' | 'gestor' | 'equipe' | 'locais' | 'brigada' | 'checklist' | 'usuarios' | 'empresas';
+export type PortalRole =
+  | 'tecnico'
+  | 'gestor'
+  | 'equipe'
+  | 'empresas'
+  | 'equipes'
+  | 'locais'
+  | 'brigada'
+  | 'checklist'
+  | 'usuarios'
+  | 'grupos';
 export type TechnicianScreen =
   'login' | 'home' | 'nova' | 'emitida' | 'detalhe';
 export type HomeTab = 'abertas' | 'fechadas';
@@ -66,8 +79,6 @@ export type AuthMethod = 'biometria' | 'senha';
 interface WizardFields {
   descricao: string;
   tipo: string;
-  empresa: string;
-  telefone: string;
   inicio: string;
   fim: string;
   local: string;
@@ -77,8 +88,6 @@ interface WizardFields {
 const EMPTY_FIELDS: WizardFields = {
   descricao: '',
   tipo: 'Manutenção corretiva',
-  empresa: '',
-  telefone: '',
   inicio: '',
   fim: '',
   local: '',
@@ -272,6 +281,10 @@ export class PetStateService {
   // responder.
   readonly emergencyContacts = signal<EmergencyContact[]>([]);
 
+  // Cadastro de empresas e equipes a que os funcionários são vinculados.
+  readonly companies = signal<Company[]>([]);
+  readonly workTeams = signal<WorkTeam[]>([]);
+
   // Idem — itens de checklist que a empresa cadastrou além do mínimo fixo
   // de cada NR (ver checklistGroups mais abaixo e buildChecklistGroups em
   // pet-mock-data.ts).
@@ -284,6 +297,8 @@ export class PetStateService {
     private readonly emergencyContactsApi: EmergencyContactsApiService,
     private readonly evacuationApi: EvacuationApiService,
     private readonly checklistItemsApi: ChecklistItemsApiService,
+    private readonly companiesApi: CompaniesApiService,
+    private readonly workTeamsApi: WorkTeamsApiService,
     private readonly authApi: AuthApiService,
     private readonly authToken: AuthTokenService,
     private readonly deviceAuth: DeviceAuthService,
@@ -338,11 +353,59 @@ export class PetStateService {
       // mantém a lista vazia
     }
     try {
+      this.companies.set(await firstValueFrom(this.companiesApi.findAll()));
+    } catch {
+      // mantém a lista vazia
+    }
+    try {
+      this.workTeams.set(await firstValueFrom(this.workTeamsApi.findAll()));
+    } catch {
+      // mantém a lista vazia
+    }
+    try {
       const items = await firstValueFrom(this.checklistItemsApi.findAll());
       this.customChecklistItems.set(items);
     } catch {
       // mantém a lista vazia
     }
+  }
+
+  // Empresas e equipes não têm fallback local (diferente de locais): o
+  // vínculo do funcionário precisa de um id real do servidor.
+  async createCompany(payload: CompanyPayload & { name: string }): Promise<void> {
+    const created = await firstValueFrom(this.companiesApi.create(payload));
+    this.companies.update((list) => [...list, created]);
+  }
+
+  async updateCompany(id: string, payload: CompanyPayload): Promise<void> {
+    const updated = await firstValueFrom(this.companiesApi.update(id, payload));
+    this.companies.update((list) => list.map((c) => (c.id === id ? updated : c)));
+    // O servidor propaga nome/terceiro da empresa aos funcionários dela.
+    this.teamMembers.update((list) =>
+      list.map((m) =>
+        m.companyId === id ? { ...m, company: updated.name, isThirdParty: updated.isThirdParty } : m,
+      ),
+    );
+  }
+
+  async deleteCompany(id: string): Promise<void> {
+    await firstValueFrom(this.companiesApi.remove(id));
+    this.companies.update((list) => list.filter((c) => c.id !== id));
+  }
+
+  async createWorkTeam(payload: { companyId: string; name: string }): Promise<void> {
+    const created = await firstValueFrom(this.workTeamsApi.create(payload));
+    this.workTeams.update((list) => [...list, created]);
+  }
+
+  async updateWorkTeam(id: string, name: string): Promise<void> {
+    const updated = await firstValueFrom(this.workTeamsApi.update(id, { name }));
+    this.workTeams.update((list) => list.map((t) => (t.id === id ? updated : t)));
+  }
+
+  async deleteWorkTeam(id: string): Promise<void> {
+    await firstValueFrom(this.workTeamsApi.remove(id));
+    this.workTeams.update((list) => list.filter((t) => t.id !== id));
   }
 
   async registerTeamMember(member: TeamMember): Promise<void> {
@@ -516,6 +579,19 @@ export class PetStateService {
     ).slice(0, 6);
   });
   readonly authorizedTeam = signal<Badge[]>([]);
+
+  /**
+   * Empresa(s) executante(s): deduzida(s) das empresas cadastradas dos
+   * funcionários da equipe autorizada — não é mais digitada no assistente.
+   */
+  readonly executingCompanies = computed(() => {
+    const registrations = new Set(this.authorizedTeam().map((b) => b.registration));
+    const names = this.teamMembers()
+      .filter((m) => registrations.has(m.registration))
+      .map((m) => m.company)
+      .filter(Boolean);
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b)).join(', ');
+  });
   // Vigia e resgatistas: papéis próprios na PET física (blocos de
   // identificação separados da equipe que executa o serviço), preenchidos
   // pela mesma leitura de crachá usada para a equipe.
@@ -605,10 +681,12 @@ export class PetStateService {
       gas: this.needsGasMonitoring() ? this.liveGas() : null,
       criticalAlerts: this.criticalAlerts(),
       team,
-      companyPhone: fields.telefone || null,
+      // Telefone da empresa deixou de ser digitado; o campo segue no formato
+      // do back-end (PETs antigas) e vai sempre nulo.
+      companyPhone: null,
       description: fields.descricao || null,
       serviceType: fields.tipo || null,
-      executingCompany: fields.empresa || null,
+      executingCompany: this.executingCompanies() || null,
       plannedStart: fields.inicio || null,
       plannedEnd: fields.fim || null,
       checklist: this.checklistState(),
@@ -863,7 +941,7 @@ export class PetStateService {
   });
 
   // Grupos de empresas/filiais (tenants) — só o platform-admin gerencia a
-  // estrutura em si; ver a aba Empresas.
+  // estrutura em si; ver a aba Grupos.
   readonly isPlatformAdmin = computed(
     () => this.session()?.user.role === 'platform-admin',
   );
@@ -966,6 +1044,8 @@ export class PetStateService {
     this.emergencyContacts.set([]);
     this.detailPetSignatures.set([]);
     this.customChecklistItems.set([]);
+    this.companies.set([]);
+    this.workTeams.set([]);
   }
 
   selectHomeTab(tab: HomeTab): void {
@@ -1348,7 +1428,7 @@ export class PetStateService {
     // o trabalho autorizado — o resto (telefone, horários) segue opcional.
     if (step === 'atividade') {
       const f = this.fields();
-      return [f.descricao, f.empresa, f.local, f.unidade].every(
+      return [f.descricao, f.local, f.unidade].every(
         (v) => v.trim() !== '',
       );
     }
