@@ -4,8 +4,10 @@ import Redis from 'ioredis';
 import { EPHEMERAL_STORE, EphemeralStore } from './ephemeral-store';
 import { InMemoryEphemeralStore } from './in-memory-ephemeral-store';
 import { RedisEphemeralStore } from './redis-ephemeral-store';
+import { REDIS_CLIENT } from './redis-token';
+import { RedisShutdown } from './redis-shutdown';
 
-export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
+export { REDIS_CLIENT };
 
 /**
  * Cliente Redis único do processo (ou `null` sem `REDIS_URL`) e o
@@ -45,6 +47,7 @@ export const REDIS_CLIENT = Symbol('REDIS_CLIENT');
       useFactory: (redis: Redis | null): EphemeralStore =>
         redis ? new RedisEphemeralStore(redis) : new InMemoryEphemeralStore(),
     },
+    RedisShutdown,
   ],
   exports: [EPHEMERAL_STORE, REDIS_CLIENT],
 })
