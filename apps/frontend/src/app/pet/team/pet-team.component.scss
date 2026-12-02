@@ -177,9 +177,11 @@
 }
 .team__doc-date {
   color: var(--text-muted);
+  white-space: nowrap;
 }
 .team__doc-deadline {
   margin-left: auto;
+  white-space: nowrap;
   font-size: var(--text-xs);
   font-weight: 600;
 }

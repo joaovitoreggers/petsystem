@@ -67,6 +67,16 @@ export class PetManagerComponent {
   readonly reportFrom = signal(daysAgoIso(30));
   readonly reportTo = signal(todayIso());
   // Medições dos últimos 30 dias, somadas das PETs reais (sem dado simulado).
+  // Unidades que de fato aparecem nas PETs — antes o painel dizia "5
+  // unidades" fixo, errado para qualquer grupo com outro número de filiais.
+  private static unitsLabel(pets: { unit: string }[]): string {
+    const n = new Set(pets.map((p) => p.unit).filter(Boolean)).size;
+    return n === 1 ? '1 unidade' : `${n} unidades`;
+  }
+  readonly unitsSummary = computed(() =>
+    PetManagerComponent.unitsLabel(this.state.pets()),
+  );
+
   private readonly thirtyDaysSignal = computed(() => buildDailyReadings(this.state.pets()));
   readonly historyFilter = signal<HistoryFilter>('todas');
 
@@ -266,9 +276,11 @@ export class PetManagerComponent {
       : 0;
     const totalReadings = this.thirtyDaysSignal().reduce((sum, d) => sum + d.total, 0);
     const totalOut = this.thirtyDaysSignal().reduce((sum, d) => sum + d.outOfRange, 0);
+    // Sem leitura nenhuma na janela não há o que medir — "100%" afirmaria
+    // uma conformidade que ninguém verificou.
     const compliance = totalReadings
-      ? (((totalReadings - totalOut) / totalReadings) * 100).toFixed(1)
-      : '100.0';
+      ? `${(((totalReadings - totalOut) / totalReadings) * 100).toFixed(1)}%`
+      : '—';
     const criticalAlerts = pets.reduce(
       (sum, p) => sum + (p.criticalAlerts?.length ?? 0),
       0,
@@ -279,7 +291,7 @@ export class PetManagerComponent {
       {
         label: 'PETs ativas agora',
         value: String(open),
-        note: 'em campo nas 5 unidades',
+        note: `em campo em ${PetManagerComponent.unitsLabel(pets.filter((p) => p.status !== 'fechada'))}`,
         color: 'var(--text-strong)',
         critical: false,
       },
@@ -299,8 +311,10 @@ export class PetManagerComponent {
       },
       {
         label: 'Conformidade atmosférica',
-        value: `${compliance}%`,
-        note: 'leituras dentro do limite',
+        value: compliance,
+        note: totalReadings
+          ? 'leituras dentro do limite'
+          : 'sem leituras nos últimos 30 dias',
         color: 'var(--text-strong)',
         critical: false,
       },
@@ -332,7 +346,7 @@ export class PetManagerComponent {
   readonly conformidade = computed(() => {
     const total = this.totalMedicoes();
     const fora = this.totalFora();
-    return total ? `${(((total - fora) / total) * 100).toFixed(1)}%` : '100.0%';
+    return total ? `${(((total - fora) / total) * 100).toFixed(1)}%` : '—';
   });
   readonly piorDia = computed(() => {
     const worst = [...this.thirtyDaysSignal()].sort(

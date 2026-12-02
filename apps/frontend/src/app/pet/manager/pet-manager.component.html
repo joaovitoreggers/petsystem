@@ -29,7 +29,7 @@
         <h1 class="dashboard__title">Permissões de entrada e trabalho</h1>
         <div class="dashboard__clock">
           <span class="pulse-dot pulse-dot--ok"></span>
-          5 unidades industriais · atualizado agora
+          {{ unitsSummary() }} · atualizado agora
         </div>
       </div>
       <div class="dashboard__head-actions">
@@ -203,7 +203,7 @@
           <span class="chart__summary-bad"
             >{{ totalFora() }} leituras fora do limite</span
           >
-          <span>{{ conformidade() }} de conformidade atmosférica</span>
+          <span>conformidade atmosférica: {{ conformidade() }}</span>
           <span>maior desvio: {{ piorDia() }}</span>
         </div>
       </div>

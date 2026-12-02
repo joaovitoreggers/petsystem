@@ -255,6 +255,13 @@
             </div>
           </div>
 
+          @if (!state.canAdvance()) {
+            <div class="area-note" role="status">
+              Preencha descrição, empresa executante, unidade e local
+              específico para avançar.
+            </div>
+          }
+
           <div class="geo blueprint">
             <i class="corner tl"></i><i class="corner tr"></i
             ><i class="corner bl"></i><i class="corner br"></i>
@@ -263,7 +270,7 @@
               <div class="geo__pin"></div>
             </div>
             <div class="geo__coords">
-              -25.2531, -53.9927 · precisão 4 m · fixado 09:28
+              A posição do emitente é registrada na etapa de assinatura.
             </div>
           </div>
         </div>

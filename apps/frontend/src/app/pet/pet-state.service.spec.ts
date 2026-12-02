@@ -500,3 +500,38 @@ describe('PetStateService — biometria nativa do aparelho (facilita acesso de q
     });
   });
 });
+
+describe('PetStateService — etapa "Atividade e local" do assistente', () => {
+  const login: LoginResult = {
+    accessToken: 't',
+    user: authenticatedUser({}),
+  } as LoginResult;
+
+  function onAtividade() {
+    const { state } = createState(login);
+    state.startNewPet();
+    state.startFromCompanyLocation({
+      id: 'l1',
+      name: 'Silo 1',
+      unit: 'Matelândia',
+      riskAreas: ['confinado'],
+    } as never);
+    return state;
+  }
+
+  it('só libera "Avançar" com descrição, empresa, unidade e local preenchidos', () => {
+    const state = onAtividade();
+    expect(state.currentStep()).toBe('atividade');
+    // Local e unidade vêm do cadastro do local; faltam descrição e empresa.
+    expect(state.canAdvance()).toBe(false);
+
+    state.setField('descricao', 'Limpeza do silo');
+    expect(state.canAdvance()).toBe(false);
+
+    state.setField('empresa', '   ');
+    expect(state.canAdvance()).toBe(false);
+
+    state.setField('empresa', 'Lar · Manutenção');
+    expect(state.canAdvance()).toBe(true);
+  });
+});
