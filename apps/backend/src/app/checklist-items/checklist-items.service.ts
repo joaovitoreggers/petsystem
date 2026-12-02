@@ -28,7 +28,7 @@ export class ChecklistItemsService {
   ) {}
 
   async findAll(scope?: TenantScope): Promise<ChecklistItem[]> {
-    const items = await this.checklistItemRepository.findAll();
+    const items = await this.checklistItemRepository.findAll(scope);
     return filterOwnedByScope(items, scope);
   }
 

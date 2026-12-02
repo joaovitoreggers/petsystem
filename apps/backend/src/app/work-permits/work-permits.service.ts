@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
+import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { BranchesService } from '../tenancy/branches.service';
@@ -65,7 +65,8 @@ export class WorkPermitsService {
       );
     }
     const branchId =
-      data.branchId !== undefined ? data.branchId : await this.resolveBranchId(companyGroupId, data.unit);
+      restrictedBranchId(scope) ??
+      (data.branchId !== undefined ? data.branchId : await this.resolveBranchId(companyGroupId, data.unit));
 
     // Sem draftId: caminho legado (seed, criações fora do assistente novo)
     // — usa `technician` do corpo diretamente, sem exigir assinatura.
@@ -97,7 +98,7 @@ export class WorkPermitsService {
       companyGroupId,
       branchId,
     });
-    await this.workPermitSignaturesService.linkDraftToWorkPermit(data.draftId, permit.id);
+    await this.workPermitSignaturesService.linkDraftToWorkPermit(data.draftId, permit.id, companyGroupId);
     return permit;
   }
 

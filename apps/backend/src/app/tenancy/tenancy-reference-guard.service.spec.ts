@@ -11,7 +11,7 @@ function repoWithCount(count: number) {
 }
 
 describe('TenancyReferenceGuardService', () => {
-  function build(counts: { users?: number; teamMembers?: number; workPermits?: number; employees?: number; branches?: number }) {
+  function build(counts: { users?: number; teamMembers?: number; workPermits?: number; employees?: number; branches?: number; others?: number }) {
     const users = repoWithCount(counts.users ?? 0);
     const teamMembers = repoWithCount(counts.teamMembers ?? 0);
     const workPermits = repoWithCount(counts.workPermits ?? 0);
@@ -23,6 +23,11 @@ describe('TenancyReferenceGuardService', () => {
       workPermits as unknown as Repository<WorkPermit>,
       employees as unknown as Repository<Employee>,
       branches as unknown as Repository<Branch>,
+      repoWithCount(counts.others ?? 0) as never,
+      repoWithCount(0) as never,
+      repoWithCount(0) as never,
+      repoWithCount(0) as never,
+      repoWithCount(0) as never,
     );
     return { service, users, teamMembers, workPermits, employees, branches };
   }
@@ -49,6 +54,12 @@ describe('TenancyReferenceGuardService', () => {
       await expect(build({ workPermits: 1 }).service.companyGroupHasReferences('g1')).resolves.toBe(true);
       await expect(build({ employees: 1 }).service.companyGroupHasReferences('g1')).resolves.toBe(true);
     });
+  });
+
+  it('blocks deletion when only a location/contact/checklist/alert/signature references the group or branch', async () => {
+    const { service } = build({ others: 1 });
+    await expect(service.companyGroupHasReferences('g1')).resolves.toBe(true);
+    await expect(service.branchHasReferences('b1')).resolves.toBe(true);
   });
 
   describe('branchHasReferences', () => {

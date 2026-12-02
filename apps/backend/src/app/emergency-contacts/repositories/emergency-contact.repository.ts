@@ -1,3 +1,4 @@
+import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -15,8 +16,8 @@ export class EmergencyContactRepository implements IEmergencyContactRepository {
     private readonly repository: Repository<EmergencyContact>,
   ) {}
 
-  findAll(): Promise<EmergencyContact[]> {
-    return this.repository.find({ order: { name: 'ASC' } });
+  findAll(scope?: TenantScope): Promise<EmergencyContact[]> {
+    return this.repository.find({ where: tenantWhere(scope), order: { name: 'ASC' } });
   }
 
   findById(id: string): Promise<EmergencyContact | null> {

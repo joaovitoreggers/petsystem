@@ -726,9 +726,9 @@ describe('WorkPermitSignaturesService', () => {
 
   describe('linkDraftToWorkPermit', () => {
     it('delegates to the repository', async () => {
-      await service.linkDraftToWorkPermit('draft-1', 'PET-2026-0001');
+      await service.linkDraftToWorkPermit('draft-1', 'PET-2026-0001', 'g1');
 
-      expect(repository.linkDraftToWorkPermit).toHaveBeenCalledWith('draft-1', 'PET-2026-0001');
+      expect(repository.linkDraftToWorkPermit).toHaveBeenCalledWith('draft-1', 'PET-2026-0001', 'g1');
     });
   });
 

@@ -6,6 +6,13 @@ import {
 } from './repositories/company-group-repository.interface';
 import { TenancyReferenceGuardService } from './tenancy-reference-guard.service';
 
+// 23505 = unique_violation: outro cadastro com o mesmo nome passou entre a
+// checagem (sem diferenciar maiúsculas) e o insert/update.
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; driverError?: { code?: string } };
+  return e?.code === '23505' || e?.driverError?.code === '23505';
+}
+
 export interface CreateCompanyGroupInput {
   name: string;
 }
@@ -42,12 +49,40 @@ export class CompanyGroupsService {
     return group;
   }
 
-  create(data: CreateCompanyGroupInput): Promise<CompanyGroup> {
-    return this.companyGroupRepository.create(data);
+  private async assertNameAvailable(name: string, ignoreId?: string): Promise<void> {
+    const normalized = name.trim().toLowerCase();
+    const groups = await this.companyGroupRepository.findAll();
+    const clash = groups.find((g) => g.name.trim().toLowerCase() === normalized && g.id !== ignoreId);
+    if (clash) {
+      throw new ConflictException('Já existe um grupo de empresas com esse nome');
+    }
+  }
+
+  async create(data: CreateCompanyGroupInput): Promise<CompanyGroup> {
+    await this.assertNameAvailable(data.name);
+    try {
+      return await this.companyGroupRepository.create({ ...data, name: data.name.trim() });
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException('Já existe um grupo de empresas com esse nome');
+      }
+      throw err;
+    }
   }
 
   async update(id: string, data: UpdateCompanyGroupInput): Promise<CompanyGroup> {
-    const updated = await this.companyGroupRepository.update(id, data);
+    if (data.name !== undefined) {
+      await this.assertNameAvailable(data.name, id);
+    }
+    let updated: CompanyGroup | null;
+    try {
+      updated = await this.companyGroupRepository.update(id, data.name !== undefined ? { ...data, name: data.name.trim() } : data);
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new ConflictException('Já existe um grupo de empresas com esse nome');
+      }
+      throw err;
+    }
     if (!updated) {
       throw new NotFoundException('Grupo de empresas não encontrado');
     }

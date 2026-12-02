@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
+import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
 import { BranchesService } from '../tenancy/branches.service';
 import { TeamMember } from './entities/team-member.entity';
 import {
@@ -51,7 +51,8 @@ export class TeamMembersService {
       throw new ConflictException('Já existe um funcionário cadastrado com essa matrícula');
     }
     const branchId =
-      data.branchId !== undefined ? data.branchId : await this.resolveBranchId(companyGroupId, data.unit);
+      restrictedBranchId(scope) ??
+      (data.branchId !== undefined ? data.branchId : await this.resolveBranchId(companyGroupId, data.unit));
     try {
       return await this.teamMemberRepository.create({ ...data, companyGroupId, branchId });
     } catch (err) {
