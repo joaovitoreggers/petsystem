@@ -1,12 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { EmergencyContact } from './entities/emergency-contact.entity';
-import {
-  CreateEmergencyContactData,
-  EMERGENCY_CONTACT_REPOSITORY,
-  IEmergencyContactRepository,
-  UpdateEmergencyContactData,
-} from './repositories/emergency-contact-repository.interface';
+import { CreateEmergencyContactData, EMERGENCY_CONTACT_REPOSITORY, type IEmergencyContactRepository, UpdateEmergencyContactData } from './repositories/emergency-contact-repository.interface';
 
 export type CreateEmergencyContactInput = Omit<CreateEmergencyContactData, 'companyGroupId' | 'branchId'> & {
   companyGroupId?: string;

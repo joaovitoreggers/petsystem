@@ -2,12 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
 import { BranchesService } from '../tenancy/branches.service';
 import { CompanyLocation } from './entities/company-location.entity';
-import {
-  COMPANY_LOCATION_REPOSITORY,
-  CreateCompanyLocationData,
-  ICompanyLocationRepository,
-  UpdateCompanyLocationData,
-} from './repositories/company-location-repository.interface';
+import { COMPANY_LOCATION_REPOSITORY, CreateCompanyLocationData, type ICompanyLocationRepository, UpdateCompanyLocationData } from './repositories/company-location-repository.interface';
 
 export type CreateCompanyLocationInput = CreateCompanyLocationData;
 export type UpdateCompanyLocationInput = UpdateCompanyLocationData;

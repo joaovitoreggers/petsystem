@@ -20,7 +20,7 @@ import { VerifyWebAuthnLoginDto } from './dto/verify-webauthn-login.dto';
 import { LoginDto } from './dto/login.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { LocalAuthGuard } from './guards/local-auth.guard';
-import { AuthenticatedUser } from './jwt-payload.interface';
+import { type AuthenticatedUser } from './jwt-payload.interface';
 
 @Controller('auth')
 export class AuthController {

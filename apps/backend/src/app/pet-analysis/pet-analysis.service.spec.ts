@@ -21,7 +21,7 @@ function permit(overrides: Partial<WorkPermit>): WorkPermit {
     alarm: false,
     createdAt: new Date(),
     ...overrides,
-  };
+  } as WorkPermit;
 }
 
 function configService(values: Record<string, string | undefined>): ConfigService {

@@ -1,10 +1,5 @@
 import { IsIn, IsObject, IsOptional, IsString } from 'class-validator';
-import {
-  SIGNATURE_LIFECYCLE_EVENTS,
-  SIGNATURE_PET_ROLES,
-  SignatureLifecycleEvent,
-  SignaturePetRole,
-} from '../entities/work-permit-signature.entity';
+import { SIGNATURE_LIFECYCLE_EVENTS, SIGNATURE_PET_ROLES, type SignatureLifecycleEvent, type SignaturePetRole } from '../entities/work-permit-signature.entity';
 
 export class SendOtpSignatureDto {
   @IsIn(SIGNATURE_PET_ROLES)

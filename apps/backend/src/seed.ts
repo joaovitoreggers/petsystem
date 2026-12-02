@@ -261,6 +261,9 @@ async function seed() {
     }
     await teamMembersService.create({
       ...data,
+      documents: Object.fromEntries(
+        Object.entries(data.documents).filter((entry): entry is [string, string] => entry[1] !== undefined),
+      ),
       companyGroupId: groupId,
       branchId: branchIdByName.get(data.unit) ?? null,
     });

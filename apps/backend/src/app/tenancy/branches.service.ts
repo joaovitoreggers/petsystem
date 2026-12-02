@@ -1,9 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Branch } from './entities/branch.entity';
-import {
-  BRANCH_REPOSITORY,
-  IBranchRepository,
-} from './repositories/branch-repository.interface';
+import { BRANCH_REPOSITORY, type IBranchRepository } from './repositories/branch-repository.interface';
 import { TenancyReferenceGuardService } from './tenancy-reference-guard.service';
 
 // 23505 = unique_violation: outro cadastro com o mesmo nome passou entre a

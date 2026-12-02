@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { AuthenticatedUser } from '../auth/jwt-payload.interface';
+import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { DeliveryStatus } from '../notifications/notifications.service';
 import { RequestBiometricSignatureOptionsDto } from './dto/request-biometric-signature-options.dto';
