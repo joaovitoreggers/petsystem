@@ -4,8 +4,8 @@ export interface CachedSessionUser {
   id: string;
   email: string;
   role: string;
-  companyGroupId: string | null;
-  branchId: string | null;
+  companyGroupId?: string | null;
+  branchId?: string | null;
 }
 
 const TTL_MS = 30_000;

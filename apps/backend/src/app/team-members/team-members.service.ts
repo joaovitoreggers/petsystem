@@ -3,12 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
 import { BranchesService } from '../tenancy/branches.service';
 import { TeamMember } from './entities/team-member.entity';
-import {
-  CreateTeamMemberData,
-  ITeamMemberRepository,
-  TEAM_MEMBER_REPOSITORY,
-  UpdateTeamMemberData,
-} from './repositories/team-member-repository.interface';
+import { CreateTeamMemberData, type ITeamMemberRepository, TEAM_MEMBER_REPOSITORY, UpdateTeamMemberData } from './repositories/team-member-repository.interface';
 
 export type CreateTeamMemberInput = CreateTeamMemberData;
 export type UpdateTeamMemberInput = UpdateTeamMemberData;

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { AppModule } from '../app/app.module';
+import { UsersService } from '../app/users/users.service';
 
 /**
  * A cerimônia criptográfica completa (assinar um desafio de verdade) só dá
@@ -44,8 +45,7 @@ describe('WebAuthn auth — biometria nativa do aparelho (integration)', () => {
       'TRUNCATE TABLE webauthn_credentials, team_members, work_permits, employees, access_events, users, branches, company_groups RESTART IDENTITY CASCADE',
     );
 
-    const usersModule = await import('../app/users/users.service');
-    const usersService = moduleRef.get(usersModule.UsersService);
+    const usersService = moduleRef.get(UsersService);
     await usersService.create({
       name: 'Root Platform',
       email: email('platform-admin'),

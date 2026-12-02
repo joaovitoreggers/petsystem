@@ -1,9 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CompanyGroup } from './entities/company-group.entity';
-import {
-  COMPANY_GROUP_REPOSITORY,
-  ICompanyGroupRepository,
-} from './repositories/company-group-repository.interface';
+import { COMPANY_GROUP_REPOSITORY, type ICompanyGroupRepository } from './repositories/company-group-repository.interface';
 import { TenancyReferenceGuardService } from './tenancy-reference-guard.service';
 
 // 23505 = unique_violation: outro cadastro com o mesmo nome passou entre a

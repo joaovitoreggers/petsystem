@@ -339,7 +339,7 @@ describe('PetStateService — biometria nativa do aparelho (facilita acesso de q
     it('shows a friendly message and stays logged out when the user cancels the platform prompt', async () => {
       const { state } = createState({ accessToken: 't', user: authenticatedUser({}) });
       mockStartAuthentication.mockRejectedValue(
-        new WebAuthnError({ message: 'aborted', code: 'ERROR_CEREMONY_ABORTED' }),
+        new WebAuthnError({ message: 'aborted', code: 'ERROR_CEREMONY_ABORTED', cause: new Error('aborted') }),
       );
 
       await state.startBiometricLogin();
@@ -423,7 +423,7 @@ describe('PetStateService — biometria nativa do aparelho (facilita acesso de q
       state.setLoginPassword('senha123');
       await state.loginWithPassword();
       mockStartRegistration.mockRejectedValue(
-        new WebAuthnError({ message: 'aborted', code: 'ERROR_CEREMONY_ABORTED' }),
+        new WebAuthnError({ message: 'aborted', code: 'ERROR_CEREMONY_ABORTED', cause: new Error('aborted') }),
       );
 
       await state.confirmBiometricEnrollment();

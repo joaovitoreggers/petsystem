@@ -1,12 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { ChecklistItem } from './entities/checklist-item.entity';
-import {
-  CHECKLIST_ITEM_REPOSITORY,
-  CreateChecklistItemData,
-  IChecklistItemRepository,
-  UpdateChecklistItemData,
-} from './repositories/checklist-item-repository.interface';
+import { CHECKLIST_ITEM_REPOSITORY, CreateChecklistItemData, type IChecklistItemRepository, UpdateChecklistItemData } from './repositories/checklist-item-repository.interface';
 
 export type CreateChecklistItemInput = Omit<CreateChecklistItemData, 'companyGroupId' | 'branchId'> & {
   companyGroupId?: string;

@@ -17,11 +17,8 @@ import type {
 import { BranchesService } from '../tenancy/branches.service';
 import { CompanyGroupsService } from '../tenancy/company-groups.service';
 import { UsersService } from '../users/users.service';
-import { EPHEMERAL_STORE, EphemeralStore } from '../ephemeral-store/ephemeral-store';
-import {
-  IWebAuthnCredentialRepository,
-  WEBAUTHN_CREDENTIAL_REPOSITORY,
-} from './repositories/webauthn-credential-repository.interface';
+import { EPHEMERAL_STORE, type EphemeralStore } from '../ephemeral-store/ephemeral-store';
+import { type IWebAuthnCredentialRepository, WEBAUTHN_CREDENTIAL_REPOSITORY } from './repositories/webauthn-credential-repository.interface';
 import { AuthenticatedUser, JwtPayload } from './jwt-payload.interface';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -259,7 +256,7 @@ export class AuthService {
    */
   async getSignatureAuthenticationOptions(
     userId: string,
-    challenge: Uint8Array,
+    challenge: Uint8Array<ArrayBuffer>,
   ): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; challengeId: string }> {
     const credentials = await this.webAuthnCredentialRepository.findByUserId(userId);
     if (credentials.length === 0) {

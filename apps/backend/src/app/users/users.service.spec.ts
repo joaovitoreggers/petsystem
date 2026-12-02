@@ -81,7 +81,7 @@ describe('UsersService', () => {
           password: 'senha123',
           role: 'funcionario',
         },
-        { companyGroupId: GROUP_ID },
+        { role: 'admin', companyGroupId: GROUP_ID, branchId: null },
       );
 
       const passedData = repository.create.mock.calls[0][0];
