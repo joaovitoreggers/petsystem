@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -8,8 +9,13 @@ import {
   Param,
   Patch,
   Post,
+  Put,
+  Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
@@ -68,6 +74,33 @@ export class WorkPermitsController {
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
     return this.workPermitsService.close(id, dto, scopeFromUser(currentUser));
+  }
+
+  // Foto do ponto de entrada: corpo binário (image/jpeg|png|webp), lido pelo
+  // body parser `raw` configurado em main.ts. Tenant e papel seguem o resto
+  // da PET.
+  @Put(':id/photo')
+  setPhoto(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<WorkPermit> {
+    const body: unknown = req.body;
+    if (!Buffer.isBuffer(body)) {
+      throw new BadRequestException('Envie a imagem (JPEG, PNG ou WebP) no corpo da requisição');
+    }
+    return this.workPermitsService.setPhoto(id, body, scopeFromUser(currentUser));
+  }
+
+  @Get(':id/photo')
+  async getPhoto(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: Response,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<StreamableFile> {
+    const photo = await this.workPermitsService.getPhoto(id, scopeFromUser(currentUser));
+    res.set({ 'Content-Type': photo.mime, 'Cache-Control': 'private, max-age=300' });
+    return new StreamableFile(photo.data);
   }
 
   @Patch(':id/reading')

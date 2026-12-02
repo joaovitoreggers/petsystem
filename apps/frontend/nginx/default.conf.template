@@ -11,6 +11,9 @@ server {
   # docker-compose: http://backend:3000. No Easypanel, use o endereço interno
   # do serviço do back-end (ex.: http://meuprojeto_backend:3000).
   location /api/ {
+    # Foto do local da PET (já reduzida no navegador, mas aceita até 6 MB);
+    # o padrão do nginx (1 MB) recusaria.
+    client_max_body_size 8m;
     proxy_pass ${BACKEND_URL}/api/;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;

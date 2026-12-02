@@ -20,6 +20,7 @@ import {
   riskAreaNrs,
 } from '../pet-mock-data';
 import { IconComponent } from '../../shared/icon.component';
+import { resizeSitePhoto } from '../site-photo';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
 
 interface GaugeView {
@@ -132,16 +133,27 @@ export class PetWizardComponent implements OnDestroy {
     this.photoInputRef?.nativeElement.click();
   }
 
-  onPhotoSelected(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
+  // Mensagem quando a foto escolhida não pôde ser usada (não é imagem, não
+  // abre etc.) — antes o arquivo era aceito sem conferir nada.
+  readonly photoError = signal<string | null>(null);
+
+  async onPhotoSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => this.state.setSitePhoto(reader.result as string);
-    reader.readAsDataURL(file);
+    this.photoError.set(null);
+    try {
+      this.state.setSitePhoto(await resizeSitePhoto(file));
+    } catch (err) {
+      this.photoError.set(err instanceof Error ? err.message : 'Não foi possível usar essa foto.');
+    }
+    // Permite escolher o mesmo arquivo de novo depois de um erro.
+    input.value = '';
   }
 
   removePhoto(event: Event): void {
     event.stopPropagation();
+    this.photoError.set(null);
     this.state.setSitePhoto(null);
     if (this.photoInputRef) this.photoInputRef.nativeElement.value = '';
   }

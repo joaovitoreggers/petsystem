@@ -96,6 +96,22 @@ describe('SandboxBackend', () => {
     expect(closed.closedBy).toBe('Rafael Almeida');
   });
 
+  it('keeps the site photo of an open PET, and refuses non-images and closed PETs', () => {
+    const { call, status } = setup();
+    const open = call('GET', '/work-permits').find((p: { status: string }) => p.status === 'aberta');
+    const dataUrl = 'data:image/jpeg;base64,/9j/4AAQ';
+
+    expect(status('GET', `/work-permits/${open.id}/photo`)).toBe(404);
+    expect(status('PUT', `/work-permits/${open.id}/photo`, { dataUrl: 'data:text/html;base64,PGI+' })).toBe(400);
+
+    const updated = call('PUT', `/work-permits/${open.id}/photo`, { dataUrl });
+    expect(updated.photoMime).toBe('image/jpeg');
+    expect(call('GET', `/work-permits/${open.id}/photo`)).toEqual({ dataUrl });
+
+    const closed = call('GET', '/work-permits').find((p: { status: string }) => p.status === 'fechada');
+    expect(status('PUT', `/work-permits/${closed.id}/photo`, { dataUrl })).toBe(409);
+  });
+
   it('flags an out-of-range reading as an alarm, and clears it on a safe one', () => {
     const { call } = setup();
     const open = call('GET', '/work-permits').find((p: { status: string }) => p.status === 'aberta');

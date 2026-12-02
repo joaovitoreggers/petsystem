@@ -50,6 +50,12 @@ async function signWithPin(panel: ReturnType<Page['locator']>): Promise<void> {
   await expect(panel.locator('.sig-panel__done')).toBeVisible();
 }
 
+// PNG 1x1 válido: o assistente o reduz para JPEG antes de guardar.
+const PNG_1X1 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ page }) => {
   await loginAs(page, 'porteiro@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
@@ -87,6 +93,13 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   // Checklist: tudo SIM.
+  // Arquivo que não é imagem é recusado com aviso; uma foto de verdade entra.
+  await wizard
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'doc.txt', mimeType: 'text/plain', buffer: Buffer.from('não sou imagem') });
+  await expect(wizard.getByRole('alert')).toContainText('não é uma imagem');
+  await wizard.locator('input[type=file]').setInputFiles({ name: 'silo.png', mimeType: 'image/png', buffer: PNG_1X1 });
+  await expect(wizard.locator('.photo__preview img')).toBeVisible();
   await expect(wizard.locator('.check-item').first()).toBeVisible();
   for (const sim of await wizard.locator('.check-item').all()) {
     await sim.getByRole('button', { name: 'SIM', exact: true }).click();
@@ -107,6 +120,10 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await expect(detail.getByText('Jonas R. Kirchner').first()).toBeVisible();
   await expect(detail.getByText('Marcos D. Wolff').first()).toBeVisible();
   await expect(detail.getByText(/O₂ 20\.9% · CO 0 ppm/).first()).toBeVisible();
+  // Foto do local: enviada depois da emissão e buscada com o token da sessão.
+  const photo = detail.locator('app-pet-site-photo img').first();
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
 });
 
 test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura', async ({ page }) => {

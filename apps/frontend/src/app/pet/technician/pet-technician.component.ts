@@ -22,6 +22,7 @@ import {
 import { PetWizardComponent } from './pet-wizard.component';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
 import { PetPrintDocumentComponent } from '../pet-print-document.component';
+import { PetSitePhotoComponent } from '../pet-site-photo.component';
 import { IconComponent } from '../../shared/icon.component';
 import { IndustrialArtComponent } from '../../shared/industrial-art.component';
 
@@ -51,6 +52,7 @@ interface MeasurementFieldView {
     PetWizardComponent,
     PetSignaturePanelComponent,
     PetPrintDocumentComponent,
+    PetSitePhotoComponent,
     IconComponent,
     IndustrialArtComponent,
     DatePipe,

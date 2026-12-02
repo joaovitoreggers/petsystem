@@ -503,6 +503,9 @@ export interface Pet {
   // das chaves.
   checklist?: Record<string, ChecklistAnswer>;
   fireWatchRounds?: FireWatchRound[];
+  // Tipo da foto do ponto de entrada, quando a PET tem uma (a imagem em si
+  // vem de GET /work-permits/:id/photo).
+  photoMime?: string | null;
 }
 
 export interface DayReading {

@@ -488,6 +488,21 @@ export class SandboxBackend {
 
     const pet = this.data.pets.find((p) => p.id === id);
     if (!pet) return fail(404, 'PET não encontrada');
+    if (sub === 'photo') {
+      const photos = (this.data.photos ??= {});
+      if (method === 'GET') {
+        return photos[pet.id] ? ok({ dataUrl: photos[pet.id] }) : fail(404, 'Esta PET não tem foto');
+      }
+      if (method === 'PUT') {
+        if (pet.status === 'fechada') fail(409, 'A PET já foi encerrada: não é possível alterar a foto');
+        const dataUrl = String(body['dataUrl'] ?? '');
+        const mime = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(dataUrl)?.[1];
+        if (!mime) fail(400, 'Formato de imagem não suportado — use JPEG, PNG ou WebP');
+        photos[pet.id] = dataUrl;
+        pet.photoMime = mime;
+        return ok(pet);
+      }
+    }
     if (method === 'GET' && sub === 'signatures') {
       return ok(this.data.signatures.filter((s) => s.workPermitId === pet.id));
     }

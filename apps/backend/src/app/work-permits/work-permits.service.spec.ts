@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { BranchesService } from '../tenancy/branches.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
@@ -73,6 +73,8 @@ describe('WorkPermitsService', () => {
       create: jest.fn(),
       close: jest.fn(),
       addReading: jest.fn(),
+      savePhoto: jest.fn(),
+      findPhoto: jest.fn(),
       updateTenancy: jest.fn(),
     };
     branchesService = {
@@ -444,5 +446,77 @@ describe('WorkPermitsService', () => {
 
       expect(result.map((p: WorkPermit) => p.id)).toEqual(['p1', 'p2']);
     });
+  });
+});
+
+describe('WorkPermitsService — foto do local', () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  const scope = { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null };
+  let service: WorkPermitsService;
+  let repository: jest.Mocked<IWorkPermitRepository>;
+
+  beforeEach(() => {
+    repository = {
+      findAll: jest.fn(),
+      findById: jest.fn(),
+      create: jest.fn(),
+      close: jest.fn(),
+      addReading: jest.fn(),
+      savePhoto: jest.fn(),
+      findPhoto: jest.fn(),
+      updateTenancy: jest.fn(),
+    };
+    service = new WorkPermitsService(repository, {} as BranchesService, {} as WorkPermitSignaturesService);
+  });
+
+  it('grava a foto com o tipo detectado pelo conteúdo, ignorando o que o cliente declarou', async () => {
+    repository.findById.mockResolvedValue(workPermit({}));
+    repository.savePhoto.mockResolvedValue(workPermit({ photoMime: 'image/png' }));
+
+    await service.setPhoto('PET-2026-0419', PNG, scope);
+
+    expect(repository.savePhoto).toHaveBeenCalledWith('PET-2026-0419', 'image/png', PNG);
+  });
+
+  it('recusa arquivo que não é JPEG, PNG ou WebP', async () => {
+    repository.findById.mockResolvedValue(workPermit({}));
+
+    await expect(service.setPhoto('PET-2026-0419', Buffer.from('<svg onload=alert(1)>'), scope)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(repository.savePhoto).not.toHaveBeenCalled();
+  });
+
+  it('recusa corpo vazio e foto acima de 5 MB', async () => {
+    repository.findById.mockResolvedValue(workPermit({}));
+
+    await expect(service.setPhoto('PET-2026-0419', Buffer.alloc(0), scope)).rejects.toThrow(BadRequestException);
+    const big = Buffer.concat([JPEG, Buffer.alloc(5 * 1024 * 1024)]);
+    await expect(service.setPhoto('PET-2026-0419', big, scope)).rejects.toThrow(PayloadTooLargeException);
+  });
+
+  it('não altera a foto de uma PET já encerrada', async () => {
+    repository.findById.mockResolvedValue(workPermit({ status: 'fechada' }));
+
+    await expect(service.setPhoto('PET-2026-0419', JPEG, scope)).rejects.toThrow(ConflictException);
+    expect(repository.savePhoto).not.toHaveBeenCalled();
+  });
+
+  it('trata PET de outro tenant como inexistente, ao gravar e ao ler', async () => {
+    repository.findById.mockResolvedValue(workPermit({ companyGroupId: 'outro-grupo' }));
+
+    await expect(service.setPhoto('PET-2026-0419', JPEG, scope)).rejects.toThrow(NotFoundException);
+    await expect(service.getPhoto('PET-2026-0419', scope)).rejects.toThrow(NotFoundException);
+    expect(repository.findPhoto).not.toHaveBeenCalled();
+  });
+
+  it('devolve a foto guardada e 404 quando a PET não tem foto', async () => {
+    repository.findById.mockResolvedValue(workPermit({}));
+    repository.findPhoto.mockResolvedValueOnce({ mime: 'image/jpeg', data: JPEG });
+    await expect(service.getPhoto('PET-2026-0419', scope)).resolves.toEqual({ mime: 'image/jpeg', data: JPEG });
+
+    repository.findPhoto.mockResolvedValueOnce(null);
+    await expect(service.getPhoto('PET-2026-0419', scope)).rejects.toThrow(NotFoundException);
   });
 });

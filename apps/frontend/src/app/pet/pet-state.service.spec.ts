@@ -61,7 +61,10 @@ function createState(
   loginResult: LoginResult,
   options: { existingEnrollment?: BiometricEnrollment | null } = {},
 ) {
-  const workPermitsApi = { findAll: jest.fn(() => throwError(() => new Error('unauthenticated'))) };
+  const workPermitsApi = {
+    findAll: jest.fn(() => throwError(() => new Error('unauthenticated'))),
+    uploadPhoto: jest.fn(() => throwError(() => new Error('offline'))),
+  };
   const teamMembersApi = { findAll: jest.fn(() => throwError(() => new Error('unauthenticated'))) };
   const companyLocationsApi = { findAll: jest.fn(() => throwError(() => new Error('unauthenticated'))) };
   const emergencyContactsApi = { findAll: jest.fn(() => throwError(() => new Error('unauthenticated'))) };
@@ -103,7 +106,7 @@ function createState(
     authToken as never,
     deviceAuth as never,
   );
-  return { state, authApi, authToken, deviceAuth };
+  return { state, authApi, authToken, deviceAuth, workPermitsApi };
 }
 
 describe('PetStateService — multi-tenancy session gating', () => {
@@ -546,5 +549,38 @@ describe('PetStateService — etapa "Atividade e local" do assistente', () => {
     state.vigiaTeam.set([{ name: 'Marcos', registration: '2', role: 'Vigia', company: 'X', items: [] }]);
     expect(state.missingVigia()).toBe(false);
     expect(state.canAdvance()).toBe(true);
+  });
+});
+
+describe('PetStateService — foto do local depois da emissão', () => {
+  const login = { accessToken: 't', user: authenticatedUser({}) } as LoginResult;
+  const DATA_URL = 'data:image/jpeg;base64,/9j/4AAQ';
+
+  it('marca falha sem perder a foto e envia de novo ao tentar outra vez', async () => {
+    const { state, workPermitsApi } = createState(login);
+    const emitted = { id: 'PET-2026-0500', photoMime: 'image/jpeg' };
+    state.pets.set([{ id: 'PET-2026-0500' } as never]);
+    state.emittedPetId.set('PET-2026-0500');
+    state.setSitePhoto(DATA_URL);
+    const upload = (id: string) => (state as unknown as { uploadSitePhoto(id: string): Promise<void> }).uploadSitePhoto(id);
+
+    await upload('PET-2026-0500');
+    expect(state.photoUploadState()).toBe('failed');
+    expect(state.sitePhoto()).toBe(DATA_URL);
+
+    workPermitsApi.uploadPhoto.mockImplementation(() => of(emitted) as never);
+    state.retryPhotoUpload();
+    await new Promise((r) => setTimeout(r));
+
+    expect(workPermitsApi.uploadPhoto).toHaveBeenCalledTimes(2);
+    expect(state.photoUploadState()).toBe('ok');
+    expect(state.pets()[0]).toEqual(emitted);
+  });
+
+  it('não envia nada quando não há foto', async () => {
+    const { state, workPermitsApi } = createState(login);
+    await (state as unknown as { uploadSitePhoto(id: string): Promise<void> }).uploadSitePhoto('PET-1');
+    expect(workPermitsApi.uploadPhoto).not.toHaveBeenCalled();
+    expect(state.photoUploadState()).toBeNull();
   });
 });

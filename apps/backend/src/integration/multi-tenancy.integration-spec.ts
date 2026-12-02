@@ -1,8 +1,10 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { AppModule } from '../app/app.module';
+import { SITE_PHOTO_BODY_PARSER } from '../app/work-permits/site-photo';
 import { UsersService } from '../app/users/users.service';
 
 /**
@@ -37,7 +39,9 @@ describe('Multi-tenancy (integration)', () => {
       imports: [AppModule],
     }).compile();
 
-    app = moduleRef.createNestApplication();
+    const expressApp = moduleRef.createNestApplication<NestExpressApplication>();
+    expressApp.useBodyParser('raw', SITE_PHOTO_BODY_PARSER);
+    app = expressApp;
     app.setGlobalPrefix('api');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.init();
@@ -487,6 +491,120 @@ describe('Multi-tenancy (integration)', () => {
           .expect(200);
         expect(list.body.filter((m: { registration: string }) => m.registration === registration)).toHaveLength(1);
       }
+    });
+
+    describe('foto do local da PET', () => {
+      // JPEG mínimo: só a assinatura do arquivo importa para o back-end.
+      const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('foto-do-silo')]);
+      let photoPermitId: string;
+
+      beforeAll(async () => {
+        const res = await request(app.getHttpServer())
+          .post('/api/work-permits')
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .send({
+            areas: ['altura'],
+            location: 'Silo da foto',
+            unit: 'Matelândia',
+            teamSize: 1,
+            date: '2026-09-10',
+            start: '11:00',
+            technician: 'Admin Tenant A',
+          })
+          .expect(201);
+        photoPermitId = res.body.id;
+      });
+
+      it('guarda a foto, devolve os mesmos bytes e não vaza o binário no JSON da PET', async () => {
+        const put = await request(app.getHttpServer())
+          .put(`/api/work-permits/${photoPermitId}/photo`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .set('Content-Type', 'image/jpeg')
+          .send(jpeg)
+          .expect(200);
+        expect(put.body.photoMime).toBe('image/jpeg');
+        expect(put.body).not.toHaveProperty('photoData');
+
+        const get = await request(app.getHttpServer())
+          .get(`/api/work-permits/${photoPermitId}/photo`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .expect(200)
+          .expect('Content-Type', /image\/jpeg/)
+          .buffer(true)
+          .parse((res, cb) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (c: Buffer) => chunks.push(c));
+            res.on('end', () => cb(null, Buffer.concat(chunks)));
+          });
+        expect(Buffer.compare(get.body as Buffer, jpeg)).toBe(0);
+
+        const one = await request(app.getHttpServer())
+          .get(`/api/work-permits/${photoPermitId}`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .expect(200);
+        expect(one.body.photoMime).toBe('image/jpeg');
+        expect(one.body).not.toHaveProperty('photoData');
+      });
+
+      it('recusa arquivo que não é imagem, mesmo declarado como imagem, e corpo sem imagem', async () => {
+        await request(app.getHttpServer())
+          .put(`/api/work-permits/${photoPermitId}/photo`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .set('Content-Type', 'image/png')
+          .send(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))
+          .expect(400);
+        await request(app.getHttpServer())
+          .put(`/api/work-permits/${photoPermitId}/photo`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .send({ foto: 'texto' })
+          .expect(400);
+      });
+
+      it('isola a foto entre tenants e exige login', async () => {
+        await request(app.getHttpServer()).get(`/api/work-permits/${photoPermitId}/photo`).expect(401);
+        await request(app.getHttpServer())
+          .get(`/api/work-permits/${photoPermitId}/photo`)
+          .set('Authorization', `Bearer ${userB_Token}`)
+          .expect(404);
+        await request(app.getHttpServer())
+          .put(`/api/work-permits/${photoPermitId}/photo`)
+          .set('Authorization', `Bearer ${userB_Token}`)
+          .set('Content-Type', 'image/jpeg')
+          .send(jpeg)
+          .expect(404);
+      });
+
+      it('responde 404 para PET sem foto e 409 ao mexer numa PET encerrada', async () => {
+        const semFoto = await request(app.getHttpServer())
+          .post('/api/work-permits')
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .send({
+            areas: ['altura'],
+            location: 'Silo sem foto',
+            unit: 'Matelândia',
+            teamSize: 1,
+            date: '2026-09-10',
+            start: '11:30',
+            technician: 'Admin Tenant A',
+          })
+          .expect(201);
+        await request(app.getHttpServer())
+          .get(`/api/work-permits/${semFoto.body.id}/photo`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .expect(404);
+
+        await request(app.getHttpServer())
+          .patch(`/api/work-permits/${semFoto.body.id}/close`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .send({ end: '12:00', durationMinutes: 30, closedBy: 'Admin Tenant A' })
+          .expect(200);
+        await request(app.getHttpServer())
+          .put(`/api/work-permits/${semFoto.body.id}/photo`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .set('Content-Type', 'image/jpeg')
+          .send(jpeg)
+          .expect(409);
+      });
     });
   });
 
