@@ -47,9 +47,14 @@
      empurra o conteúdo para baixo da navegação inferior. */
   overflow-y: auto;
 }
+.login__logo {
+  height: 44px;
+  width: auto;
+  flex: none;
+}
 .login__header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-3);
   padding-bottom: var(--space-4);
   border-bottom: 1px solid rgba(238, 242, 246, 0.18);

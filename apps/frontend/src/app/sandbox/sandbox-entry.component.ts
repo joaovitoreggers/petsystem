@@ -46,6 +46,7 @@ const PROFILES: ProfileOption[] = [
   template: `
     <main class="entry">
       <a routerLink="/" class="entry__back">← Voltar ao site</a>
+      <img class="entry__logo" src="brand/pitantech-logo.svg" alt="Pitantech sistemas" height="56" />
       <span class="entry__tag">Sandbox · Demonstração</span>
       <h1>Experimente o PET Digital</h1>
       <p class="entry__lede">
@@ -111,8 +112,9 @@ const PROFILES: ProfileOption[] = [
     :host { display: block; min-height: 100dvh; background: #f4f1ea; color: #1b2733; }
     .entry { max-width: 880px; margin: 0 auto; padding: 40px 20px 72px; }
     .entry__back { color: #4a6580; text-decoration: none; font-size: 14px; }
+    .entry__logo { display: block; height: 56px; width: auto; margin: 26px 0 0; }
     .entry__tag {
-      display: block; margin: 28px 0 10px; font-size: 12px; letter-spacing: .1em;
+      display: block; margin: 20px 0 10px; font-size: 12px; letter-spacing: .1em;
       text-transform: uppercase; color: #b25f1f; font-weight: 700;
     }
     h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0 0 14px; }

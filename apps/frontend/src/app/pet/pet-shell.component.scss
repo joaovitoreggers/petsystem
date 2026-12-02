@@ -39,8 +39,9 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .shell__logo {
-  height: 64px;
+  height: 52px;
   width: auto;
+  flex: none;
 }
 .shell__brand-text {
   display: flex;
