@@ -5,7 +5,10 @@ import { LeadsService } from './leads.service';
 jest.mock('nodemailer');
 
 function make(env: Record<string, string>) {
-  return new LeadsService(new ConfigService(env));
+  // Config isolada: o Nx carrega o .env real (com SMTP) no processo de teste, e o
+  // ConfigService cairia nele.
+  const config = { get: (key: string, def?: unknown) => env[key] ?? def } as unknown as ConfigService;
+  return new LeadsService(config);
 }
 
 describe('LeadsService', () => {
