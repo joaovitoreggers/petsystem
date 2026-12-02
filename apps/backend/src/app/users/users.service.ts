@@ -14,10 +14,7 @@ import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/ten
 import { Branch } from '../tenancy/entities/branch.entity';
 import { User } from './entities/user.entity';
 import { UserSessionCache } from './user-session-cache';
-import {
-  IUserRepository,
-  USER_REPOSITORY,
-} from './repositories/user-repository.interface';
+import { type IUserRepository, USER_REPOSITORY } from './repositories/user-repository.interface';
 
 const SALT_ROUNDS = 10;
 const NOT_FOUND_MESSAGE = 'Usuário não encontrado';

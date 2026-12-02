@@ -13,7 +13,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { WorkPermitChecklistAnswer, WorkPermitTeamRole } from '../entities/work-permit.entity';
+import { WorkPermitChecklistAnswer, type WorkPermitTeamRole } from '../entities/work-permit.entity';
 
 export class WorkPermitGasReadingDto {
   @IsNumber()

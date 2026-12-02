@@ -1,10 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { Employee } from './entities/employee.entity';
-import {
-  EMPLOYEE_REPOSITORY,
-  IEmployeeRepository,
-} from './repositories/employee-repository.interface';
+import { EMPLOYEE_REPOSITORY, type IEmployeeRepository } from './repositories/employee-repository.interface';
 
 const NOT_FOUND_MESSAGE = 'Funcionário não encontrado';
 

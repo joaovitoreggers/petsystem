@@ -7,7 +7,7 @@ import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/ten
 import { DeliveryStatus, NotificationChannel, NotificationsService } from '../notifications/notifications.service';
 import { TeamMembersService } from '../team-members/team-members.service';
 import { UsersService } from '../users/users.service';
-import { EPHEMERAL_STORE, EphemeralStore } from '../ephemeral-store/ephemeral-store';
+import { EPHEMERAL_STORE, type EphemeralStore } from '../ephemeral-store/ephemeral-store';
 import { computeContentHash } from './canonical-snapshot';
 import {
   SignatureGeolocation,
@@ -16,10 +16,7 @@ import {
   SignerType,
   WorkPermitSignature,
 } from './entities/work-permit-signature.entity';
-import {
-  IWorkPermitSignatureRepository,
-  WORK_PERMIT_SIGNATURE_REPOSITORY,
-} from './repositories/work-permit-signature-repository.interface';
+import { type IWorkPermitSignatureRepository, WORK_PERMIT_SIGNATURE_REPOSITORY } from './repositories/work-permit-signature-repository.interface';
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;

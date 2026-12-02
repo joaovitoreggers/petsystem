@@ -78,7 +78,7 @@ describe('AuthService', () => {
     jest.clearAllMocks();
     usersService = { findByEmail: jest.fn(), validatePassword: jest.fn(), findById: jest.fn() };
     jwtService = { sign: jest.fn().mockReturnValue('signed-jwt') };
-    configService = { get: jest.fn((_key: string, def?: unknown) => def) };
+    configService = { get: jest.fn((_key: string, def?: unknown) => def) } as unknown as typeof configService;
     companyGroupsService = { findById: jest.fn() };
     branchesService = { findById: jest.fn() };
     webAuthnCredentialRepository = {

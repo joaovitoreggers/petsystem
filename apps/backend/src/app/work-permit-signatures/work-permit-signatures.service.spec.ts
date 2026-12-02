@@ -42,7 +42,7 @@ function teamMember(overrides: Partial<TeamMember> = {}): TeamMember {
     pinHash: null,
     createdAt: new Date(),
     ...overrides,
-  };
+  } as TeamMember;
 }
 
 function signature(overrides: Partial<WorkPermitSignature> = {}): WorkPermitSignature {

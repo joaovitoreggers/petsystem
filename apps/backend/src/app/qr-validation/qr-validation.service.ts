@@ -2,10 +2,7 @@ import { ConflictException, Inject, Injectable } from '@nestjs/common';
 import { TenantScope } from '../auth/tenant-scope';
 import { EmployeesService } from '../employees/employees.service';
 import { AccessResult } from './entities/access-event.entity';
-import {
-  ACCESS_EVENT_REPOSITORY,
-  IAccessEventRepository,
-} from './repositories/access-event-repository.interface';
+import { ACCESS_EVENT_REPOSITORY, type IAccessEventRepository } from './repositories/access-event-repository.interface';
 import { AccessAttemptStoreService } from './access-attempt-store.service';
 import { AccessAttempt } from './access-attempt';
 import { RecordedRead } from './access-attempt.types';
