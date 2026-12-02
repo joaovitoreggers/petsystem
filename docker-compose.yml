@@ -49,6 +49,13 @@ services:
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
       TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      LEADS_TO_EMAIL: ${LEADS_TO_EMAIL:-contato@pitantech.com.br}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:58080}
       # Produção em escala: CORS_ORIGIN (origens separadas por vírgula),
       # DB_POOL_MAX (conexões), DB_SYNCHRONIZE=false (quando houver migrations),

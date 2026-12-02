@@ -67,8 +67,8 @@ function saveEmail(email: string): void {
       <span class="entry__tag">Sandbox · Demonstração</span>
       <h1>Experimente o PET Digital</h1>
       <p class="entry__lede">
-        O sistema completo, com dados fictícios. Tudo o que você fizer fica <b>só neste navegador</b> — nada é
-        enviado a servidor nem ao banco de dados, e ninguém mais vê o seu ambiente.
+        O sistema completo, com dados fictícios. Tudo o que você fizer dentro do sandbox fica <b>só neste
+        navegador</b> — nada é gravado no banco de dados, e ninguém mais vê o seu ambiente.
       </p>
 
       <div class="entry__grid" role="radiogroup" aria-label="Perfil de acesso">
@@ -103,7 +103,11 @@ function saveEmail(email: string): void {
         />
         <p id="sbx-email-help" class="entry__help">
           Prefira o <b>e-mail comercial</b> — assim a equipe da Pitantech pode falar com a sua empresa sobre o
-          sistema. Qualquer e-mail válido é aceito. Ele fica só neste navegador.
+          sistema. Qualquer e-mail válido é aceito.
+        </p>
+        <p class="entry__help">
+          Ao entrar, você concorda que a Pitantech use este e-mail apenas para entrar em contato sobre o PET
+          Digital. Nada além do e-mail e do perfil escolhido é enviado.
         </p>
         @if (emailInvalid()) {
           <p class="entry__error" role="alert">Informe um e-mail válido, como nome@empresa.com.br.</p>
@@ -176,12 +180,33 @@ export class SandboxEntryComponent {
     this.error.set(null);
   }
 
+  /**
+   * Avisa a Pitantech do lead (POST /api/leads). Ainda não estamos no modo
+   * sandbox aqui, então a chamada vai ao servidor de verdade. Falha ou
+   * demora nunca barram o visitante: ele entra de qualquer jeito. `keepalive`
+   * deixa a requisição terminar mesmo com a página recarregando logo depois.
+   */
+  private sendLead(email: string): void {
+    try {
+      void fetch('/api/leads', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, profile: this.selected() }),
+      }).catch(() => undefined);
+    } catch {
+      // sem rede/fetch: segue sem registrar o lead
+    }
+  }
+
   enter(): void {
     this.touched.set(true);
     if (!isValidEmail(this.email())) return;
     this.entering.set(true);
     try {
-      saveEmail(normalizeEmail(this.email()));
+      const email = normalizeEmail(this.email());
+      saveEmail(email);
+      this.sendLead(email);
       this.sandbox.enter(this.selected());
       window.location.assign('/pet');
     } catch {
