@@ -1,3 +1,4 @@
+import { TenantScope } from '../../auth/tenant-scope';
 import { TeamMember } from '../entities/team-member.entity';
 
 export interface CreateTeamMemberData {
@@ -32,11 +33,13 @@ export interface UpdateTeamMemberData {
  * go through TeamMembersService.
  */
 export interface ITeamMemberRepository {
-  findAll(): Promise<TeamMember[]>;
-  findByRegistration(registration: string): Promise<TeamMember | null>;
+  findAll(scope?: TenantScope): Promise<TeamMember[]>;
+  // `companyGroupId` undefined = sem filtro de grupo (platform-admin, seed);
+  // a matrícula só é única dentro de um grupo.
+  findByRegistration(registration: string, companyGroupId?: string | null): Promise<TeamMember | null>;
   create(data: CreateTeamMemberData): Promise<TeamMember>;
-  update(registration: string, data: UpdateTeamMemberData): Promise<TeamMember | null>;
-  delete(registration: string): Promise<boolean>;
+  update(id: string, data: UpdateTeamMemberData): Promise<TeamMember | null>;
+  delete(id: string): Promise<boolean>;
 }
 
 export const TEAM_MEMBER_REPOSITORY = Symbol('TEAM_MEMBER_REPOSITORY');

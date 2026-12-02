@@ -66,8 +66,32 @@ export function filterOwnedByScope<T extends TenantOwnedRecord>(
   if (scope.branchId) {
     return records.filter((r) => r.branchId === scope.branchId);
   }
+  // Quem não é platform-admin sempre pertence a um grupo (ver
+  // resolveTenancy em UsersService); sem grupo, não enxerga nada em vez de
+  // enxergar tudo.
   if (!scope.companyGroupId) {
-    return records;
+    return [];
   }
   return records.filter((r) => r.companyGroupId === scope.companyGroupId);
+}
+
+const NO_TENANT_ID = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * Mesmo recorte de `filterOwnedByScope`, mas como condição de banco — para
+ * os repositórios filtrarem na consulta em vez de trazer a tabela inteira
+ * de todos os clientes para a memória. `undefined` = sem filtro.
+ */
+export function tenantWhere(
+  scope: TenantScope | undefined,
+): { companyGroupId?: string; branchId?: string } | undefined {
+  if (!scope || scope.role === 'platform-admin') {
+    return undefined;
+  }
+  if (!scope.companyGroupId) {
+    return { companyGroupId: NO_TENANT_ID };
+  }
+  return scope.branchId
+    ? { companyGroupId: scope.companyGroupId, branchId: scope.branchId }
+    : { companyGroupId: scope.companyGroupId };
 }

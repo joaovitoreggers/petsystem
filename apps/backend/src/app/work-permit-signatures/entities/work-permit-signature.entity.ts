@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 export const SIGNATURE_PET_ROLES = ['emitente', 'executante', 'encerrante'] as const;
 export type SignaturePetRole = (typeof SIGNATURE_PET_ROLES)[number];
@@ -30,6 +30,8 @@ export interface SignatureGeolocation {
  * evento (ver WorkPermitsService.create/close) — nunca confia num hash vindo
  * do cliente.
  */
+@Index(['workPermitId'])
+@Index(['draftId'])
 @Entity('work_permit_signatures')
 export class WorkPermitSignature {
   @PrimaryColumn('uuid')

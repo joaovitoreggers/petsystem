@@ -16,6 +16,18 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:56379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   backend:
     build:
       context: .
@@ -38,10 +50,23 @@ services:
       TWILIO_SMS_FROM: ${TWILIO_SMS_FROM:-}
       TWILIO_WHATSAPP_FROM: ${TWILIO_WHATSAPP_FROM:-}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:58080}
+      # Produção em escala: CORS_ORIGIN (origens separadas por vírgula),
+      # DB_POOL_MAX (conexões), DB_SYNCHRONIZE=false (quando houver migrations),
+      # TRUST_PROXY (proxies confiáveis para o limite por IP), THROTTLE_LIMIT.
+      # Estado de vida curta (códigos SMS, desafios de biometria, PIN) e limite
+      # de requisições compartilhados entre instâncias. Sem REDIS_URL fica em
+      # memória, o que só serve para uma instância.
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
+      DB_POOL_MAX: ${DB_POOL_MAX:-30}
+      DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-true}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
       PORT: 3000
       NODE_ENV: production
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - '53001:3000'

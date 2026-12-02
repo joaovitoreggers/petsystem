@@ -1,3 +1,4 @@
+import { InMemoryEphemeralStore } from '../ephemeral-store/in-memory-ephemeral-store';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -94,6 +95,7 @@ describe('AuthService', () => {
       companyGroupsService as unknown as CompanyGroupsService,
       branchesService as unknown as BranchesService,
       webAuthnCredentialRepository,
+      new InMemoryEphemeralStore(),
     );
   });
 

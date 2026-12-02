@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
+import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { TeamMember } from '../entities/team-member.entity';
 import {
   CreateTeamMemberData,
@@ -15,16 +17,23 @@ export class TeamMemberRepository implements ITeamMemberRepository {
     private readonly repository: Repository<TeamMember>,
   ) {}
 
-  findAll(): Promise<TeamMember[]> {
-    return this.repository.find({ order: { name: 'ASC' } });
+  findAll(scope?: TenantScope): Promise<TeamMember[]> {
+    return this.repository.find({ where: tenantWhere(scope), order: { name: 'ASC' } });
   }
 
-  findByRegistration(registration: string): Promise<TeamMember | null> {
-    return this.repository.findOneBy({ registration });
+  findByRegistration(registration: string, companyGroupId?: string | null): Promise<TeamMember | null> {
+    if (companyGroupId === undefined) {
+      return this.repository.findOne({ where: { registration }, order: { createdAt: 'ASC' } });
+    }
+    return this.repository.findOneBy({
+      registration,
+      companyGroupId: companyGroupId === null ? IsNull() : companyGroupId,
+    });
   }
 
   create(data: CreateTeamMemberData): Promise<TeamMember> {
     const member = this.repository.create({
+      id: randomUUID(),
       registration: data.registration,
       name: data.name,
       role: data.role,
@@ -36,11 +45,15 @@ export class TeamMemberRepository implements ITeamMemberRepository {
       documents: data.documents,
       phone: data.phone ?? null,
     });
-    return this.repository.save(member);
+    // `insert`, não `save`: a matrícula é a chave primária e `save` com uma
+    // matrícula existente sobrescreveria o funcionário (corrida entre dois
+    // cadastros simultâneos). Duplicada, o insert falha e o service responde
+    // 409.
+    return this.repository.insert(member).then(() => member);
   }
 
-  async update(registration: string, data: UpdateTeamMemberData): Promise<TeamMember | null> {
-    const member = await this.repository.findOneBy({ registration });
+  async update(id: string, data: UpdateTeamMemberData): Promise<TeamMember | null> {
+    const member = await this.repository.findOneBy({ id });
     if (!member) {
       return null;
     }
@@ -57,8 +70,8 @@ export class TeamMemberRepository implements ITeamMemberRepository {
     return this.repository.save(member);
   }
 
-  async delete(registration: string): Promise<boolean> {
-    const result = await this.repository.delete({ registration });
+  async delete(id: string): Promise<boolean> {
+    const result = await this.repository.delete({ id });
     return (result.affected ?? 0) > 0;
   }
 }

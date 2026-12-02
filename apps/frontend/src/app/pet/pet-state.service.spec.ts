@@ -85,7 +85,7 @@ function createState(
     verifyBiometricLogin: jest.fn(() => of(loginResult)),
     forgetBiometricCredential: jest.fn(() => of(undefined)),
   };
-  const authToken = { setToken: jest.fn(), getToken: jest.fn() };
+  const authToken = { setToken: jest.fn(), getToken: jest.fn(), onUnauthorized: jest.fn() };
   const deviceAuth = {
     get: jest.fn(() => options.existingEnrollment ?? null),
     save: jest.fn(),
@@ -173,6 +173,23 @@ describe('PetStateService — multi-tenancy session gating', () => {
 
     expect(state.isPlatformAdmin()).toBe(false);
     expect(state.canManageTeam()).toBe(true);
+  });
+
+  it('volta ao login quando a API recusa o token da sessão (expirado)', async () => {
+    const { state, authToken } = createState({
+      accessToken: 'the-jwt',
+      user: { id: 'u1', email: 'a@b.c', role: 'gestor', companyGroupId: 'g1', branchId: null, name: 'A', companyGroupName: 'G', branchName: null },
+    });
+    state.setLoginEmail('a@b.c');
+    state.setLoginPassword('x');
+    await state.loginWithPassword();
+    expect(state.session()).not.toBeNull();
+
+    const handler = authToken.onUnauthorized.mock.calls[0][0] as () => void;
+    handler();
+
+    expect(state.session()).toBeNull();
+    expect(state.screen()).toBe('login');
   });
 
   it('stores the JWT in AuthTokenService on login and clears it on logout', async () => {

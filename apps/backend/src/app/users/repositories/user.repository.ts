@@ -25,7 +25,12 @@ export class UserRepository implements IUserRepository {
   }
 
   findByEmail(email: string): Promise<User | null> {
-    return this.repository.findOneBy({ email });
+    // Sem diferenciar maiúsculas: "Joao@Empresa.com" e "joao@empresa.com"
+    // são a mesma conta na hora de entrar.
+    return this.repository
+      .createQueryBuilder('u')
+      .where('LOWER(u.email) = LOWER(:email)', { email: email.trim() })
+      .getOne();
   }
 
   create(data: CreateUserData): Promise<User> {

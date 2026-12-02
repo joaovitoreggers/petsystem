@@ -1,5 +1,11 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
+import type Redis from 'ioredis';
+import { EphemeralStoreModule, REDIS_CLIENT } from './ephemeral-store/ephemeral-store.module';
+import { FailOpenThrottlerStorage } from './ephemeral-store/fail-open-throttler-storage';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
@@ -32,6 +38,20 @@ import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    EphemeralStoreModule,
+    // Limite geral por IP; rotas sensíveis (login, códigos por SMS, PIN)
+    // têm limites próprios mais baixos via @Throttle. `THROTTLE_DISABLED=true`
+    // desliga tudo (testes e2e). Com Redis, os contadores são compartilhados
+    // entre as instâncias; sem ele, cada processo conta por conta própria.
+    ThrottlerModule.forRootAsync({
+      imports: [EphemeralStoreModule],
+      inject: [REDIS_CLIENT],
+      useFactory: (redis: Redis | null) => ({
+        throttlers: [{ ttl: 60_000, limit: Number(process.env.THROTTLE_LIMIT ?? 300) }],
+        skipIf: () => process.env.THROTTLE_DISABLED === 'true',
+        ...(redis ? { storage: new FailOpenThrottlerStorage(new ThrottlerStorageRedisService(redis)) } : {}),
+      }),
+    }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -57,7 +77,17 @@ import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
           WorkPermitSignature,
           ChecklistItem,
         ],
-        synchronize: true,
+        // Sem migrations neste projeto: o esquema é criado/ajustado a partir
+        // das entidades. Em produção com dados reais, prefira
+        // DB_SYNCHRONIZE=false e migrations controladas.
+        synchronize: configService.get<string>('DB_SYNCHRONIZE', 'true') !== 'false',
+        // Pool de conexões — o padrão do driver (10) é pouco para muitos
+        // usuários simultâneos.
+        extra: {
+          max: Number(configService.get<string>('DB_POOL_MAX', '30')),
+          idleTimeoutMillis: 30_000,
+          connectionTimeoutMillis: 10_000,
+        },
       }),
     }),
     UsersModule,
@@ -75,5 +105,6 @@ import { ChecklistItemsModule } from './checklist-items/checklist-items.module';
     ChecklistItemsModule,
   ],
   controllers: [AppController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

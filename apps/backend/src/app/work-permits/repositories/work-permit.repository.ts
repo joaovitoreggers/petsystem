@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { WorkPermit } from '../entities/work-permit.entity';
 import { findGasViolations } from '../gas-limits';
 import {
@@ -17,8 +18,11 @@ export class WorkPermitRepository implements IWorkPermitRepository {
     private readonly repository: Repository<WorkPermit>,
   ) {}
 
-  findAll(): Promise<WorkPermit[]> {
-    return this.repository.find({ order: { date: 'DESC', start: 'DESC' } });
+  findAll(scope?: TenantScope): Promise<WorkPermit[]> {
+    return this.repository.find({
+      where: tenantWhere(scope),
+      order: { date: 'DESC', start: 'DESC' },
+    });
   }
 
   findById(id: string): Promise<WorkPermit | null> {
@@ -26,8 +30,22 @@ export class WorkPermitRepository implements IWorkPermitRepository {
   }
 
   async create(data: CreateWorkPermitData): Promise<WorkPermit> {
-    const id = data.id ?? (await this.nextId());
-    const permit = this.repository.create({
+    return this.repository.manager.transaction(async (manager) => {
+      let id = data.id;
+      if (!id) {
+        // Serializa só a numeração: dois técnicos emitindo ao mesmo tempo
+        // recebiam o mesmo "próximo número" e, como `save` com um id
+        // existente faz UPDATE, uma PET sobrescrevia a outra em silêncio. O
+        // lock dura até o fim da transação e é liberado sozinho.
+        await manager.query('SELECT pg_advisory_xact_lock($1)', [PET_ID_LOCK]);
+        id = await this.nextId(manager);
+      }
+      return this.insert(manager, data, id);
+    });
+  }
+
+  private async insert(manager: EntityManager, data: CreateWorkPermitData, id: string): Promise<WorkPermit> {
+    const permit = manager.create(WorkPermit, {
       id,
       areas: data.areas,
       location: data.location,
@@ -56,36 +74,55 @@ export class WorkPermitRepository implements IWorkPermitRepository {
       checklist: data.checklist,
       fireWatchRounds: data.fireWatchRounds,
     });
-    return this.repository.save(permit);
+    // `insert`, não `save`: com um id repetido isto falha em vez de
+    // sobrescrever a PET existente.
+    await manager.insert(WorkPermit, permit);
+    return permit;
   }
 
   async close(id: string, data: CloseWorkPermitData): Promise<WorkPermit | null> {
-    const permit = await this.repository.findOneBy({ id });
-    if (!permit) {
-      return null;
-    }
-    permit.status = 'fechada';
-    permit.end = data.end;
-    permit.durationMinutes = data.durationMinutes;
-    permit.closeReason = data.reason;
-    permit.closedBy = data.closedBy;
-    return this.repository.save(permit);
+    return this.repository.manager.transaction(async (manager) => {
+      const permit = await manager.findOne(WorkPermit, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!permit) {
+        return null;
+      }
+      permit.status = 'fechada';
+      permit.end = data.end;
+      permit.durationMinutes = data.durationMinutes;
+      permit.closeReason = data.reason;
+      permit.closedBy = data.closedBy;
+      return manager.save(permit);
+    });
   }
 
   async addReading(id: string, data: AddReadingData): Promise<WorkPermit | null> {
-    const permit = await this.repository.findOneBy({ id });
-    if (!permit) {
-      return null;
-    }
-    const { o2, co, h2s, lel } = data.gas;
-    const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const text = `O₂ ${o2.toFixed(1)}% · CO ${co.toFixed(0)} ppm · H₂S ${h2s.toFixed(1)} ppm · LEL ${lel.toFixed(0)}%`;
-    const violations = findGasViolations(data.gas, time);
-    permit.gas = data.gas;
-    permit.readings = [...(permit.readings ?? []), { time, text }];
-    permit.atmosphereAlerts = [...violations, ...(permit.atmosphereAlerts ?? [])];
-    permit.alarm = violations.length > 0;
-    return this.repository.save(permit);
+    // Trava a linha: duas medições simultâneas na mesma PET não podem
+    // sobrescrever o histórico uma da outra (leitura-modificação-escrita).
+    return this.repository.manager.transaction(async (manager) => {
+      const permit = await manager.findOne(WorkPermit, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!permit) {
+        return null;
+      }
+      const { o2, co, h2s, lel } = data.gas;
+      const time = new Date().toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: APP_TIMEZONE,
+      });
+      const text = `O₂ ${o2.toFixed(1)}% · CO ${co.toFixed(0)} ppm · H₂S ${h2s.toFixed(1)} ppm · LEL ${lel.toFixed(0)}%`;
+      const violations = findGasViolations(data.gas, time);
+      permit.gas = data.gas;
+      permit.readings = [...(permit.readings ?? []), { time, text }];
+      permit.atmosphereAlerts = [...violations, ...(permit.atmosphereAlerts ?? [])];
+      permit.alarm = violations.length > 0;
+      return manager.save(permit);
+    });
   }
 
   async updateTenancy(
@@ -101,16 +138,21 @@ export class WorkPermitRepository implements IWorkPermitRepository {
     return this.repository.save(permit);
   }
 
-  private async nextId(): Promise<string> {
-    const year = new Date().getFullYear();
+  private async nextId(manager: EntityManager): Promise<string> {
+    const year = new Intl.DateTimeFormat('en-CA', { year: 'numeric', timeZone: APP_TIMEZONE }).format(new Date());
     const prefix = `PET-${year}-`;
-    const rows = await this.repository.find({ select: ['id'] });
-    const max = rows
-      .map((row) => row.id)
-      .filter((id) => id.startsWith(prefix))
-      .map((id) => Number(id.slice(prefix.length)))
-      .filter((n) => !Number.isNaN(n))
-      .reduce((highest, n) => Math.max(highest, n), 0);
-    return `${prefix}${String(max + 1).padStart(4, '0')}`;
+    // Só a última linha do ano (e não a tabela inteira): ordena por tamanho
+    // e depois por texto para que o 10000 venha depois do 9999.
+    const rows: { id: string }[] = await manager.query(
+      'SELECT id FROM work_permits WHERE id LIKE $1 ORDER BY LENGTH(id) DESC, id DESC LIMIT 1',
+      [`${prefix}%`],
+    );
+    const last = rows[0];
+    const current = last ? Number(last.id.slice(prefix.length)) : 0;
+    const next = (Number.isNaN(current) ? 0 : current) + 1;
+    return `${prefix}${String(next).padStart(4, '0')}`;
   }
 }
+
+const APP_TIMEZONE = process.env.APP_TIMEZONE || 'America/Sao_Paulo';
+const PET_ID_LOCK = 7_301_001;

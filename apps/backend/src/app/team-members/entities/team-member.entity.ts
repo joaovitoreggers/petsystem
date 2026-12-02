@@ -1,13 +1,22 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 /**
  * Funcionário cadastrado no registro de trabalhadores autorizados do SESMT
- * (tela "Funcionários" do PET Digital). A matrícula já é a chave natural do
- * mundo real, então é usada como chave primária em vez de um uuid.
+ * (tela "Funcionários" do PET Digital). A matrícula é única só dentro de um
+ * grupo de empresas: duas empresas diferentes podem ter a matrícula "1001".
+ * Por isso a chave primária é um uuid próprio e a unicidade é (grupo,
+ * matrícula).
  */
+@Index(['companyGroupId', 'branchId'])
+@Index(['companyGroupId', 'registration'], { unique: true })
 @Entity('team_members')
 export class TeamMember {
-  @PrimaryColumn('varchar')
+  // O default no banco preenche as linhas que já existiam quando a chave
+  // deixou de ser a matrícula (gen_random_uuid: PostgreSQL 13+).
+  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  id!: string;
+
+  @Column()
   registration!: string;
 
   @Column()

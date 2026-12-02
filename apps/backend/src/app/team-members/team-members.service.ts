@@ -29,32 +29,44 @@ export class TeamMembersService {
   ) {}
 
   async findAll(scope?: TenantScope): Promise<TeamMember[]> {
-    const members = await this.teamMemberRepository.findAll();
+    const members = await this.teamMemberRepository.findAll(scope);
     return filterOwnedByScope(members, scope);
   }
 
-  findByRegistration(registration: string): Promise<TeamMember | null> {
-    return this.teamMemberRepository.findByRegistration(registration);
+  // Dentro do grupo do usuário; platform-admin (sem grupo) procura em todos.
+  findByRegistration(registration: string, scope?: TenantScope): Promise<TeamMember | null> {
+    return this.teamMemberRepository.findByRegistration(registration, groupFilter(scope));
   }
 
   async create(data: CreateTeamMemberInput, scope?: TenantScope): Promise<TeamMember> {
-    const existing = await this.teamMemberRepository.findByRegistration(data.registration);
-    if (existing) {
-      throw new ConflictException('Já existe um funcionário cadastrado com essa matrícula');
-    }
     const companyGroupId = data.companyGroupId ?? scope?.companyGroupId ?? null;
     if (!companyGroupId) {
       throw new BadRequestException(
         'Não foi possível determinar o grupo de empresas deste cadastro',
       );
     }
+    // A matrícula só precisa ser única dentro do grupo.
+    const existing = await this.teamMemberRepository.findByRegistration(data.registration, companyGroupId);
+    if (existing) {
+      throw new ConflictException('Já existe um funcionário cadastrado com essa matrícula');
+    }
     const branchId =
       data.branchId !== undefined ? data.branchId : await this.resolveBranchId(companyGroupId, data.unit);
-    return this.teamMemberRepository.create({ ...data, companyGroupId, branchId });
+    try {
+      return await this.teamMemberRepository.create({ ...data, companyGroupId, branchId });
+    } catch (err) {
+      // 23505 = unique_violation: outro cadastro com a mesma matrícula passou
+      // entre a checagem acima e o insert.
+      const e = err as { code?: string; driverError?: { code?: string } };
+      if (e?.code === '23505' || e?.driverError?.code === '23505') {
+        throw new ConflictException('Já existe um funcionário cadastrado com essa matrícula');
+      }
+      throw err;
+    }
   }
 
   async update(registration: string, data: UpdateTeamMemberInput, scope?: TenantScope): Promise<TeamMember> {
-    const current = await this.teamMemberRepository.findByRegistration(registration);
+    const current = await this.teamMemberRepository.findByRegistration(registration, groupFilter(scope));
     if (!current) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
@@ -64,7 +76,7 @@ export class TeamMembersService {
       data.unit !== undefined
         ? await this.resolveBranchId(current.companyGroupId, data.unit)
         : undefined;
-    const updated = await this.teamMemberRepository.update(registration, {
+    const updated = await this.teamMemberRepository.update(current.id, {
       ...data,
       ...(branchId !== undefined ? { branchId } : {}),
     });
@@ -78,33 +90,33 @@ export class TeamMembersService {
   // o PIN de assinatura sem ter permissão para reescrever o resto do
   // cadastro (nome, empresa, cargo — isso continua exigindo admin/gestor).
   async setPin(registration: string, pin: string, scope?: TenantScope): Promise<void> {
-    const current = await this.teamMemberRepository.findByRegistration(registration);
+    const current = await this.teamMemberRepository.findByRegistration(registration, groupFilter(scope));
     if (!current) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
 
     const pinHash = await bcrypt.hash(pin, PIN_SALT_ROUNDS);
-    await this.teamMemberRepository.update(registration, { pinHash });
+    await this.teamMemberRepository.update(current.id, { pinHash });
   }
 
   async delete(registration: string, scope?: TenantScope): Promise<void> {
-    const current = await this.teamMemberRepository.findByRegistration(registration);
+    const current = await this.teamMemberRepository.findByRegistration(registration, groupFilter(scope));
     if (!current) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
 
-    await this.teamMemberRepository.delete(registration);
+    await this.teamMemberRepository.delete(current.id);
   }
 
   // Só para a migração do seed: preenche grupo/filial em funcionários que já
   // existiam antes da multi-tenancy, sem mexer em mais nada do cadastro.
   async backfillTenancy(
-    registration: string,
+    id: string,
     data: { companyGroupId: string | null; branchId: string | null },
   ): Promise<void> {
-    await this.teamMemberRepository.update(registration, data);
+    await this.teamMemberRepository.update(id, data);
   }
 
   // Tenta casar o texto livre `unit` com uma filial cadastrada no grupo
@@ -118,4 +130,13 @@ export class TeamMembersService {
     const branch = await this.branchesService.findByCompanyGroupAndName(companyGroupId, unit);
     return branch?.id ?? null;
   }
+}
+
+// Grupo a que a busca por matrícula fica restrita: o do usuário. Quem não tem
+// grupo (platform-admin, seed) procura em todos.
+function groupFilter(scope?: TenantScope): string | null | undefined {
+  if (!scope || scope.role === 'platform-admin') {
+    return undefined;
+  }
+  return scope.companyGroupId;
 }

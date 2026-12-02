@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import {
   Body,
   Controller,
@@ -47,6 +48,7 @@ export class EvacuationController {
   // por alguém da brigada que não necessariamente tem login no sistema. O
   // token (o id do alerta, um uuid) é a própria autorização — ver
   // EvacuationService.getPublicStatus.
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get('public/:id')
   async publicStatus(@Param('id') id: string): Promise<PublicEvacuationStatus> {
     const status = await this.evacuationService.getPublicStatus(id);

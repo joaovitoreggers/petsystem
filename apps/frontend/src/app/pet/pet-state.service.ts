@@ -291,6 +291,11 @@ export class PetStateService {
       this.session.set(restored);
       this.screen.set('home');
     }
+    // Token recusado pela API (expirado): volta ao login em vez de mostrar
+    // telas vazias. Só vale se ainda há sessão — evita laço no próprio logout.
+    this.authToken.onUnauthorized(() => {
+      if (this.session()) this.logout();
+    });
     this.loadFromBackend();
     const enrollment = this.deviceAuth.get();
     this.biometricEnrollment.set(enrollment);
