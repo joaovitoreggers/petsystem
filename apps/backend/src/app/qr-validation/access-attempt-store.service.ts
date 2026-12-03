@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ExpiredState } from './state/attempt.state';
 import { AccessAttempt } from './access-attempt';
+import { AttemptOwner } from './access-attempt.types';
 
 const DEFAULT_TTL_MS = 2 * 60 * 1000;
 const RETENTION_AFTER_EXPIRY_MS = 10 * 60 * 1000;
@@ -15,9 +16,9 @@ const RETENTION_AFTER_EXPIRY_MS = 10 * 60 * 1000;
 export class AccessAttemptStoreService {
   private readonly attempts = new Map<string, AccessAttempt>();
 
-  create(ttlMs: number = DEFAULT_TTL_MS): AccessAttempt {
+  create(owner: AttemptOwner, ttlMs: number = DEFAULT_TTL_MS): AccessAttempt {
     this.discardOld();
-    const attempt = new AccessAttempt(ttlMs);
+    const attempt = new AccessAttempt(ttlMs, { userId: owner.userId, companyGroupId: owner.companyGroupId });
     this.attempts.set(attempt.id, attempt);
     return attempt;
   }
@@ -31,9 +32,10 @@ export class AccessAttemptStoreService {
     }
   }
 
-  get(id: string): AccessAttempt {
+  // Tentativa de outra pessoa ou empresa responde como inexistente.
+  get(id: string, requester: AttemptOwner): AccessAttempt {
     const attempt = this.attempts.get(id);
-    if (!attempt) {
+    if (!attempt || !attempt.isOwnedBy(requester)) {
       throw new NotFoundException('Access attempt not found');
     }
     attempt.expireIfNeeded(new ExpiredState());

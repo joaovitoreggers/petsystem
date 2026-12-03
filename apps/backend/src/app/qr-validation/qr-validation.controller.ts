@@ -14,7 +14,7 @@ import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { RecordReadDto } from './dto/record-read.dto';
 import { StartDetectionDto } from './dto/start-detection.dto';
-import { QrValidationService } from './qr-validation.service';
+import { AttemptRequester, QrValidationService } from './qr-validation.service';
 import { AccessAttempt } from './access-attempt';
 
 interface AttemptResponseDto {
@@ -35,6 +35,10 @@ function toResponse(attempt: AccessAttempt): AttemptResponseDto {
   };
 }
 
+function requesterFrom(user: AuthenticatedUser): AttemptRequester {
+  return { userId: user.id, ...scopeFromUser(user) };
+}
+
 @Controller('qr-validation/attempts')
 @UseGuards(JwtAuthGuard)
 export class QrValidationController {
@@ -42,22 +46,23 @@ export class QrValidationController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  start(): AttemptResponseDto {
-    return toResponse(this.qrValidationService.startAttempt());
+  start(@CurrentUser() currentUser: AuthenticatedUser): AttemptResponseDto {
+    return toResponse(this.qrValidationService.startAttempt(requesterFrom(currentUser)));
   }
 
   @Get(':id')
-  get(@Param('id') id: string): AttemptResponseDto {
-    return toResponse(this.qrValidationService.getAttempt(id));
+  get(@Param('id') id: string, @CurrentUser() currentUser: AuthenticatedUser): AttemptResponseDto {
+    return toResponse(this.qrValidationService.getAttempt(id, requesterFrom(currentUser)));
   }
 
   @Post(':id/detection')
   startDetection(
     @Param('id') id: string,
     @Body() dto: StartDetectionDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
   ): AttemptResponseDto {
     return toResponse(
-      this.qrValidationService.startDetection(id, dto.personCount),
+      this.qrValidationService.startDetection(id, dto.personCount, requesterFrom(currentUser)),
     );
   }
 
@@ -70,7 +75,7 @@ export class QrValidationController {
     const { attempt } = await this.qrValidationService.recordRead(
       id,
       dto.qrCode,
-      scopeFromUser(currentUser),
+      requesterFrom(currentUser),
     );
     return toResponse(attempt);
   }

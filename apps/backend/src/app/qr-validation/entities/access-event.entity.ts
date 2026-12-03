@@ -20,6 +20,10 @@ export class AccessEvent {
   @Column({ name: 'employee_id', type: 'uuid', nullable: true })
   employeeId!: string | null;
 
+  // Empresa a que o registro pertence. Nulo em eventos antigos.
+  @Column({ name: 'company_group_id', type: 'uuid', nullable: true })
+  companyGroupId!: string | null;
+
   @Column({ type: 'varchar' })
   result!: AccessResult;
 

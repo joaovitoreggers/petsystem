@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { AccessResult } from './entities/access-event.entity';
 import { AttemptState, AwaitingDetectionState } from './state/attempt.state';
-import { AttemptStatus, RecordedRead } from './access-attempt.types';
+import { AttemptOwner, AttemptStatus, RecordedRead } from './access-attempt.types';
 
 /**
  * State pattern context: mantém o AttemptState atual e os dados sobre os
@@ -15,7 +15,10 @@ export class AccessAttempt {
   expectedCount = 0;
   private state: AttemptState = new AwaitingDetectionState();
 
-  constructor(ttlMs: number) {
+  constructor(
+    ttlMs: number,
+    readonly owner: AttemptOwner,
+  ) {
     this.expiresAt = new Date(this.createdAt.getTime() + ttlMs);
   }
 
@@ -28,6 +31,10 @@ export class AccessAttempt {
       this.state.status !== AttemptStatus.COMPLETE &&
       Date.now() > this.expiresAt.getTime()
     );
+  }
+
+  isOwnedBy(requester: AttemptOwner): boolean {
+    return this.owner.userId === requester.userId && this.owner.companyGroupId === requester.companyGroupId;
   }
 
   startDetection(personCount: number): void {

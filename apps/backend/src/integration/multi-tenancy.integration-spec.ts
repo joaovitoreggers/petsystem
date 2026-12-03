@@ -825,6 +825,50 @@ describe('Multi-tenancy (integration)', () => {
 
       expect(readRes.body.reads[0].result).toBe('AUTHORIZED');
     });
+
+    it('keeps an access attempt to whoever opened it and stamps the event with their company', async () => {
+      const attemptId = (
+        await request(app.getHttpServer())
+          .post('/api/qr-validation/attempts')
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .expect(201)
+      ).body.id;
+
+      for (const intruder of [userB_Token, platformAdminToken]) {
+        await request(app.getHttpServer())
+          .get(`/api/qr-validation/attempts/${attemptId}`)
+          .set('Authorization', `Bearer ${intruder}`)
+          .expect(404);
+        await request(app.getHttpServer())
+          .post(`/api/qr-validation/attempts/${attemptId}/detection`)
+          .set('Authorization', `Bearer ${intruder}`)
+          .send({ personCount: 1 })
+          .expect(404);
+        await request(app.getHttpServer())
+          .post(`/api/qr-validation/attempts/${attemptId}/reads`)
+          .set('Authorization', `Bearer ${intruder}`)
+          .send({ qrCode: employeeAId })
+          .expect(404);
+      }
+
+      await request(app.getHttpServer())
+        .post(`/api/qr-validation/attempts/${attemptId}/detection`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send({ personCount: 1 })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/qr-validation/attempts/${attemptId}/reads`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send({ qrCode: employeeAId })
+        .expect(201);
+      await request(app.getHttpServer())
+        .get(`/api/qr-validation/attempts/${attemptId}`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .expect(200);
+
+      const [event] = await dataSource.query('SELECT company_group_id FROM access_events ORDER BY id DESC LIMIT 1');
+      expect(event.company_group_id).toBe(groupA.id);
+    });
   });
 
   describe('PetAnalysis exige login', () => {
