@@ -7,6 +7,7 @@ import request from 'supertest';
 import { AppModule } from '../app/app.module';
 import { SITE_PHOTO_BODY_PARSER } from '../app/work-permits/site-photo';
 import { UsersService } from '../app/users/users.service';
+import { LOGIN_FREE_FAILURES } from '../app/auth/login-throttle';
 import { signedClosing, signedOpening } from './signed-permit';
 
 /**
@@ -1276,10 +1277,10 @@ describe('Segurança (integration)', () => {
     await http().get('/api/work-permits').set(auth(await login(email('pwd'), 'outra-senha-9'))).expect(200);
   });
 
-  it('bloqueia o login da conta depois de muitas senhas erradas', async () => {
+  it('faz esperar quem erra a senha várias vezes seguidas', async () => {
     const group = await createGroup('Lock');
     await createUser('lock', 'tecnico', group);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < LOGIN_FREE_FAILURES; i++) {
       await http().post('/api/auth/login').send({ email: email('lock'), password: 'errada-00' }).expect(401);
     }
     await http().post('/api/auth/login').send({ email: email('lock'), password: 'senha123' }).expect(429);
