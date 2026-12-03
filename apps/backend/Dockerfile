@@ -18,4 +18,7 @@ RUN npx nx run backend:build
 
 EXPOSE 3000
 
+# A API não precisa de root em execução.
+USER node
+
 CMD ["node", "apps/backend/dist/main.js"]

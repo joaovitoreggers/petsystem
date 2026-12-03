@@ -8,8 +8,9 @@ services:
       POSTGRES_DB: ${DB_NAME:-petsystem}
     volumes:
       - db_data:/var/lib/postgresql/data
+    # Só na própria máquina: o banco não deve ficar exposto na rede.
     ports:
-      - '55432:5432'
+      - '127.0.0.1:55432:5432'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-petsystem}']
       interval: 5s
@@ -39,7 +40,11 @@ services:
       DB_USERNAME: ${DB_USERNAME:-petsystem}
       DB_PASSWORD: ${DB_PASSWORD:-petsystem}
       DB_NAME: ${DB_NAME:-petsystem}
-      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      # Obrigatório (run.sh gera um no primeiro uso): o backend não sobe sem.
+      JWT_SECRET: ${JWT_SECRET:-}
+      # Só em ambiente descartável: devolve o código SMS na resposta quando o
+      # Twilio não está configurado.
+      OTP_DEV_CODE: ${OTP_DEV_CODE:-false}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-localhost}
       WEBAUTHN_RP_ORIGIN: ${WEBAUTHN_RP_ORIGIN:-http://localhost:58080}
@@ -77,8 +82,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    # Acesso direto só na própria máquina; de fora, tudo passa pelo nginx.
     ports:
-      - '53001:3000'
+      - '127.0.0.1:53001:3000'
     healthcheck:
       test:
         [

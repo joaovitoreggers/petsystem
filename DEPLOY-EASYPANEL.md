@@ -85,7 +85,11 @@ sistema, logado como esse administrador.
   tabelas sozinho a cada subida). Prático para começar, mas em produção com
   dados reais vale migrar para *migrations* antes de mudar entidades.
 - **Backup:** ative o backup do Postgres no Easypanel (aba do serviço `db`).
-- **Segredos:** `JWT_SECRET` fraco ou igual ao padrão gera um aviso no log do
-  back-end ao subir em produção.
+- **Segredos:** em produção o back-end **não sobe** sem `JWT_SECRET` próprio
+  (valores como `dev-secret` são recusados).
+- **SMS/WhatsApp:** sem Twilio configurado, a assinatura por código fica
+  indisponível (use biometria ou crachá + PIN). Não defina `OTP_DEV_CODE`.
+- **Contas de demonstração:** se este ambiente já rodou `backend:seed` alguma
+  vez, apague ou troque a senha de todas as contas `@petsystem.local`.
 - **Atualizar:** novo commit na branch de produção → **Deploy** nos serviços
   que mudaram (ou ligue o deploy automático por webhook do GitHub).

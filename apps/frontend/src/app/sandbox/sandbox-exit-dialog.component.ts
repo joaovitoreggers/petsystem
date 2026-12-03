@@ -80,8 +80,8 @@ import { SandboxService } from './sandbox.service';
           </form>
 
           <p class="dialog__privacy">
-            Tudo é opcional. Usamos esses dados só para falar com você sobre o PET Digital — nada é vendido ou
-            compartilhado.
+            Tudo é opcional. Usamos esses dados só para falar com você sobre o PET Digital — nada é vendido.
+            <a href="/privacidade" target="_blank" rel="noopener">Aviso de privacidade</a>
           </p>
 
           <div class="dialog__actions">

@@ -10,6 +10,10 @@ export const appRoutes: Route[] = [
   // login. Ver EvacuationController.publicStatus.
   { path: 'status/:id', component: PetEvacuationStatusComponent },
   { path: 'sandbox', component: SandboxEntryComponent },
+  {
+    path: 'privacidade',
+    loadComponent: () => import('./privacy/privacy.component').then((m) => m.PrivacyComponent),
+  },
   { path: 'pet', loadChildren: () => import('./pet/pet.routes').then((m) => m.petRoutes) },
   { path: '**', redirectTo: '' },
 ];

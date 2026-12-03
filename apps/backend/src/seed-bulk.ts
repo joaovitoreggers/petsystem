@@ -1,3 +1,4 @@
+import { assertDemoSeedAllowed } from './demo-seed-guard';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
@@ -164,6 +165,7 @@ function timeLabelFor(date: Date, today: Date, start: string): string {
 }
 
 async function run() {
+  assertDemoSeedAllowed();
   const groupName = process.env.BULK_COMPANY_GROUP;
   if (!groupName) {
     throw new Error('Defina BULK_COMPANY_GROUP com o nome exato do grupo de empresas.');

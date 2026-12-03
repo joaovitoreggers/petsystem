@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, MaxLength, IsString, IsUUID, Matches, MinLength } from 'class-validator';
 import { USER_ROLES } from './create-user.dto';
 
 export class UpdateUserDto {
@@ -13,7 +13,9 @@ export class UpdateUserDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
+  // bcrypt ignora o que passa de 72 bytes.
+  @MaxLength(72)
   password?: string;
 
   @IsOptional()

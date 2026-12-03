@@ -10,6 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
+import { WebAuthnCredential } from '../auth/entities/webauthn-credential.entity';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { Branch } from '../tenancy/entities/branch.entity';
 import { User } from './entities/user.entity';
@@ -77,6 +78,9 @@ export class UsersService {
     @InjectRepository(Branch)
     private readonly branchRepository?: Repository<Branch>,
     @Optional() private readonly sessionCache?: UserSessionCache,
+    @Optional()
+    @InjectRepository(WebAuthnCredential)
+    private readonly webAuthnCredentials?: Repository<WebAuthnCredential>,
   ) {}
 
   private async assertBranchInGroup(branchId: string | null, companyGroupId: string | null): Promise<void> {
@@ -194,6 +198,8 @@ export class UsersService {
     if (!deleted) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
+    // A chave pública da biometria é dado do titular: não fica órfã no banco.
+    await this.webAuthnCredentials?.delete({ userId: id });
   }
 
   validatePassword(plainTextPassword: string, passwordHash: string): Promise<boolean> {

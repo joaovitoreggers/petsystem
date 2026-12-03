@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Twilio } from 'twilio';
+import { maskPhone, redact } from '../privacy/mask';
 import { EmergencyContact } from '../emergency-contacts/entities/emergency-contact.entity';
 
 export type NotificationChannel = 'sms' | 'whatsapp';
@@ -79,7 +80,7 @@ export class NotificationsService {
       return 'sent';
     } catch (err) {
       this.logger.warn(
-        `Falha ao enviar ${whatsapp ? 'WhatsApp' : 'SMS'} para ${to}: ${(err as Error).message}`,
+        `Falha ao enviar ${whatsapp ? 'WhatsApp' : 'SMS'} para ${maskPhone(to)}: ${redact((err as Error).message)}`,
       );
       return 'failed';
     }

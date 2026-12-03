@@ -1,5 +1,5 @@
-import { randomInt, randomUUID } from 'crypto';
-import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { createHash, randomInt, randomUUID } from 'crypto';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from '../auth/auth.service';
@@ -23,6 +23,37 @@ const OTP_MAX_ATTEMPTS = 5;
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS = 15 * 60 * 1000;
 const BIOMETRIC_PENDING_TTL_MS = 5 * 60 * 1000;
+// Teto de códigos por telefone: impede usar a rota para bombardear alguém de
+// SMS (e gerar custo).
+const OTP_MAX_SENDS = 5;
+const OTP_SEND_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * O código só volta na resposta (para testar sem Twilio) fora de produção, ou
+ * com `OTP_DEV_CODE=true` num ambiente de testes: devolvê-lo em produção
+ * deixaria quem está logado assinar no lugar de qualquer funcionário.
+ */
+function devCodeAllowed(): boolean {
+  return process.env.NODE_ENV !== 'production' || process.env.OTP_DEV_CODE === 'true';
+}
+
+// Emitente e executante assinam a abertura; só o encerrante, o encerramento.
+function assertRoleMatchesEvent(petRole: SignaturePetRole, lifecycleEvent: SignatureLifecycleEvent): void {
+  if ((petRole === 'encerrante') !== (lifecycleEvent === 'encerramento')) {
+    throw new BadRequestException('Papel de assinatura incompatível com esta etapa da PET');
+  }
+}
+
+/** Uma assinatura de abertura ainda não tem PET; a de encerramento não tem rascunho. */
+function signatureTarget(
+  lifecycleEvent: SignatureLifecycleEvent,
+  draftId?: string,
+  workPermitId?: string,
+): { draftId: string | null; workPermitId: string | null } {
+  return lifecycleEvent === 'abertura'
+    ? { draftId: draftId ?? null, workPermitId: null }
+    : { draftId: null, workPermitId: workPermitId ?? null };
+}
 
 const SIGNATURE_ROLE_LABEL: Record<SignaturePetRole, string> = {
   emitente: 'técnico emitente',
@@ -41,6 +72,7 @@ interface PendingBiometricSignature {
 }
 
 interface PendingOtpSignature {
+  requestedByUserId: string;
   code: string;
   signerType: SignerType;
   signerUserId: string | null;
@@ -98,6 +130,7 @@ export interface SendOtpSignatureInput {
 }
 
 export interface VerifyOtpSignatureInput {
+  currentUserId: string;
   otpId: string;
   code: string;
   geolocation?: SignatureGeolocation | null;
@@ -133,6 +166,7 @@ export class WorkPermitSignaturesService {
   async requestBiometricSignatureOptions(
     input: RequestBiometricOptionsInput,
   ): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; challengeId: string }> {
+    assertRoleMatchesEvent(input.petRole, input.lifecycleEvent);
     const contentHash = computeContentHash(input.contentSnapshot);
     const { options, challengeId } = await this.authService.getSignatureAuthenticationOptions(
       input.userId,
@@ -142,8 +176,7 @@ export class WorkPermitSignaturesService {
       userId: input.userId,
       petRole: input.petRole,
       lifecycleEvent: input.lifecycleEvent,
-      draftId: input.draftId ?? null,
-      workPermitId: input.workPermitId ?? null,
+      ...signatureTarget(input.lifecycleEvent, input.draftId, input.workPermitId),
       contentHash,
       contentSnapshot: input.contentSnapshot,
     } satisfies PendingBiometricSignature, BIOMETRIC_PENDING_TTL_MS);
@@ -199,6 +232,12 @@ export class WorkPermitSignaturesService {
    * login).
    */
   async verifyCrachaPinSignature(input: VerifyCrachaPinSignatureInput): Promise<WorkPermitSignature> {
+    // O PIN pode ser redefinido por um técnico: nunca vale como assinatura de
+    // quem tem sessão própria (emitente/encerrante).
+    if (input.petRole !== 'executante') {
+      throw new BadRequestException('Crachá + PIN só assina como executante');
+    }
+    assertRoleMatchesEvent(input.petRole, input.lifecycleEvent);
     const member = await this.teamMembersService.findByRegistration(input.registration, input.scope);
     if (!member) {
       throw new BadRequestException('Funcionário não encontrado para este crachá');
@@ -211,19 +250,17 @@ export class WorkPermitSignaturesService {
       );
     }
 
-    await this.assertPinNotLocked(member.id);
+    await this.reservePinAttempt(member.id);
 
     const pinMatches = await bcrypt.compare(input.pin, member.pinHash);
     if (!pinMatches) {
-      await this.registerFailedPinAttempt(member.id);
       throw new UnauthorizedException('PIN incorreto');
     }
     await this.store.delete(`pin:fail:${member.id}`);
 
     const contentHash = computeContentHash(input.contentSnapshot);
     return this.repository.create({
-      workPermitId: input.workPermitId ?? null,
-      draftId: input.draftId ?? null,
+      ...signatureTarget(input.lifecycleEvent, input.draftId, input.workPermitId),
       petRole: input.petRole,
       lifecycleEvent: input.lifecycleEvent,
       signerType: 'team_member',
@@ -239,18 +276,19 @@ export class WorkPermitSignaturesService {
     });
   }
 
-  private async assertPinNotLocked(memberId: string): Promise<void> {
-    if ((await this.store.getCount(`pin:fail:${memberId}`)) >= PIN_MAX_ATTEMPTS) {
-      throw new UnauthorizedException(
-        'Muitas tentativas de PIN incorretas — tente de novo em alguns minutos',
-      );
+  // A tentativa é contada ANTES de comparar (incremento atômico): pedidos em
+  // paralelo não passam todos pela checagem. O acerto zera o contador; quem
+  // atinge o limite fica bloqueado até PIN_LOCKOUT_MS depois do último erro.
+  private async reservePinAttempt(memberId: string): Promise<void> {
+    const key = `pin:fail:${memberId}`;
+    const locked = () =>
+      new UnauthorizedException('Muitas tentativas de PIN incorretas — tente de novo em alguns minutos');
+    if ((await this.store.getCount(key)) >= PIN_MAX_ATTEMPTS) {
+      throw locked();
     }
-  }
-
-  // O contador expira PIN_LOCKOUT_MS depois do último erro: erros antigos
-  // não contam, e quem atinge o limite fica bloqueado até o prazo acabar.
-  private async registerFailedPinAttempt(memberId: string): Promise<void> {
-    await this.store.increment(`pin:fail:${memberId}`, PIN_LOCKOUT_MS);
+    if ((await this.store.increment(key, PIN_LOCKOUT_MS)) > PIN_MAX_ATTEMPTS) {
+      throw locked();
+    }
   }
 
   /**
@@ -263,6 +301,7 @@ export class WorkPermitSignaturesService {
   async sendOtpSignatureCode(
     input: SendOtpSignatureInput,
   ): Promise<{ otpId: string; delivery: DeliveryStatus; devCode?: string }> {
+    assertRoleMatchesEvent(input.petRole, input.lifecycleEvent);
     const signer = await this.resolveOtpSigner(input);
 
     if (!signer.phone) {
@@ -273,10 +312,13 @@ export class WorkPermitSignaturesService {
       );
     }
 
+    await this.reserveOtpSend(signer.phone);
+
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const contentHash = computeContentHash(input.contentSnapshot);
     const otpId = randomUUID();
     await this.store.set(`sig:otp:${otpId}`, {
+      requestedByUserId: input.currentUserId,
       code,
       signerType: signer.signerType,
       signerUserId: signer.signerUserId,
@@ -284,18 +326,39 @@ export class WorkPermitSignaturesService {
       signerName: signer.signerName,
       petRole: input.petRole,
       lifecycleEvent: input.lifecycleEvent,
-      draftId: input.draftId ?? null,
-      workPermitId: input.workPermitId ?? null,
+      ...signatureTarget(input.lifecycleEvent, input.draftId, input.workPermitId),
       contentHash,
       contentSnapshot: input.contentSnapshot,
     } satisfies PendingOtpSignature, OTP_TTL_MS);
 
     const delivery = await this.notificationsService.sendVerificationCode(signer.phone, code, input.channel);
+    if (delivery === 'not_configured' && !devCodeAllowed()) {
+      await this.store.delete(`sig:otp:${otpId}`);
+      throw new BadRequestException(
+        'Envio por SMS/WhatsApp não está configurado neste ambiente — use biometria ou crachá + PIN',
+      );
+    }
     return {
       otpId,
       delivery,
       devCode: delivery === 'not_configured' ? code : undefined,
     };
+  }
+
+  private async reserveOtpSend(phone: string): Promise<void> {
+    if (process.env.THROTTLE_DISABLED === 'true') {
+      return;
+    }
+    const key = `otp:sent:${createHash('sha256').update(phone).digest('hex')}`;
+    if (
+      (await this.store.getCount(key)) >= OTP_MAX_SENDS ||
+      (await this.store.increment(key, OTP_SEND_WINDOW_MS)) > OTP_MAX_SENDS
+    ) {
+      throw new HttpException(
+        'Muitos códigos pedidos para este telefone — aguarde alguns minutos',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 
   private async resolveOtpSigner(input: SendOtpSignatureInput): Promise<{
@@ -345,16 +408,16 @@ export class WorkPermitSignaturesService {
     const expired = () => new UnauthorizedException('Código expirado — peça um novo código');
 
     const peek = await this.store.get<PendingOtpSignature>(key);
-    if (!peek) {
+    if (!peek || peek.requestedByUserId !== input.currentUserId) {
       throw expired();
     }
-    if ((await this.store.getCount(attemptsKey)) >= OTP_MAX_ATTEMPTS) {
+    // Conta a tentativa antes de comparar: palpites em paralelo não furam o limite.
+    if ((await this.store.increment(attemptsKey, OTP_TTL_MS)) > OTP_MAX_ATTEMPTS) {
       await this.store.delete(key);
       await this.store.delete(attemptsKey);
       throw new UnauthorizedException('Muitas tentativas incorretas — peça um novo código');
     }
     if (peek.code !== input.code) {
-      await this.store.increment(attemptsKey, OTP_TTL_MS);
       throw new UnauthorizedException('Código incorreto');
     }
     // Uso único mesmo com dois pedidos simultâneos com o código certo: só
@@ -399,7 +462,11 @@ export class WorkPermitSignaturesService {
     requiredRoles: SignaturePetRole[],
     scope: TenantScope | undefined,
   ): Promise<WorkPermitSignature[]> {
-    const signatures = filterOwnedByScope(await this.repository.findByDraftId(draftId), scope);
+    // Só assinaturas de abertura ainda não usadas: as de um rascunho que já
+    // virou PET não emitem uma segunda.
+    const signatures = filterOwnedByScope(await this.repository.findByDraftId(draftId), scope).filter(
+      (s) => s.lifecycleEvent === 'abertura' && !s.workPermitId,
+    );
     const expectedHash = computeContentHash(contentSnapshot);
 
     for (const role of requiredRoles) {
@@ -447,7 +514,9 @@ export class WorkPermitSignaturesService {
 
     const matched: WorkPermitSignature[] = [];
     for (const id of signatureIds) {
-      const signature = signatures.find((s) => s.id === id && s.lifecycleEvent === 'encerramento');
+      const signature = signatures.find(
+        (s) => s.id === id && s.lifecycleEvent === 'encerramento' && s.petRole === 'encerrante',
+      );
       if (!signature) {
         throw new BadRequestException('Assinatura de encerramento não encontrada para esta PET');
       }

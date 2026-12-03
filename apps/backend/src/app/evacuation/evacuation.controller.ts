@@ -7,6 +7,7 @@ import {
   HttpStatus,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -24,6 +25,8 @@ export class EvacuationController {
 
   // Acionar/encerrar exige login — qualquer papel autenticado pode, igual
   // ao botão de evacuação no shell (não é uma ação de administração).
+  // Cada acionamento dispara SMS/WhatsApp para a brigada inteira.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('trigger')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
@@ -38,7 +41,7 @@ export class EvacuationController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   resolve(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
     return this.evacuationService.resolve(id, scopeFromUser(currentUser));
@@ -50,7 +53,7 @@ export class EvacuationController {
   // EvacuationService.getPublicStatus.
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get('public/:id')
-  async publicStatus(@Param('id') id: string): Promise<PublicEvacuationStatus> {
+  async publicStatus(@Param('id', ParseUUIDPipe) id: string): Promise<PublicEvacuationStatus> {
     const status = await this.evacuationService.getPublicStatus(id);
     if (!status) {
       throw new NotFoundException('Alerta de evacuação não encontrado');

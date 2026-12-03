@@ -48,7 +48,7 @@ export class CompanyLocationsService {
 
     const branchId =
       data.unit !== undefined
-        ? await this.resolveBranchId(current.companyGroupId, data.unit)
+        ? (restrictedBranchId(scope) ?? (await this.resolveBranchId(current.companyGroupId, data.unit)))
         : undefined;
     const updated = await this.companyLocationRepository.update(id, {
       ...data,

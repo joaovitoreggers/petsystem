@@ -12,7 +12,7 @@ import { SendOtpSignatureDto } from './dto/send-otp-signature.dto';
 import { VerifyBiometricSignatureDto } from './dto/verify-biometric-signature.dto';
 import { VerifyCrachaPinSignatureDto } from './dto/verify-cracha-pin-signature.dto';
 import { VerifyOtpSignatureDto } from './dto/verify-otp-signature.dto';
-import { WorkPermitSignature } from './entities/work-permit-signature.entity';
+import { PublicSignature, toPublicSignature } from './public-signature';
 import { WorkPermitSignaturesService } from './work-permit-signatures.service';
 
 /**
@@ -51,7 +51,7 @@ export class WorkPermitSignaturesController {
     @Body() dto: VerifyBiometricSignatureDto,
     @CurrentUser() currentUser: AuthenticatedUser,
     @Req() req: Request,
-  ): Promise<WorkPermitSignature> {
+  ): Promise<PublicSignature> {
     return this.signaturesService.verifyBiometricSignature({
       userId: currentUser.id,
       challengeId: dto.challengeId,
@@ -60,7 +60,7 @@ export class WorkPermitSignaturesController {
       ip: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
       scope: scopeFromUser(currentUser),
-    });
+    }).then(toPublicSignature);
   }
 
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
@@ -69,7 +69,7 @@ export class WorkPermitSignaturesController {
   verifyCrachaPin(
     @Body() dto: VerifyCrachaPinSignatureDto,
     @CurrentUser() currentUser: AuthenticatedUser,
-  ): Promise<WorkPermitSignature> {
+  ): Promise<PublicSignature> {
     return this.signaturesService.verifyCrachaPinSignature({
       registration: dto.registration,
       pin: dto.pin,
@@ -80,7 +80,7 @@ export class WorkPermitSignaturesController {
       contentSnapshot: dto.contentSnapshot,
       geolocation: dto.geolocation ?? null,
       scope: scopeFromUser(currentUser),
-    });
+    }).then(toPublicSignature);
   }
 
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
@@ -110,15 +110,16 @@ export class WorkPermitSignaturesController {
     @Body() dto: VerifyOtpSignatureDto,
     @CurrentUser() currentUser: AuthenticatedUser,
     @Req() req: Request,
-  ): Promise<WorkPermitSignature> {
+  ): Promise<PublicSignature> {
     return this.signaturesService.verifyOtpSignatureCode({
+      currentUserId: currentUser.id,
       otpId: dto.otpId,
       code: dto.code,
       geolocation: dto.geolocation ?? null,
       ip: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
       scope: scopeFromUser(currentUser),
-    });
+    }).then(toPublicSignature);
   }
 
   // Reexibe assinaturas de abertura já coletadas para um draftId — usado
@@ -128,7 +129,9 @@ export class WorkPermitSignaturesController {
   findByDraftId(
     @Param('draftId') draftId: string,
     @CurrentUser() currentUser: AuthenticatedUser,
-  ): Promise<WorkPermitSignature[]> {
-    return this.signaturesService.findByDraftId(draftId, scopeFromUser(currentUser));
+  ): Promise<PublicSignature[]> {
+    return this.signaturesService
+      .findByDraftId(draftId, scopeFromUser(currentUser))
+      .then((signatures) => signatures.map(toPublicSignature));
   }
 }

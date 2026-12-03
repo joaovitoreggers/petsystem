@@ -39,6 +39,8 @@ export class ChecklistItemsController {
   }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'gestor', 'tecnico')
   @HttpCode(HttpStatus.CREATED)
   create(
     @Body() dto: CreateChecklistItemDto,

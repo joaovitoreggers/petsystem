@@ -38,6 +38,8 @@ export class EmergencyContactsController {
   }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'gestor', 'tecnico')
   @HttpCode(HttpStatus.CREATED)
   create(
     @Body() dto: CreateEmergencyContactDto,

@@ -16,7 +16,7 @@ function alert(overrides: Partial<EvacuationAlert>): EvacuationAlert {
     workPermitId: null,
     companyGroupId: GROUP_ID,
     branchId: null,
-    triggeredAt: new Date('2026-09-23T12:00:00Z'),
+    triggeredAt: new Date(),
     resolvedAt: null,
     ...overrides,
   };
@@ -169,6 +169,26 @@ describe('EvacuationService', () => {
 
       expect(status?.workPermit).toBeNull();
       expect(status?.summary).toEqual({ openPets: 1, peopleInField: 2, units: 1 });
+    });
+
+    it('summarizes only the alert tenant, never with platform-wide privileges', async () => {
+      repository.findById.mockResolvedValue(alert({ workPermitId: null }));
+      workPermitsService.findAll.mockResolvedValue([]);
+
+      await service.getPublicStatus('alert-1');
+
+      expect(workPermitsService.findAll).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'public-status', companyGroupId: GROUP_ID }),
+      );
+    });
+
+    it('expires the public link a day after the evacuation is resolved, or a week if never resolved', async () => {
+      const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+      repository.findById.mockResolvedValue(alert({ resolvedAt: daysAgo(2) }));
+      await expect(service.getPublicStatus('alert-1')).resolves.toBeNull();
+
+      repository.findById.mockResolvedValue(alert({ triggeredAt: daysAgo(8) }));
+      await expect(service.getPublicStatus('alert-1')).resolves.toBeNull();
     });
   });
 });

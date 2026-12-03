@@ -82,7 +82,7 @@ export class TeamMembersService {
 
     const branchId =
       data.unit !== undefined
-        ? await this.resolveBranchId(current.companyGroupId, data.unit)
+        ? (restrictedBranchId(scope) ?? (await this.resolveBranchId(current.companyGroupId, data.unit)))
         : undefined;
     const affiliation =
       data.companyId !== undefined || data.teamId !== undefined

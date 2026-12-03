@@ -158,15 +158,15 @@ export class PetUsersComponent implements OnInit {
     const missing: string[] = [];
     if (!this.formName().trim()) missing.push('nome');
     if (!this.formEmail().trim()) missing.push('e-mail');
-    if (this.dialogMode() === 'create' && this.formPassword().trim().length < 6) {
-      missing.push('senha de ao menos 6 caracteres');
+    if (this.dialogMode() === 'create' && this.formPassword().trim().length < 8) {
+      missing.push('senha de ao menos 8 caracteres');
     }
     if (
       this.dialogMode() === 'edit' &&
       this.formPassword().trim().length > 0 &&
-      this.formPassword().trim().length < 6
+      this.formPassword().trim().length < 8
     ) {
-      missing.push('a nova senha precisa de ao menos 6 caracteres');
+      missing.push('a nova senha precisa de ao menos 8 caracteres');
     }
     if (this.state.isPlatformAdmin() && !this.formCompanyGroupId()) {
       missing.push('grupo de empresas');

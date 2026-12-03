@@ -91,6 +91,7 @@ const PROFILES: ProfileOption[] = [
         <p class="entry__help">
           Ao entrar, você concorda que a Pitantech use este e-mail apenas para entrar em contato sobre o PET
           Digital. Nada além do e-mail e do perfil escolhido é enviado.
+          <a routerLink="/privacidade">Aviso de privacidade</a>
         </p>
         @if (emailInvalid()) {
           <p class="entry__error" role="alert">Informe um e-mail válido, como nome@empresa.com.br.</p>

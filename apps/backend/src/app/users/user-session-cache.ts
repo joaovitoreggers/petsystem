@@ -6,6 +6,7 @@ export interface CachedSessionUser {
   role: string;
   companyGroupId?: string | null;
   branchId?: string | null;
+  passwordChangedAt?: number | null;
 }
 
 const TTL_MS = 30_000;
