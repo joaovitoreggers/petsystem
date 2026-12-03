@@ -40,6 +40,10 @@ function teamMember(overrides: Partial<TeamMember> = {}): TeamMember {
     documents: {},
     phone: null,
     pinHash: null,
+    pinSetAt: null,
+    pinSetBy: null,
+    pinSetMethod: null,
+    pinSetReason: null,
     createdAt: new Date(),
     ...overrides,
   } as TeamMember;

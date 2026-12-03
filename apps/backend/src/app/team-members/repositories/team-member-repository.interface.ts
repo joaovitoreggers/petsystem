@@ -1,5 +1,5 @@
 import { TenantScope } from '../../auth/tenant-scope';
-import { TeamMember } from '../entities/team-member.entity';
+import { PinSetMethod, TeamMember } from '../entities/team-member.entity';
 
 export interface CreateTeamMemberData {
   registration: string;
@@ -29,6 +29,10 @@ export interface UpdateTeamMemberData {
   documents?: Record<string, string>;
   phone?: string | null;
   pinHash?: string | null;
+  pinSetAt?: Date | null;
+  pinSetBy?: string | null;
+  pinSetMethod?: PinSetMethod | null;
+  pinSetReason?: string | null;
 }
 
 /**

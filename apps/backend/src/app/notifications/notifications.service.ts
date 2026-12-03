@@ -64,6 +64,27 @@ export class NotificationsService {
     return this.sendOne(from, phone, `PET Digital: seu codigo e ${code}. Valido por 5 minutos.`, channel === 'whatsapp');
   }
 
+  sendPinCode(phone: string, code: string, channel: NotificationChannel): Promise<DeliveryStatus> {
+    return this.sendToMember(
+      phone,
+      `PET Digital: codigo para definir seu PIN de assinatura: ${code}. Informe somente se voce pediu. Valido por 5 minutos.`,
+      channel,
+    );
+  }
+
+  sendPinChangedNotice(phone: string, channel: NotificationChannel = 'sms'): Promise<DeliveryStatus> {
+    return this.sendToMember(
+      phone,
+      'PET Digital: seu PIN de assinatura foi alterado. Se voce nao pediu, avise o SESMT.',
+      channel,
+    );
+  }
+
+  private sendToMember(phone: string, body: string, channel: NotificationChannel): Promise<DeliveryStatus> {
+    const from = channel === 'whatsapp' ? this.whatsappFrom : this.smsFrom;
+    return this.sendOne(from, phone, body, channel === 'whatsapp');
+  }
+
   private async sendOne(
     from: string | null,
     to: string,

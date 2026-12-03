@@ -10,6 +10,14 @@ export type UpdateTeamMemberPayload = Partial<
   Pick<TeamMember, 'name' | 'role' | 'company' | 'unit' | 'isThirdParty' | 'documents' | 'phone'>
 > & { companyId?: string; teamId?: string | null };
 
+/** Prova para definir um PIN: o código do funcionário ou o motivo da exceção. */
+export type PinProof = { code: string } | { reason: string };
+
+export interface PinCodeDelivery {
+  delivery: 'sent' | 'not_configured';
+  devCode?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TeamMembersApiService {
   private readonly baseUrl = `${environment.apiUrl}/team-members`;
@@ -32,7 +40,11 @@ export class TeamMembersApiService {
     return this.http.delete<void>(`${this.baseUrl}/${registration}`);
   }
 
-  setPin(registration: string, pin: string): Observable<void> {
-    return this.http.patch<void>(`${this.baseUrl}/${registration}/pin`, { pin });
+  sendPinCode(registration: string, channel: 'sms' | 'whatsapp'): Observable<PinCodeDelivery> {
+    return this.http.post<PinCodeDelivery>(`${this.baseUrl}/${registration}/pin/code`, { channel });
+  }
+
+  setPin(registration: string, pin: string, proof: PinProof): Observable<void> {
+    return this.http.patch<void>(`${this.baseUrl}/${registration}/pin`, { pin, ...proof });
   }
 }

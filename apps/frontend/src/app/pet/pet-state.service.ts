@@ -32,7 +32,7 @@ import {
 } from './pet-mock-data';
 import { CreateWorkPermitPayload, WorkPermitsApiService } from './services/work-permits-api.service';
 import { WorkPermitSignature } from './services/work-permit-signatures-api.service';
-import { TeamMembersApiService, UpdateTeamMemberPayload } from './services/team-members-api.service';
+import { PinCodeDelivery, PinProof, TeamMembersApiService, UpdateTeamMemberPayload } from './services/team-members-api.service';
 import {
   CompanyLocationsApiService,
   CreateCompanyLocationPayload,
@@ -508,12 +508,17 @@ export class PetStateService {
     this.teamMembers.update((list) => list.filter((m) => m.registration !== registration));
   }
 
-  // Exige sessão real (RolesGuard admin/gestor/tecnico no back-end) — sem
+  // O PIN vai com o código enviado ao funcionário ou, por exceção de
+  // admin/gestor, com o motivo. Exige sessão real (RolesGuard no back-end) — sem
   // fallback local em modo demonstração, pelo mesmo motivo de
   // updateTeamMember(): um PIN que parece definido mas nunca chegou ao
   // servidor falharia silenciosamente na hora de assinar de verdade.
-  async setTeamMemberPin(registration: string, pin: string): Promise<void> {
-    await firstValueFrom(this.teamMembersApi.setPin(registration, pin));
+  async setTeamMemberPin(registration: string, pin: string, proof: PinProof): Promise<void> {
+    await firstValueFrom(this.teamMembersApi.setPin(registration, pin, proof));
+  }
+
+  sendTeamMemberPinCode(registration: string, channel: 'sms' | 'whatsapp'): Promise<PinCodeDelivery> {
+    return firstValueFrom(this.teamMembersApi.sendPinCode(registration, channel));
   }
 
   // ── Técnico: navegação e autenticação ──────────────────────────────
@@ -929,7 +934,8 @@ export class PetStateService {
 
   /**
    * Quem pode definir/alterar o PIN de assinatura (crachá + PIN) de um
-   * funcionário — mais permissivo que canManageTeam() porque o back-end
+   * funcionário (o técnico, só com o código enviado a ele) — mais permissivo
+   * que canManageTeam() porque o back-end
    * também libera para 'tecnico' (ver TeamMembersController.setPin): é o
    * técnico em campo, não só admin/gestor, quem normalmente cadastra esse
    * PIN na hora de preparar a equipe pra assinar. Sem fallback de modo

@@ -182,8 +182,13 @@ describe('SandboxBackend', () => {
     const { call, status } = setup();
     expect(status('POST', '/team-members', { registration: '10231', name: 'Dup' })).toBe(409);
     call('POST', '/team-members', { registration: '99999', name: 'Novo', role: 'x', company: 'y', unit: 'z', documents: {} });
-    call('PATCH', '/team-members/99999/pin', { pin: '1234' });
+    expect(status('PATCH', '/team-members/99999/pin', { pin: '1234' })).toBe(400);
+    call('PATCH', '/team-members/99999/pin', { pin: '1234', reason: 'funcionário sem celular' });
     expect(status('PATCH', '/team-members/99999/pin', { pin: '12' })).toBe(400);
+    call('PATCH', '/team-members/99999', { phone: '+5511999990000' });
+    const { devCode } = call('POST', '/team-members/99999/pin/code', { channel: 'sms' });
+    call('PATCH', '/team-members/99999/pin', { pin: '5678', code: devCode });
+    expect(status('PATCH', '/team-members/99999/pin', { pin: '5678', code: devCode })).toBe(400);
     expect(call('GET', '/team-members').find((m: { registration: string }) => m.registration === '99999').pin).toBeUndefined();
     expect(status('DELETE', '/team-members/99999')).toBe(204);
 
