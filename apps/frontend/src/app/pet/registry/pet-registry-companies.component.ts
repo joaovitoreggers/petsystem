@@ -5,7 +5,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { IndustrialArtComponent } from '../../shared/industrial-art.component';
 import { registryErrorMessage } from './registry-error';
 
-/** Cadastro de empresas dos funcionários (ex.: Lar, DWM). */
+/** Cadastro de empresas dos funcionários (ex.: Alfa, Beta). */
 @Component({
   selector: 'app-pet-registry-companies',
   standalone: true,

@@ -1,8 +1,8 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
- * Equipe de uma empresa (ex.: empresa "Lar" → equipe "Manutenção"; empresa
- * "DWM" → equipe "Terceirizados"). O nome só precisa ser único dentro da
+ * Equipe de uma empresa (ex.: empresa "Alfa" → equipe "Manutenção"; empresa
+ * "Alfa" → equipe "Terceirizados"). O nome só precisa ser único dentro da
  * empresa.
  */
 @Index(['companyId', 'name'], { unique: true })

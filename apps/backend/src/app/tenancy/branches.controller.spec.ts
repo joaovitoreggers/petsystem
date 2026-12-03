@@ -35,7 +35,7 @@ describe('BranchesController', () => {
       delete: jest.fn(),
     };
     companyGroupsService = {
-      getByIdOrFail: jest.fn().mockResolvedValue({ id: 'g1', name: 'Lar', createdAt: new Date() }),
+      getByIdOrFail: jest.fn().mockResolvedValue({ id: 'g1', name: 'Exemplo', createdAt: new Date() }),
     };
     controller = new BranchesController(
       branchesService as unknown as BranchesService,

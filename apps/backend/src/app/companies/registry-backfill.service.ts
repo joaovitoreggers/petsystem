@@ -5,7 +5,7 @@ import { TeamMember } from '../team-members/entities/team-member.entity';
 import { CompaniesService } from './companies.service';
 import { WorkTeamsService } from './work-teams.service';
 
-/** Separador do texto livre antigo: "Lar · Manutenção" = empresa "Lar", equipe "Manutenção". */
+/** Separador do texto livre antigo: "Alfa · Manutenção" = empresa "Alfa", equipe "Manutenção". */
 const LEGACY_SEPARATOR = /\s*[·|/]\s*/;
 
 /**

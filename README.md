@@ -138,9 +138,9 @@ Variáveis de ambiente (mesmas da tabela acima, mais):
 | Email                        | Senha    | Role            | Grupo de empresas |
 |-------------------------------|----------|-----------------|--------------------|
 | platform-admin@petsystem.local | senha123 | platform-admin | nenhum (acima de todos os tenants) |
-| porteiro@petsystem.local      | senha123 | porteiro        | Lar Cooperativa Agroindustrial |
-| operador@petsystem.local      | senha123 | operador        | Lar Cooperativa Agroindustrial |
-| gestor@petsystem.local        | senha123 | gestor          | Lar Cooperativa Agroindustrial |
+| porteiro@petsystem.local      | senha123 | porteiro        | Cooperativa Agroindustrial Exemplo |
+| operador@petsystem.local      | senha123 | operador        | Cooperativa Agroindustrial Exemplo |
+| gestor@petsystem.local        | senha123 | gestor          | Cooperativa Agroindustrial Exemplo |
 
 `gestor` (e `admin`, ainda sem seed) é o papel que a tela **Funcionários** do
 PET Digital exige para editar/excluir um cadastro — ver a seção seguinte. Veja
@@ -425,7 +425,7 @@ não são entidades do banco nesta fase.
 ## Multi-tenancy
 
 Hierarquia de dois níveis: um **grupo de empresas** (`CompanyGroup` — o
-tenant, ex. "Lar Cooperativa Agroindustrial") pode ter várias **filiais**
+tenant, ex. "Cooperativa Agroindustrial Exemplo") pode ter várias **filiais**
 (`Branch`, ex. Matelândia, Medianeira, Céu Azul, Itaipulândia, Missal). Todo
 usuário, funcionário e PET pertence a um grupo; a filial é opcional em
 usuários e determina o quanto cada um enxerga:
@@ -433,7 +433,7 @@ usuários e determina o quanto cada um enxerga:
 - `platform-admin` — sem grupo, enxerga e administra todos os tenants; passa
   em qualquer checagem de `@Roles(...)` automaticamente (`RolesGuard`).
 - Papel com `companyGroupId` e **sem** `branchId` — enxerga todas as filiais
-  do próprio grupo (ex. o `gestor` do seed, que vê as 5 filiais de Lar).
+  do próprio grupo (ex. o `gestor` do seed, que vê as 5 filiais do grupo).
 - Papel com `companyGroupId` **e** `branchId` — só enxerga a própria filial.
 
 Essa mesma regra filtra `GET /api/users`, `GET /api/work-permits`,
@@ -478,7 +478,7 @@ formulário de cadastro/edição — `admin`/`gestor` só escolhem a filial (o
 grupo é implícito, o próprio); `platform-admin` escolhe grupo e filial, já
 que não tem grupo próprio. E a sidebar do `/pet` mostra o nome de verdade
 do tenant da sessão (grupo, ou "grupo · filial" quando restrita a uma) em
-vez do texto fixo "Lar Cooperativa · SESMT" — resolvido pelo back-end só na
+vez do texto fixo "Cooperativa Exemplo · SESMT" — resolvido pelo back-end só na
 resposta de `POST /api/auth/login` (`companyGroupName`/`branchName`; nunca
 entram no JWT, pra não ficarem desatualizados se o tenant for renomeado
 depois, nem custarem uma consulta a mais em toda requisição autenticada).
@@ -503,7 +503,7 @@ evitaria um ciclo, já que `TeamMembersModule`/`WorkPermitsModule`/
 `AuthModule` é que importam `TenancyModule`, nunca o contrário.
 
 `npm run backend:seed` é idempotente também para a migração: além de criar
-"Lar Cooperativa Agroindustrial" e suas 5 filiais na primeira vez, ele
+"Cooperativa Agroindustrial Exemplo" e suas 5 filiais na primeira vez, ele
 preenche `companyGroupId`/`branchId` em usuários/PETs/funcionários/
 funcionários-de-crachá que já existiam no banco antes dessas colunas
 existirem (rode de novo com segurança depois de atualizar).

@@ -15,7 +15,7 @@ function teamMember(overrides: Partial<TeamMember>): TeamMember {
     registration: '04812',
     name: 'Jonas R. Kirchner',
     role: 'Mecânico industrial',
-    company: 'Lar · Manutenção',
+    company: 'Exemplo · Manutenção',
     companyId: null,
     teamId: null,
     unit: 'Matelândia',
@@ -56,7 +56,7 @@ describe('TeamMembersService', () => {
 
   describe('vínculo com empresa e equipe', () => {
     const base = { registration: '1', name: 'N', role: 'R', unit: 'Matelândia', documents: {} };
-    const company = { id: 'c1', companyGroupId: GROUP_ID, name: 'DWM', isThirdParty: true };
+    const company = { id: 'c1', companyGroupId: GROUP_ID, name: 'Alfa', isThirdParty: true };
 
     beforeEach(() => {
       repository.findByRegistration.mockResolvedValue(null);
@@ -70,7 +70,7 @@ describe('TeamMembersService', () => {
       await service.create({ ...base, companyId: 'c1', teamId: 't1' }, { role: 'admin', companyGroupId: GROUP_ID, branchId: null });
 
       expect(repository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ companyId: 'c1', teamId: 't1', company: 'DWM', isThirdParty: true }),
+        expect.objectContaining({ companyId: 'c1', teamId: 't1', company: 'Alfa', isThirdParty: true }),
       );
     });
 
@@ -104,7 +104,7 @@ describe('TeamMembersService', () => {
 
       expect(repository.update).toHaveBeenCalledWith(
         'member-id-1',
-        expect.objectContaining({ companyId: 'c1', teamId: null, company: 'DWM' }),
+        expect.objectContaining({ companyId: 'c1', teamId: null, company: 'Alfa' }),
       );
     });
   });
@@ -118,7 +118,7 @@ describe('TeamMembersService', () => {
           registration: '04812',
           name: 'Outro Nome',
           role: 'Mecânico',
-          company: 'Lar',
+          company: 'Exemplo',
           unit: 'Matelândia',
           documents: {},
           companyGroupId: GROUP_ID,
@@ -152,7 +152,7 @@ describe('TeamMembersService', () => {
           registration: '04812',
           name: 'Jonas R. Kirchner',
           role: 'Mecânico industrial',
-          company: 'Lar · Manutenção',
+          company: 'Exemplo · Manutenção',
           unit: 'Matelândia',
           documents: { ASO: '2027-03-14' },
         },
@@ -170,7 +170,7 @@ describe('TeamMembersService', () => {
           registration: '04812',
           name: 'Jonas R. Kirchner',
           role: 'Mecânico industrial',
-          company: 'Lar · Manutenção',
+          company: 'Exemplo · Manutenção',
           unit: 'Matelândia',
           documents: {},
         }),
@@ -193,7 +193,7 @@ describe('TeamMembersService', () => {
           registration: '04812',
           name: 'Jonas R. Kirchner',
           role: 'Mecânico industrial',
-          company: 'Lar · Manutenção',
+          company: 'Exemplo · Manutenção',
           unit: 'Matelândia',
           documents: {},
         },
@@ -216,7 +216,7 @@ describe('TeamMembersService', () => {
           registration: '04812',
           name: 'Jonas R. Kirchner',
           role: 'Mecânico industrial',
-          company: 'Lar · Manutenção',
+          company: 'Exemplo · Manutenção',
           unit: 'Unidade Inexistente',
           documents: {},
         },
@@ -234,7 +234,7 @@ describe('TeamMembersService', () => {
         registration: '04812',
         name: 'Jonas R. Kirchner',
         role: 'Mecânico industrial',
-        company: 'Lar · Manutenção',
+        company: 'Exemplo · Manutenção',
         unit: 'Matelândia',
         documents: {},
         companyGroupId: 'explicit-group',

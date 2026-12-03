@@ -15,8 +15,8 @@ import { WorkPermitSignaturesService } from './work-permit-signatures.service';
 function fullUser(overrides: Partial<User> = {}): User {
   return {
     id: 'u1',
-    name: 'Bárbara M. Garlini',
-    email: 'barbara@petsystem.local',
+    name: 'Beatriz M. Exemplo',
+    email: 'beatriz@petsystem.local',
     password: 'hash',
     role: 'tecnico',
     phone: null,
@@ -32,7 +32,7 @@ function teamMember(overrides: Partial<TeamMember> = {}): TeamMember {
     registration: '04812',
     name: 'Jonas R. Kirchner',
     role: 'Mecânico industrial',
-    company: 'Lar · Manutenção',
+    company: 'Exemplo · Manutenção',
     unit: 'Matelândia',
     companyGroupId: 'g1',
     branchId: null,
@@ -55,7 +55,7 @@ function signature(overrides: Partial<WorkPermitSignature> = {}): WorkPermitSign
     signerType: 'user',
     signerUserId: 'u1',
     signerTeamMemberRegistration: null,
-    signerName: 'Bárbara M. Garlini',
+    signerName: 'Beatriz M. Exemplo',
     method: 'biometria',
     contentHash: 'hash',
     contentSnapshot: {},
@@ -238,7 +238,7 @@ describe('WorkPermitSignaturesService', () => {
         contentSnapshot: { location: 'Silo 4' },
       });
       authService.verifySignatureAssertion.mockResolvedValue({ credentialId: 'cred-1' });
-      usersService.findById.mockResolvedValue(fullUser({ id: 'u1', name: 'Bárbara M. Garlini' }));
+      usersService.findById.mockResolvedValue(fullUser({ id: 'u1', name: 'Beatriz M. Exemplo' }));
       repository.create.mockResolvedValue(signature({}));
 
       const result = await service.verifyBiometricSignature({
@@ -261,7 +261,7 @@ describe('WorkPermitSignaturesService', () => {
           signerType: 'user',
           signerUserId: 'u1',
           signerTeamMemberRegistration: null,
-          signerName: 'Bárbara M. Garlini',
+          signerName: 'Beatriz M. Exemplo',
           method: 'biometria',
           contentSnapshot: { location: 'Silo 4' },
           webauthnCredentialId: 'cred-1',
@@ -885,7 +885,7 @@ describe('WorkPermitSignaturesService', () => {
         petRole: 'encerrante',
           lifecycleEvent: 'encerramento',
         contentHash,
-        signerName: 'Bárbara M. Garlini',
+        signerName: 'Beatriz M. Exemplo',
       });
       repository.findByWorkPermitId.mockResolvedValue([sig]);
 

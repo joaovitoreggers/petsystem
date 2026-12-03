@@ -71,12 +71,12 @@ describe('Empresas e equipes (integration)', () => {
   });
 
   it('cria empresa e equipe e lista só as do próprio grupo', async () => {
-    const lar = await http().post('/api/companies').set(auth(adminA)).send({ name: 'Lar' }).expect(201);
-    expect(lar.body).toMatchObject({ name: 'Lar', isThirdParty: false, companyGroupId: groupAId });
-    await http().post('/api/work-teams').set(auth(adminA)).send({ companyId: lar.body.id, name: 'Manutenção' }).expect(201);
+    const demo = await http().post('/api/companies').set(auth(adminA)).send({ name: 'Exemplo' }).expect(201);
+    expect(demo.body).toMatchObject({ name: 'Exemplo', isThirdParty: false, companyGroupId: groupAId });
+    await http().post('/api/work-teams').set(auth(adminA)).send({ companyId: demo.body.id, name: 'Manutenção' }).expect(201);
 
     const mine = await http().get('/api/companies').set(auth(adminA)).expect(200);
-    expect(mine.body.map((c: { name: string }) => c.name)).toEqual(['Lar']);
+    expect(mine.body.map((c: { name: string }) => c.name)).toEqual(['Exemplo']);
     const theirs = await http().get('/api/companies').set(auth(adminB)).expect(200);
     expect(theirs.body).toEqual([]);
     const teams = await http().get('/api/work-teams').set(auth(adminB)).expect(200);
@@ -84,10 +84,10 @@ describe('Empresas e equipes (integration)', () => {
   });
 
   it('esconde empresa de outro grupo (404) e recusa equipe numa empresa alheia (400)', async () => {
-    const [lar] = (await http().get('/api/companies').set(auth(adminA)).expect(200)).body;
-    await http().patch(`/api/companies/${lar.id}`).set(auth(adminB)).send({ name: 'Invasão' }).expect(404);
-    await http().delete(`/api/companies/${lar.id}`).set(auth(adminB)).expect(404);
-    await http().post('/api/work-teams').set(auth(adminB)).send({ companyId: lar.id, name: 'X' }).expect(400);
+    const [demo] = (await http().get('/api/companies').set(auth(adminA)).expect(200)).body;
+    await http().patch(`/api/companies/${demo.id}`).set(auth(adminB)).send({ name: 'Invasão' }).expect(404);
+    await http().delete(`/api/companies/${demo.id}`).set(auth(adminB)).expect(404);
+    await http().post('/api/work-teams').set(auth(adminB)).send({ companyId: demo.id, name: 'X' }).expect(400);
   });
 
   it('só admin/gestor escrevem; técnico apenas lê', async () => {
@@ -96,61 +96,61 @@ describe('Empresas e equipes (integration)', () => {
   });
 
   it('recusa nome repetido (empresa no grupo, equipe na empresa)', async () => {
-    await http().post('/api/companies').set(auth(adminA)).send({ name: 'LAR' }).expect(409);
-    const [lar] = (await http().get('/api/companies').set(auth(adminA)).expect(200)).body;
-    await http().post('/api/work-teams').set(auth(adminA)).send({ companyId: lar.id, name: 'manutenção' }).expect(409);
+    await http().post('/api/companies').set(auth(adminA)).send({ name: 'EXEMPLO' }).expect(409);
+    const [demo] = (await http().get('/api/companies').set(auth(adminA)).expect(200)).body;
+    await http().post('/api/work-teams').set(auth(adminA)).send({ companyId: demo.id, name: 'manutenção' }).expect(409);
     // Mesmo nome de equipe em outra empresa pode.
-    const dwm = await http().post('/api/companies').set(auth(adminA)).send({ name: 'DWM', isThirdParty: true }).expect(201);
-    await http().post('/api/work-teams').set(auth(adminA)).send({ companyId: dwm.body.id, name: 'Manutenção' }).expect(201);
+    const alfa = await http().post('/api/companies').set(auth(adminA)).send({ name: 'Alfa', isThirdParty: true }).expect(201);
+    await http().post('/api/work-teams').set(auth(adminA)).send({ companyId: alfa.body.id, name: 'Manutenção' }).expect(201);
   });
 
   it('vincula o funcionário: nome e "terceiro" vêm da empresa; equipe tem de ser da empresa', async () => {
     const companies = (await http().get('/api/companies').set(auth(adminA)).expect(200)).body;
     const teams = (await http().get('/api/work-teams').set(auth(adminA)).expect(200)).body;
-    const lar = companies.find((c: { name: string }) => c.name === 'Lar');
-    const dwm = companies.find((c: { name: string }) => c.name === 'DWM');
-    const larTeam = teams.find((t: { companyId: string }) => t.companyId === lar.id);
-    const dwmTeam = teams.find((t: { companyId: string }) => t.companyId === dwm.id);
+    const demo = companies.find((c: { name: string }) => c.name === 'Exemplo');
+    const alfa = companies.find((c: { name: string }) => c.name === 'Alfa');
+    const demoTeam = teams.find((t: { companyId: string }) => t.companyId === demo.id);
+    const alfaTeam = teams.find((t: { companyId: string }) => t.companyId === alfa.id);
 
     const base = { name: 'Fulano', role: 'Mecânico', unit: 'Sede', documents: {} };
     const created = await http()
       .post('/api/team-members')
       .set(auth(adminA))
-      .send({ ...base, registration: `CT-${suffix}-1`, companyId: dwm.id, teamId: dwmTeam.id })
+      .send({ ...base, registration: `CT-${suffix}-1`, companyId: alfa.id, teamId: alfaTeam.id })
       .expect(201);
-    expect(created.body).toMatchObject({ company: 'DWM', isThirdParty: true, companyId: dwm.id, teamId: dwmTeam.id });
+    expect(created.body).toMatchObject({ company: 'Alfa', isThirdParty: true, companyId: alfa.id, teamId: alfaTeam.id });
 
     await http()
       .post('/api/team-members')
       .set(auth(adminA))
-      .send({ ...base, registration: `CT-${suffix}-2`, companyId: dwm.id, teamId: larTeam.id })
+      .send({ ...base, registration: `CT-${suffix}-2`, companyId: alfa.id, teamId: demoTeam.id })
       .expect(400);
 
     // Trocar de empresa solta a equipe antiga.
     const moved = await http()
       .patch(`/api/team-members/CT-${suffix}-1`)
       .set(auth(adminA))
-      .send({ companyId: lar.id })
+      .send({ companyId: demo.id })
       .expect(200);
-    expect(moved.body).toMatchObject({ company: 'Lar', isThirdParty: false, teamId: null });
+    expect(moved.body).toMatchObject({ company: 'Exemplo', isThirdParty: false, teamId: null });
 
     // Renomear a empresa propaga ao funcionário.
-    await http().patch(`/api/companies/${lar.id}`).set(auth(adminA)).send({ name: 'Lar Cooperativa' }).expect(200);
+    await http().patch(`/api/companies/${demo.id}`).set(auth(adminA)).send({ name: 'Cooperativa Exemplo' }).expect(200);
     const list = await http().get('/api/team-members').set(auth(adminA)).expect(200);
-    expect(list.body.find((m: { registration: string }) => m.registration === `CT-${suffix}-1`).company).toBe('Lar Cooperativa');
+    expect(list.body.find((m: { registration: string }) => m.registration === `CT-${suffix}-1`).company).toBe('Cooperativa Exemplo');
   });
 
   it('não exclui empresa/equipe com vínculos; exclui depois de liberar', async () => {
     const companies = (await http().get('/api/companies').set(auth(adminA)).expect(200)).body;
-    const lar = companies.find((c: { name: string }) => c.name === 'Lar Cooperativa');
-    await http().delete(`/api/companies/${lar.id}`).set(auth(adminA)).expect(409);
+    const demo = companies.find((c: { name: string }) => c.name === 'Cooperativa Exemplo');
+    await http().delete(`/api/companies/${demo.id}`).set(auth(adminA)).expect(409);
 
-    const dwm = companies.find((c: { name: string }) => c.name === 'DWM');
+    const alfa = companies.find((c: { name: string }) => c.name === 'Alfa');
     const teams = (await http().get('/api/work-teams').set(auth(adminA)).expect(200)).body;
-    const dwmTeam = teams.find((t: { companyId: string }) => t.companyId === dwm.id);
-    await http().delete(`/api/companies/${dwm.id}`).set(auth(adminA)).expect(409);
-    await http().delete(`/api/work-teams/${dwmTeam.id}`).set(auth(adminA)).expect(204);
-    await http().delete(`/api/companies/${dwm.id}`).set(auth(adminA)).expect(204);
+    const alfaTeam = teams.find((t: { companyId: string }) => t.companyId === alfa.id);
+    await http().delete(`/api/companies/${alfa.id}`).set(auth(adminA)).expect(409);
+    await http().delete(`/api/work-teams/${alfaTeam.id}`).set(auth(adminA)).expect(204);
+    await http().delete(`/api/companies/${alfa.id}`).set(auth(adminA)).expect(204);
   });
 
   it('migra o texto livre antigo ("Empresa · Equipe") para empresas e equipes', async () => {

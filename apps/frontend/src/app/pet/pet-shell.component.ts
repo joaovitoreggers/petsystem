@@ -75,7 +75,7 @@ export class PetShellComponent {
       id: 'empresas',
       label: 'Empresas',
       shortLabel: 'Empresas',
-      description: 'Empresas dos funcionários (ex.: Lar, DWM)',
+      description: 'Empresas dos funcionários (ex.: Alfa, Beta)',
       icon: 'building',
       badge: () => null,
     },

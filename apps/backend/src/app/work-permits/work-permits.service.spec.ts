@@ -18,7 +18,7 @@ function signature(overrides: Partial<WorkPermitSignature> = {}): WorkPermitSign
     signerType: 'user',
     signerUserId: 'u1',
     signerTeamMemberRegistration: null,
-    signerName: 'Bárbara M. Garlini',
+    signerName: 'Beatriz M. Exemplo',
     method: 'biometria',
     contentHash: 'hash',
     contentSnapshot: {},
@@ -48,7 +48,7 @@ function workPermit(overrides: Partial<WorkPermit>): WorkPermit {
     start: '09:42',
     end: '',
     timeLabel: '09:42',
-    technician: 'Bárbara M. Garlini',
+    technician: 'Beatriz M. Exemplo',
     status: 'aberta',
     coordinates: '',
     alarm: false,
@@ -108,7 +108,7 @@ describe('WorkPermitsService', () => {
           teamSize: 3,
           date: '2026-09-05',
           start: '09:42',
-          technician: 'Bárbara M. Garlini',
+          technician: 'Beatriz M. Exemplo',
         },
         { role: 'gestor', companyGroupId: GROUP_ID, branchId: null },
       );
@@ -126,7 +126,7 @@ describe('WorkPermitsService', () => {
           teamSize: 3,
           date: '2026-09-05',
           start: '09:42',
-          technician: 'Bárbara M. Garlini',
+          technician: 'Beatriz M. Exemplo',
         }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.create).not.toHaveBeenCalled();
@@ -149,7 +149,7 @@ describe('WorkPermitsService', () => {
           teamSize: 3,
           date: '2026-09-05',
           start: '09:42',
-          technician: 'Bárbara M. Garlini',
+          technician: 'Beatriz M. Exemplo',
         },
         { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null },
       );
@@ -170,7 +170,7 @@ describe('WorkPermitsService', () => {
         teamSize: 3,
         date: '2026-09-05',
         start: '09:42',
-        technician: 'Bárbara M. Garlini',
+        technician: 'Beatriz M. Exemplo',
         companyGroupId: 'explicit-group',
         branchId: 'explicit-branch',
       });
@@ -196,7 +196,7 @@ describe('WorkPermitsService', () => {
 
     it('derives technician from the emitente signature, ignoring any technician in the body', async () => {
       workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
-        signature({ petRole: 'emitente', signerName: 'Bárbara M. Garlini' }),
+        signature({ petRole: 'emitente', signerName: 'Beatriz M. Exemplo' }),
         signature({ petRole: 'executante', signerName: 'Jonas R. Kirchner' }),
       ]);
       repository.create.mockResolvedValue(workPermit({}));
@@ -204,7 +204,7 @@ describe('WorkPermitsService', () => {
       await service.create({ ...basePayload, technician: 'Nome Forjado' }, scope);
 
       expect(repository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ technician: 'Bárbara M. Garlini' }),
+        expect.objectContaining({ technician: 'Beatriz M. Exemplo' }),
         expect.any(Function),
       );
     });
@@ -368,7 +368,7 @@ describe('WorkPermitsService', () => {
     it('derives closedBy from the signature, ignoring any closedBy in the body', async () => {
       repository.findById.mockResolvedValue(workPermit({}));
       workPermitSignaturesService.requireClosingSignatures.mockResolvedValue([
-        signature({ signerName: 'Bárbara M. Garlini' }),
+        signature({ signerName: 'Beatriz M. Exemplo' }),
       ]);
       repository.close.mockResolvedValue(workPermit({ status: 'fechada' }));
 
@@ -380,7 +380,7 @@ describe('WorkPermitsService', () => {
 
       expect(repository.close).toHaveBeenCalledWith(
         'PET-2026-0419',
-        expect.objectContaining({ closedBy: 'Bárbara M. Garlini' }),
+        expect.objectContaining({ closedBy: 'Beatriz M. Exemplo' }),
       );
     });
 

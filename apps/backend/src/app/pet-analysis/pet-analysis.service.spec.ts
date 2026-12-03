@@ -15,7 +15,7 @@ function permit(overrides: Partial<WorkPermit>): WorkPermit {
     start: '09:42',
     end: '',
     timeLabel: '09:42',
-    technician: 'Bárbara M. Garlini',
+    technician: 'Beatriz M. Exemplo',
     status: 'aberta',
     coordinates: '',
     alarm: false,

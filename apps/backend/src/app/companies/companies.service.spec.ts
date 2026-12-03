@@ -47,16 +47,16 @@ describe('CompaniesService', () => {
 
   it('cria a empresa no grupo da sessão, com o nome normalizado', async () => {
     const { service, companies } = build();
-    await service.create({ name: '  Lar   Cooperativa ' }, admin);
+    await service.create({ name: '  Cooperativa   Exemplo ' }, admin);
     expect(companies.create).toHaveBeenCalledWith(
-      expect.objectContaining({ companyGroupId: GROUP, name: 'Lar Cooperativa', isThirdParty: false }),
+      expect.objectContaining({ companyGroupId: GROUP, name: 'Cooperativa Exemplo', isThirdParty: false }),
     );
   });
 
   it('recusa nome repetido (sem diferenciar maiúsculas) no mesmo grupo', async () => {
     const { service, companies } = build();
-    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'DWM', isThirdParty: true });
-    await expect(service.create({ name: 'dwm' }, admin)).rejects.toBeInstanceOf(ConflictException);
+    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'Alfa', isThirdParty: true });
+    await expect(service.create({ name: 'alfa' }, admin)).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('não encontra empresa de outro grupo', async () => {
@@ -67,14 +67,14 @@ describe('CompaniesService', () => {
 
   it('renomear a empresa propaga nome e "terceiro" aos funcionários', async () => {
     const { service, companies, members } = build();
-    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'DWM', isThirdParty: false });
-    await service.update('c1', { name: 'DWM Ltda', isThirdParty: true }, admin);
-    expect(members.update).toHaveBeenCalledWith({ companyId: 'c1' }, { company: 'DWM Ltda', isThirdParty: true });
+    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'Alfa', isThirdParty: false });
+    await service.update('c1', { name: 'Alfa Ltda', isThirdParty: true }, admin);
+    expect(members.update).toHaveBeenCalledWith({ companyId: 'c1' }, { company: 'Alfa Ltda', isThirdParty: true });
   });
 
   it('não exclui empresa com equipes ou funcionários', async () => {
     const { service, companies, teams, members } = build();
-    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'DWM', isThirdParty: false });
+    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'Alfa', isThirdParty: false });
     teams.countBy.mockResolvedValueOnce(2);
     await expect(service.delete('c1', admin)).rejects.toBeInstanceOf(ConflictException);
     members.countBy.mockResolvedValueOnce(3);
@@ -84,7 +84,7 @@ describe('CompaniesService', () => {
 
   it('exclui empresa sem vínculos', async () => {
     const { service, companies } = build();
-    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'DWM', isThirdParty: false });
+    companies.rows.push({ id: 'c1', companyGroupId: GROUP, name: 'Alfa', isThirdParty: false });
     await service.delete('c1', admin);
     expect(companies.delete).toHaveBeenCalledWith({ id: 'c1' });
   });

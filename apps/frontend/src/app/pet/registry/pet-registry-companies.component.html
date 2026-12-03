@@ -4,7 +4,7 @@
     <h1 class="registry__title">Empresas</h1>
     <div class="registry__head-row">
       <div class="registry__head-text">
-        Empresas a que os funcionários pertencem (ex.: Lar, DWM). Cada
+        Empresas a que os funcionários pertencem (ex.: Alfa, Beta). Cada
         funcionário é vinculado a uma empresa e, dentro dela, a uma equipe.
         Empresas marcadas como terceiras tornam todos os seus funcionários
         terceirizados.
@@ -69,7 +69,7 @@
       <app-industrial-art class="empty-state__art" scene="clipboard" />
       <div class="empty-state__title">Nenhuma empresa cadastrada</div>
       <div class="empty-state__text">
-        Cadastre as empresas (ex.: Lar, DWM) para vincular os funcionários.
+        Cadastre as empresas (ex.: Alfa, Beta) para vincular os funcionários.
       </div>
     </div>
   }
@@ -84,7 +84,7 @@
         <input
           id="empresa-nome"
           class="input"
-          placeholder="ex. Lar, DWM"
+          placeholder="ex. Alfa, Beta"
           [value]="cadName()"
           (input)="cadName.set($any($event.target).value)"
         />
