@@ -13,7 +13,7 @@ import { BranchesService } from '../tenancy/branches.service';
 import { buildClosingSnapshot } from './closing-snapshot';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
-import { WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
+import { DRAFT_ID_CONSTRAINT, WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
 import { findGasViolations } from './gas-limits';
 import { buildOpeningSnapshot } from './opening-snapshot';
 import { detectImageMime, MAX_SITE_PHOTO_BYTES } from './site-photo';
@@ -34,6 +34,7 @@ export interface AddReadingInput {
 }
 
 const NOT_FOUND_MESSAGE = 'PET não encontrada';
+const ALREADY_CLOSED_MESSAGE = 'A PET já foi encerrada';
 
 /**
  * Público boundary de WorkPermitsModule — controllers e outros módulos só
@@ -110,18 +111,31 @@ export class WorkPermitsService {
     );
     const emitente = signatures.find((s) => s.petRole === 'emitente')!;
 
-    const permit = await this.workPermitRepository.create({
-      ...data,
-      technician: emitente.signerName,
-      companyGroupId,
-      branchId,
-      alarm: false,
-      // A leitura da abertura entra no histórico de medições da PET, como as
-      // seguintes (addReading) — antes a PET nascia sem nenhuma leitura.
-      ...(openingReading ? { readings: [openingReading.entry] } : {}),
-    });
-    await this.workPermitSignaturesService.linkDraftToWorkPermit(data.draftId, permit.id, companyGroupId);
-    return permit;
+    // PET e vínculo das assinaturas valem juntos ou não valem. O `draftId`
+    // único no banco decide entre requisições simultâneas, que passam juntas
+    // pela conferência acima.
+    const draftId = data.draftId;
+    try {
+      return await this.workPermitRepository.create(
+        {
+          ...data,
+          technician: emitente.signerName,
+          companyGroupId,
+          branchId,
+          alarm: false,
+          // A leitura da abertura entra no histórico de medições da PET, como as
+          // seguintes (addReading) — antes a PET nascia sem nenhuma leitura.
+          ...(openingReading ? { readings: [openingReading.entry] } : {}),
+        },
+        (permit, manager) =>
+          this.workPermitSignaturesService.linkDraftToWorkPermit(draftId, permit.id, companyGroupId, manager),
+      );
+    } catch (err) {
+      if (isDraftAlreadyUsed(err)) {
+        throw new ConflictException('Estas assinaturas já foram usadas em outra PET');
+      }
+      throw err;
+    }
   }
 
   async close(id: string, data: CloseWorkPermitInput, scope?: TenantScope): Promise<WorkPermit> {
@@ -132,17 +146,13 @@ export class WorkPermitsService {
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
     // Um registro encerrado é o que foi assinado: não se encerra de novo.
     if (current.status === 'fechada') {
-      throw new ConflictException('A PET já foi encerrada');
+      throw new ConflictException(ALREADY_CLOSED_MESSAGE);
     }
 
     // Sem signatureIds: caminho legado — usa `closedBy` do corpo
     // diretamente, sem exigir assinatura (mesmo raciocínio de create()).
     if (!data.signatureIds || data.signatureIds.length === 0) {
-      const closed = await this.workPermitRepository.close(id, data);
-      if (!closed) {
-        throw new NotFoundException(NOT_FOUND_MESSAGE);
-      }
-      return closed;
+      return this.closeOpenPermit(id, data);
     }
 
     const snapshot = buildClosingSnapshot(id, data);
@@ -152,14 +162,20 @@ export class WorkPermitsService {
       snapshot,
       scope,
     );
-    const closed = await this.workPermitRepository.close(id, {
-      ...data,
-      closedBy: signerNameFor(signatures),
-    });
-    if (!closed) {
-      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    return this.closeOpenPermit(id, { ...data, closedBy: signerNameFor(signatures) });
+  }
+
+  // O repositório só encerra o que ainda não está encerrado; sem linha
+  // afetada, ou a PET sumiu ou outra requisição a encerrou antes.
+  private async closeOpenPermit(id: string, data: CloseWorkPermitInput & { closedBy?: string }): Promise<WorkPermit> {
+    const closed = await this.workPermitRepository.close(id, data);
+    if (closed) {
+      return closed;
     }
-    return closed;
+    if (await this.workPermitRepository.findById(id)) {
+      throw new ConflictException(ALREADY_CLOSED_MESSAGE);
+    }
+    throw new NotFoundException(NOT_FOUND_MESSAGE);
   }
 
   async addReading(id: string, data: AddReadingInput, scope?: TenantScope): Promise<WorkPermit> {
@@ -242,6 +258,12 @@ export class WorkPermitsService {
     const branch = await this.branchesService.findByCompanyGroupAndName(companyGroupId, unit);
     return branch?.id ?? null;
   }
+}
+
+// 23505 = unique_violation, no índice do rascunho.
+function isDraftAlreadyUsed(err: unknown): boolean {
+  const driverError = (err as { driverError?: { code?: string; constraint?: string } })?.driverError;
+  return driverError?.code === '23505' && driverError.constraint === DRAFT_ID_CONSTRAINT;
 }
 
 function openingReadingFor(data: CreateWorkPermitInput) {

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 import { BranchesService } from '../tenancy/branches.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
@@ -203,16 +204,21 @@ describe('WorkPermitsService', () => {
 
       expect(repository.create).toHaveBeenCalledWith(
         expect.objectContaining({ technician: 'Bárbara M. Garlini' }),
+        expect.any(Function),
       );
     });
 
-    it('links the draft to the newly created permit id', async () => {
+    it('links the draft to the new permit inside the transaction that creates it', async () => {
       workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
         signature({ petRole: 'emitente' }),
         signature({ petRole: 'executante' }),
       ]);
       const created = workPermit({ id: 'PET-2026-0777' });
-      repository.create.mockResolvedValue(created);
+      const manager = {} as EntityManager;
+      repository.create.mockImplementation(async (_data, afterInsert) => {
+        await afterInsert?.(created, manager);
+        return created;
+      });
 
       await service.create(basePayload, scope);
 
@@ -220,7 +226,31 @@ describe('WorkPermitsService', () => {
         'draft-1',
         'PET-2026-0777',
         scope.companyGroupId,
+        manager,
       );
+    });
+
+    it('answers 409 when another request already used the same draft', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
+        signature({ petRole: 'emitente' }),
+        signature({ petRole: 'executante' }),
+      ]);
+      repository.create.mockRejectedValue({
+        driverError: { code: '23505', constraint: 'UQ_work_permits_draft_id' },
+      });
+
+      await expect(service.create(basePayload, scope)).rejects.toThrow(ConflictException);
+    });
+
+    it('does not disguise other database errors as a reused draft', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
+        signature({ petRole: 'emitente' }),
+        signature({ petRole: 'executante' }),
+      ]);
+      const failure = { driverError: { code: '23505', constraint: 'outro_indice' } };
+      repository.create.mockRejectedValue(failure);
+
+      await expect(service.create(basePayload, scope)).rejects.toBe(failure);
     });
 
     it('propagates rejection when a required signature is missing', async () => {
@@ -263,6 +293,7 @@ describe('WorkPermitsService', () => {
           alarm: false,
           readings: [{ time: '09:42', text: 'O₂ 20.9% · CO 0 ppm · H₂S 0.0 ppm · LEL 0%' }],
         }),
+        expect.any(Function),
       );
     });
 
@@ -314,6 +345,19 @@ describe('WorkPermitsService', () => {
         ),
       ).rejects.toThrow(NotFoundException);
       expect(repository.close).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('close — concurrent requests', () => {
+    it('answers 409 when another request closed the PET first', async () => {
+      repository.findById
+        .mockResolvedValueOnce(workPermit({}))
+        .mockResolvedValueOnce(workPermit({ status: 'fechada' }));
+      repository.close.mockResolvedValue(null);
+
+      await expect(service.close('PET-2026-0419', { end: '10:00', durationMinutes: 30 })).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 
