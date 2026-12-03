@@ -30,3 +30,9 @@ export interface PublicEvacuationStatus {
   workPermit: PublicWorkPermitStatus | null;
   summary: PublicOpenPetsSummary | null;
 }
+
+export interface ActiveEvacuation {
+  alertId: string;
+  triggeredAt: string;
+  workPermitId: string | null;
+}

@@ -295,7 +295,9 @@
                 <div class="empty-state__text">
                   {{
                     state.homeTab() === 'abertas'
-                      ? 'Não há permissão em vigor nesta unidade. Emita uma nova PET para liberar uma frente de trabalho.'
+                      ? state.can('pet.emitir')
+                        ? 'Não há permissão em vigor nesta unidade. Emita uma nova PET para liberar uma frente de trabalho.'
+                        : 'Não há permissão em vigor nesta unidade.'
                       : 'As permissões encerradas aparecem aqui com duração, motivo e responsável pelo encerramento.'
                   }}
                 </div>
@@ -303,16 +305,18 @@
             }
           </div>
 
-          <div class="home__footer">
-            <button
-              type="button"
-              class="btn btn-primary btn-lg btn-block home__new"
-              (click)="state.startNewPet()"
-            >
-              <app-icon name="plus" [size]="18" />
-              Nova PET
-            </button>
-          </div>
+          @if (state.can('pet.emitir')) {
+            <div class="home__footer">
+              <button
+                type="button"
+                class="btn btn-primary btn-lg btn-block home__new"
+                (click)="state.startNewPet()"
+              >
+                <app-icon name="plus" [size]="18" />
+                Nova PET
+              </button>
+            </div>
+          }
         </div>
       }
 
@@ -624,7 +628,7 @@
                 <app-icon name="document" [size]="16" />
                 Imprimir PET
               </button>
-              @if (pet.status !== 'fechada') {
+              @if (pet.status !== 'fechada' && state.can('pet.medir')) {
                 <button
                   type="button"
                   class="btn btn-secondary detalhe__footer-btn"
@@ -632,6 +636,8 @@
                 >
                   Nova medição
                 </button>
+              }
+              @if (pet.status !== 'fechada' && state.can('pet.encerrar')) {
                 <button
                   type="button"
                   class="btn btn-primary detalhe__footer-btn"

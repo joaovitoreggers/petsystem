@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   Body,
   Controller,
@@ -12,9 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { CompaniesService } from './companies.service';
@@ -40,16 +39,14 @@ export class CompaniesController {
   }
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
+  @Can('cadastro.alterar')
   @HttpCode(HttpStatus.CREATED)
   create(@Body() dto: CreateCompanyDto, @CurrentUser() user: AuthenticatedUser): Promise<Company> {
     return this.companiesService.create(dto, scopeFromUser(user));
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
+  @Can('cadastro.alterar')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCompanyDto,
@@ -59,8 +56,7 @@ export class CompaniesController {
   }
 
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
+  @Can('cadastro.alterar')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser): Promise<void> {
     return this.companiesService.delete(id, scopeFromUser(user));
@@ -79,16 +75,14 @@ export class WorkTeamsController {
   }
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
+  @Can('cadastro.alterar')
   @HttpCode(HttpStatus.CREATED)
   create(@Body() dto: CreateWorkTeamDto, @CurrentUser() user: AuthenticatedUser): Promise<WorkTeam> {
     return this.workTeamsService.create(dto, scopeFromUser(user));
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
+  @Can('cadastro.alterar')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateWorkTeamDto,
@@ -98,8 +92,7 @@ export class WorkTeamsController {
   }
 
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
+  @Can('cadastro.alterar')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser): Promise<void> {
     return this.workTeamsService.delete(id, scopeFromUser(user));

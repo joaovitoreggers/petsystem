@@ -27,7 +27,27 @@ export const ROLE_OPTIONS: { value: string; label: string; description: string }
     label: 'Técnico',
     description: 'Emissão e acompanhamento de PET em campo',
   },
+  {
+    value: 'porteiro',
+    label: 'Porteiro',
+    description: 'Consulta PETs, valida crachá na entrada e aciona evacuação',
+  },
+  {
+    value: 'operador',
+    label: 'Operador',
+    description: 'Consulta PETs, valida crachá na entrada e aciona evacuação',
+  },
 ];
+
+const ROLE_RANK: Record<string, number> = { 'platform-admin': 100, admin: 50, gestor: 40, tecnico: 10, porteiro: 10, operador: 10 };
+
+/** Mesma regra do back-end: nada acima do próprio papel; pares só por admin ou na própria conta. */
+export function canManageRole(actorRole: string, targetRole: string, isSelf = false): boolean {
+  const actor = ROLE_RANK[actorRole] ?? 0;
+  const target = ROLE_RANK[targetRole] ?? 0;
+  if (target > actor) return false;
+  return target < actor || isSelf || actorRole === 'admin' || actorRole === 'platform-admin';
+}
 
 function roleLabel(role: string): string {
   return ROLE_OPTIONS.find((r) => r.value === role)?.label ?? role;
@@ -41,7 +61,12 @@ function roleLabel(role: string): string {
   styleUrl: './pet-users.component.scss',
 })
 export class PetUsersComponent implements OnInit {
-  readonly roleOptions = ROLE_OPTIONS;
+  // Só os papéis que quem está na tela pode atribuir (a própria conta mantém o seu).
+  readonly roleOptions = computed(() => {
+    const me = this.state.session()?.user;
+    const isSelf = !!me && this.editingId() === me.id;
+    return ROLE_OPTIONS.filter((r) => canManageRole(me?.role ?? '', r.value, isSelf && r.value === me?.role));
+  });
 
   readonly users = signal<SystemUser[]>([]);
   readonly loading = signal(true);
@@ -139,6 +164,7 @@ export class PetUsersComponent implements OnInit {
       roleLabel: roleLabel(user.role),
       branchLabel: this.branchName(user.branchId),
       isSelf: user.id === this.state.session()?.user.id,
+      canManage: canManageRole(this.state.session()?.user.role ?? '', user.role, user.id === this.state.session()?.user.id),
     })),
   );
 

@@ -67,7 +67,7 @@ describe('EvacuationService', () => {
     repository = {
       findById: jest.fn(),
       create: jest.fn(),
-      markResolved: jest.fn(),
+      markResolved: jest.fn(), findUnresolved: jest.fn(),
     };
     workPermitsService = { findById: jest.fn(), findAll: jest.fn() };
     emergencyContactsService = { findAll: jest.fn().mockResolvedValue([]) };

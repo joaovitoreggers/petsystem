@@ -44,7 +44,8 @@ import {
   EmergencyContactsApiService,
   UpdateEmergencyContactPayload,
 } from './services/emergency-contacts-api.service';
-import { EvacuationApiService } from './services/evacuation-api.service';
+import { ActiveEvacuation, EvacuationApiService } from './services/evacuation-api.service';
+import { Permission, roleCan } from './permissions';
 import {
   ChecklistItemsApiService,
   CreateChecklistItemPayload,
@@ -250,8 +251,33 @@ export class PetStateService {
     this.evacuationPickerOpen.set(false);
   }
 
+  // Alertas abertos que quem pode encerrar enxerga, inclusive os disparados
+  // em outros aparelhos (um porteiro dispara; admin, gestor ou técnico encerra).
+  readonly openEvacuations = signal<ActiveEvacuation[]>([]);
+
+  async refreshOpenEvacuations(): Promise<void> {
+    if (!this.can('evacuacao.encerrar')) {
+      this.openEvacuations.set([]);
+      return;
+    }
+    try {
+      this.openEvacuations.set(await firstValueFrom(this.evacuationApi.active()));
+    } catch {
+      // mantém a lista como está
+    }
+  }
+
+  async resolveOpenEvacuation(alertId: string): Promise<void> {
+    try {
+      await firstValueFrom(this.evacuationApi.resolve(alertId));
+    } finally {
+      await this.refreshOpenEvacuations();
+    }
+  }
+
   async finishEvacuation(): Promise<void> {
-    const alertId = this.evacuationAlertId();
+    // Quem não pode encerrar só fecha a própria tela: o alerta segue aberto.
+    const alertId = !this.session() || this.can('evacuacao.encerrar') ? this.evacuationAlertId() : null;
     this.evacuating.set(false);
     this.evacuationPetId.set(null);
     this.evacuationAlertId.set(null);
@@ -265,6 +291,7 @@ export class PetStateService {
         // best-effort — a página pública só deixa de mostrar "encerrada",
         // o encerramento local já valeu.
       }
+      await this.refreshOpenEvacuations();
     }
   }
 
@@ -328,6 +355,7 @@ export class PetStateService {
   }
 
   private async loadFromBackend(): Promise<void> {
+    void this.refreshOpenEvacuations();
     try {
       const pets = await firstValueFrom(this.workPermitsApi.findAll());
       if (pets.length > 0) this.pets.set(pets);
@@ -780,6 +808,7 @@ export class PetStateService {
   );
 
   setRole(role: PortalRole): void {
+    void this.refreshOpenEvacuations();
     this.role.set(role);
   }
 
@@ -909,6 +938,11 @@ export class PetStateService {
   // ou de biometria nativa, as duas passam pelo mesmo back-end. O
   // back-end aplica a mesma regra (RolesGuard em cada rota); isto é só
   // para a UI não oferecer um botão/aba que a API vai recusar.
+  /** Permissão da sessão atual (ver pet/permissions.ts). */
+  can(permission: Permission): boolean {
+    return roleCan(this.session()?.user.role, permission);
+  }
+
   /**
    * Alçada de verdade sobre o cadastro — a que o back-end também exige.
    *

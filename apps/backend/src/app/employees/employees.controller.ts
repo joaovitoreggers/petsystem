@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   Body,
   Controller,
@@ -12,9 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
@@ -53,12 +52,14 @@ function toSummary(employee: Employee): EmployeeSummaryDto {
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
 
+  @Can('risco.listar')
   @Get()
   async findAll(@CurrentUser() currentUser: AuthenticatedUser): Promise<EmployeeSummaryDto[]> {
     const employees = await this.employeesService.findAll(scopeFromUser(currentUser));
     return employees.map(toSummary);
   }
 
+  @Can('risco.listar')
   @Get(':id')
   async findOne(
     @Param('id') id: string,
@@ -71,9 +72,8 @@ export class EmployeesController {
     return toSummary(employee);
   }
 
+  @Can('risco.alterar')
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateEmployeeDto,
@@ -83,9 +83,8 @@ export class EmployeesController {
     return toSummary(employee);
   }
 
+  @Can('risco.alterar')
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateEmployeeDto,
@@ -95,9 +94,8 @@ export class EmployeesController {
     return toSummary(employee);
   }
 
+  @Can('risco.alterar')
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Param('id') id: string,

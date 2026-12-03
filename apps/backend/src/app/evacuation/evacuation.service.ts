@@ -1,11 +1,12 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { assertOwnedByScope, TenantScope } from '../auth/tenant-scope';
+import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { EmergencyContactsService } from '../emergency-contacts/emergency-contacts.service';
 import { WorkPermit } from '../work-permits/entities/work-permit.entity';
 import { WorkPermitsService } from '../work-permits/work-permits.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EVACUATION_ALERT_REPOSITORY, type IEvacuationAlertRepository } from './repositories/evacuation-alert-repository.interface';
 import {
+  ActiveEvacuation,
   PublicEvacuationStatus,
   TriggerEvacuationResult,
 } from './evacuation.types';
@@ -77,6 +78,15 @@ export class EvacuationService {
     }
     assertOwnedByScope(alert, scope, NOT_FOUND_MESSAGE);
     await this.evacuationAlertRepository.markResolved(id);
+  }
+
+  async listActive(scope: TenantScope): Promise<ActiveEvacuation[]> {
+    const alerts = filterOwnedByScope(await this.evacuationAlertRepository.findUnresolved(scope), scope);
+    return alerts.map((alert) => ({
+      alertId: alert.id,
+      triggeredAt: alert.triggeredAt.toISOString(),
+      workPermitId: alert.workPermitId,
+    }));
   }
 
   // Deliberadamente sem checagem de tenant — o token (o próprio id, um

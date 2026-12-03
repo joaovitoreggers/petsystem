@@ -8,14 +8,16 @@
         assistente "Nova PET", escolher um local cadastrado preenche esses
         campos sozinho — o técnico ainda pode ajustar à mão depois.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary locations__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar local
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button
+          type="button"
+          class="btn btn-primary locations__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar local
+        </button>
+      }
     </div>
   </div>
 
@@ -91,10 +93,12 @@
         Cadastre os locais mais usados para que o assistente "Nova PET"
         preencha área de risco, nome e unidade sozinho.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar local
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar local
+        </button>
+      }
     </div>
   }
 </div>

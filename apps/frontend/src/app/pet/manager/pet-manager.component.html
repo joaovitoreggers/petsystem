@@ -33,10 +33,12 @@
         </div>
       </div>
       <div class="dashboard__head-actions">
-        <button type="button" class="btn btn-secondary" (click)="openAiModal()">
-          <app-icon name="sparkles" [size]="17" />
-          Analisar causas com IA
-        </button>
+        @if (state.can('ia.analisar')) {
+          <button type="button" class="btn btn-secondary" (click)="openAiModal()">
+            <app-icon name="sparkles" [size]="17" />
+            Analisar causas com IA
+          </button>
+        }
         <button
           type="button"
           class="btn btn-primary"

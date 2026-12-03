@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import { Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -19,6 +20,7 @@ export class PetAnalysisController {
   constructor(private readonly petAnalysisService: PetAnalysisService) {}
 
   // Cada chamada custa dinheiro na API da OpenAI.
+  @Can('ia.analisar')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   @HttpCode(HttpStatus.OK)
