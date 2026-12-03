@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import sharp from 'sharp';
 import { EntityManager } from 'typeorm';
 import { BranchesService } from '../tenancy/branches.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
@@ -495,7 +496,14 @@ describe('WorkPermitsService', () => {
 
 describe('WorkPermitsService — foto do local', () => {
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
-  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  let PNG: Buffer;
+
+  beforeAll(async () => {
+    PNG = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#336699' } })
+      .withExif({ IFD0: { Make: 'Aparelho' } })
+      .png()
+      .toBuffer();
+  });
   const scope = { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null };
   let service: WorkPermitsService;
   let repository: jest.Mocked<IWorkPermitRepository>;
@@ -520,7 +528,16 @@ describe('WorkPermitsService — foto do local', () => {
 
     await service.setPhoto('PET-2026-0419', PNG, scope);
 
-    expect(repository.savePhoto).toHaveBeenCalledWith('PET-2026-0419', 'image/png', PNG);
+    expect(repository.savePhoto).toHaveBeenCalledWith('PET-2026-0419', 'image/png', expect.any(Buffer));
+    const stored = repository.savePhoto.mock.calls[0][2];
+    expect((await sharp(stored).metadata()).exif).toBeUndefined();
+  });
+
+  it('recusa com 400 um arquivo ilegível que só imita a assinatura de imagem', async () => {
+    repository.findById.mockResolvedValue(workPermit({}));
+
+    await expect(service.setPhoto('PET-2026-0419', JPEG, scope)).rejects.toThrow(BadRequestException);
+    expect(repository.savePhoto).not.toHaveBeenCalled();
   });
 
   it('recusa arquivo que não é JPEG, PNG ou WebP', async () => {

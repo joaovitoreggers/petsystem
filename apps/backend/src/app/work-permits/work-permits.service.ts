@@ -16,7 +16,7 @@ import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { DRAFT_ID_CONSTRAINT, WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
 import { findGasViolations } from './gas-limits';
 import { buildOpeningSnapshot } from './opening-snapshot';
-import { detectImageMime, MAX_SITE_PHOTO_BYTES } from './site-photo';
+import { detectImageMime, MAX_SITE_PHOTO_BYTES, sanitizeSitePhoto } from './site-photo';
 import { type IWorkPermitRepository, WORK_PERMIT_REPOSITORY } from './repositories/work-permit-repository.interface';
 
 // `companyGroupId`/`branchId` não fazem parte do DTO (o controller nunca os
@@ -197,7 +197,8 @@ export class WorkPermitsService {
 
   /**
    * Anexa (ou troca) a foto do ponto de entrada. O tipo é conferido pelo
-   * conteúdo do arquivo, e uma PET já encerrada não aceita mudança — o
+   * conteúdo do arquivo, a imagem é regravada sem metadados (ver
+   * sanitizeSitePhoto) e uma PET já encerrada não aceita mudança — o
    * registro encerrado é o que foi assinado.
    */
   async setPhoto(id: string, data: Buffer, scope?: TenantScope): Promise<WorkPermit> {
@@ -219,7 +220,10 @@ export class WorkPermitsService {
     if (!mime) {
       throw new BadRequestException('Formato de imagem não suportado — use JPEG, PNG ou WebP');
     }
-    const updated = await this.workPermitRepository.savePhoto(id, mime, data);
+    const clean = await sanitizeSitePhoto(data, mime).catch(() => {
+      throw new BadRequestException('Não foi possível processar a imagem: arquivo corrompido ou grande demais');
+    });
+    const updated = await this.workPermitRepository.savePhoto(id, mime, clean);
     if (!updated) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }

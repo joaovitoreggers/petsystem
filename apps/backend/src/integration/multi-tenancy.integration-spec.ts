@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../app/app.module';
 import { SITE_PHOTO_BODY_PARSER } from '../app/work-permits/site-photo';
@@ -510,11 +511,15 @@ describe('Multi-tenancy (integration)', () => {
     });
 
     describe('foto do local da PET', () => {
-      // JPEG mínimo: só a assinatura do arquivo importa para o back-end.
-      const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('foto-do-silo')]);
+      let jpeg: Buffer;
       let photoPermitId: string;
 
       beforeAll(async () => {
+        // Foto de verdade, com metadados de aparelho e de localização.
+        jpeg = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#336699' } })
+          .withExif({ IFD0: { Make: 'Aparelho' }, IFD3: { GPSLatitudeRef: 'S', GPSLatitude: '25/1 15/1 0/1' } })
+          .jpeg()
+          .toBuffer();
         const res = await request(app.getHttpServer())
           .post('/api/work-permits')
           .set('Authorization', `Bearer ${adminAToken}`)
@@ -531,7 +536,7 @@ describe('Multi-tenancy (integration)', () => {
         photoPermitId = res.body.id;
       });
 
-      it('guarda a foto, devolve os mesmos bytes e não vaza o binário no JSON da PET', async () => {
+      it('guarda a foto sem metadados e reduzida, sem vazar o binário no JSON da PET', async () => {
         const put = await request(app.getHttpServer())
           .put(`/api/work-permits/${photoPermitId}/photo`)
           .set('Authorization', `Bearer ${adminAToken}`)
@@ -552,7 +557,9 @@ describe('Multi-tenancy (integration)', () => {
             res.on('data', (c: Buffer) => chunks.push(c));
             res.on('end', () => cb(null, Buffer.concat(chunks)));
           });
-        expect(Buffer.compare(get.body as Buffer, jpeg)).toBe(0);
+        const stored = await sharp(get.body as Buffer).metadata();
+        expect(stored.exif).toBeUndefined();
+        expect([stored.width, stored.height]).toEqual([2048, 1024]);
 
         const one = await request(app.getHttpServer())
           .get(`/api/work-permits/${photoPermitId}`)
