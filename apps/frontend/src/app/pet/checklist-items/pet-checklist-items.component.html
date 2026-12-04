@@ -7,17 +7,19 @@
         O checklist fixo de cada NR já traz o mínimo necessário pra abrir a
         PET. O que a sua operação verifica além disso — específico do
         equipamento, do local, do processo — entra aqui, por norma. Some ao
-        checklist do assistente "Nova PET" e bloqueia a emissão igual aos
+        checklist do assistente "Nova permissão de trabalho" e bloqueia a emissão igual aos
         itens fixos.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary checklist-items__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar item
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button
+          type="button"
+          class="btn btn-primary checklist-items__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar item
+        </button>
+      }
     </div>
   </div>
 
@@ -86,10 +88,12 @@
         O checklist fixo continua valendo — cadastre aqui só o que sua
         operação verifica além dele para esta norma.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar item
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar item
+        </button>
+      }
     </div>
   }
 </div>
@@ -99,7 +103,7 @@
     <div class="dialog checklist-items__dialog" (click)="$event.stopPropagation()">
       <div class="dialog-title">{{ dialogTitle() }}</div>
       <div class="dialog-body">
-        Some ao checklist fixo desta norma no assistente "Nova PET" — SIM,
+        Some ao checklist fixo desta norma no assistente "Nova permissão de trabalho" — SIM,
         NÃO ou NA como qualquer outro item, e bloqueia a emissão do mesmo
         jeito se ficar sem resposta ou marcado NÃO.
       </div>

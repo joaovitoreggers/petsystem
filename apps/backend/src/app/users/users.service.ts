@@ -10,6 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
+import { WebAuthnCredential } from '../auth/entities/webauthn-credential.entity';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { Branch } from '../tenancy/entities/branch.entity';
 import { User } from './entities/user.entity';
@@ -35,12 +36,19 @@ function rankOf(role: string): number {
   return ROLE_RANK[role] ?? 0;
 }
 
-function assertCanManageRole(scope: TenantScope | undefined, targetRole: string): void {
+// Acima do próprio papel, ninguém. No mesmo nível, só admin e platform-admin
+// mexem em pares; os demais, apenas em si mesmos (um gestor não troca a senha
+// de outro gestor nem cria um).
+function assertCanManageRole(scope: TenantScope | undefined, targetRole: string, isSelf = false): void {
   if (!scope) {
     return; // seed/uso interno
   }
   if (rankOf(targetRole) > rankOf(scope.role)) {
     throw new ForbiddenException('Você não pode gerenciar um usuário com papel superior ao seu');
+  }
+  const mayManagePeers = scope.role === 'platform-admin' || scope.role === 'admin';
+  if (rankOf(targetRole) === rankOf(scope.role) && !mayManagePeers && !isSelf) {
+    throw new ForbiddenException('Só um papel acima do seu pode gerenciar um usuário com o mesmo papel');
   }
 }
 
@@ -77,6 +85,9 @@ export class UsersService {
     @InjectRepository(Branch)
     private readonly branchRepository?: Repository<Branch>,
     @Optional() private readonly sessionCache?: UserSessionCache,
+    @Optional()
+    @InjectRepository(WebAuthnCredential)
+    private readonly webAuthnCredentials?: Repository<WebAuthnCredential>,
   ) {}
 
   private async assertBranchInGroup(branchId: string | null, companyGroupId: string | null): Promise<void> {
@@ -133,15 +144,16 @@ export class UsersService {
     });
   }
 
-  async update(id: string, data: UpdateUserInput, scope?: TenantScope): Promise<User> {
+  async update(id: string, data: UpdateUserInput, scope?: TenantScope, actorId?: string): Promise<User> {
     const current = await this.userRepository.findById(id);
     if (!current) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
-    assertCanManageRole(scope, current.role);
+    const isSelf = actorId === id;
+    assertCanManageRole(scope, current.role, isSelf);
     if (data.role !== undefined) {
-      assertCanManageRole(scope, data.role);
+      assertCanManageRole(scope, data.role, isSelf);
     }
 
     if (data.email !== undefined) {
@@ -194,6 +206,8 @@ export class UsersService {
     if (!deleted) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
+    // A chave pública da biometria é dado do titular: não fica órfã no banco.
+    await this.webAuthnCredentials?.delete({ userId: id });
   }
 
   validatePassword(plainTextPassword: string, passwordHash: string): Promise<boolean> {

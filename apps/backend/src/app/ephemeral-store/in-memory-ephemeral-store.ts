@@ -35,7 +35,8 @@ export class InMemoryEphemeralStore implements EphemeralStore {
   }
 
   async increment(key: string, ttlMs: number): Promise<number> {
-    const next = (await this.getCount(key)) + 1;
+    // Sem `await` entre ler e gravar: o incremento precisa ser atômico, como no Redis.
+    const next = Number(this.live(key)?.value ?? 0) + 1;
     this.entries.set(key, { value: String(next), expiresAt: Date.now() + ttlMs });
     return next;
   }

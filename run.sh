@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sobe o ambiente (front-end, back-end e Postgres) via Docker Compose e
-# popula os usuários de teste. Pensado tanto para dev local quanto para um
+# Sobe o ambiente (front-end, back-end e Postgres) via Docker Compose; com
+# --seed, popula os usuários de teste. Pensado tanto para dev local quanto para um
 # primeiro deploy num servidor caseiro (ex.: EasyPanel apontando pra este
 # docker-compose.yml) — não assume Node/npm instalados no host, só Docker.
 set -euo pipefail
@@ -18,8 +18,12 @@ fi
 
 docker compose up --build -d --wait
 
-echo "Populando usuários de teste (idempotente)..."
-docker compose exec backend npm run backend:seed
+# Dados de demonstração (usuários com a senha publicada no repositório) só com
+# pedido explícito: ./run.sh --seed. Nunca num servidor acessível de fora.
+if [ "${1:-}" = "--seed" ]; then
+  echo "Populando usuários de teste (idempotente)..."
+  docker compose exec -e ALLOW_DEMO_SEED=true backend npm run backend:seed
+fi
 
 cat <<EOF
 

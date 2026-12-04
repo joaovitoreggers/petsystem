@@ -9,14 +9,16 @@
         acompanhar. Cadastro separado do quadro de Funcionários — é só
         quem responde a emergência.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary brigade__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar contato
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button
+          type="button"
+          class="btn btn-primary brigade__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar contato
+        </button>
+      }
     </div>
   </div>
 
@@ -82,10 +84,12 @@
         — cadastre a brigada de emergência para que o alerta chegue direto
         no celular de quem precisa saber.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar contato
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar contato
+        </button>
+      }
     </div>
   }
 </div>

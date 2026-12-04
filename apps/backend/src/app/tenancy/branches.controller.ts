@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   Body,
   Controller,
@@ -11,9 +12,9 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
@@ -55,7 +56,7 @@ export class BranchesController {
 
   @Get()
   async findAll(
-    @Param('groupId') groupId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Branch[]> {
     assertCanReadGroup(user, groupId);
@@ -64,10 +65,10 @@ export class BranchesController {
   }
 
   @Post()
-  @Roles('platform-admin', 'admin')
+  @Can('filial.alterar')
   @HttpCode(HttpStatus.CREATED)
   async create(
-    @Param('groupId') groupId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
     @Body() dto: CreateBranchDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Branch> {
@@ -77,10 +78,10 @@ export class BranchesController {
   }
 
   @Patch(':branchId')
-  @Roles('platform-admin', 'admin')
+  @Can('filial.alterar')
   async update(
-    @Param('groupId') groupId: string,
-    @Param('branchId') branchId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
     @Body() dto: UpdateBranchDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Branch> {
@@ -95,11 +96,11 @@ export class BranchesController {
   // 409 se ainda houver usuário, PET ou funcionário vinculado — ver
   // BranchesService.delete.
   @Delete(':branchId')
-  @Roles('platform-admin', 'admin')
+  @Can('filial.alterar')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
-    @Param('groupId') groupId: string,
-    @Param('branchId') branchId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
     assertCanManageGroup(user, groupId);

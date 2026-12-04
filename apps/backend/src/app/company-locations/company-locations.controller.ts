@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   Body,
   Controller,
@@ -9,11 +10,10 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { CompanyLocationsService } from './company-locations.service';
@@ -38,6 +38,7 @@ export class CompanyLocationsController {
     return this.companyLocationsService.findAll(scopeFromUser(currentUser));
   }
 
+  @Can('cadastro.alterar')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   create(
@@ -47,23 +48,21 @@ export class CompanyLocationsController {
     return this.companyLocationsService.create(dto, scopeFromUser(currentUser));
   }
 
+  @Can('cadastro.alterar')
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCompanyLocationDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<CompanyLocation> {
     return this.companyLocationsService.update(id, dto, scopeFromUser(currentUser));
   }
 
+  @Can('cadastro.alterar')
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
     return this.companyLocationsService.delete(id, scopeFromUser(currentUser));

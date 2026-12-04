@@ -71,6 +71,10 @@ export class TeamMemberRepository implements ITeamMemberRepository {
     if (data.documents !== undefined) member.documents = data.documents;
     if (data.phone !== undefined) member.phone = data.phone;
     if (data.pinHash !== undefined) member.pinHash = data.pinHash;
+    if (data.pinSetAt !== undefined) member.pinSetAt = data.pinSetAt;
+    if (data.pinSetBy !== undefined) member.pinSetBy = data.pinSetBy;
+    if (data.pinSetMethod !== undefined) member.pinSetMethod = data.pinSetMethod;
+    if (data.pinSetReason !== undefined) member.pinSetReason = data.pinSetReason;
     return this.repository.save(member);
   }
 

@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, MaxLength, IsString, IsUUID, Matches, MinLength } from 'class-validator';
 
 export const USER_ROLES = [
   'platform-admin',
@@ -18,7 +18,9 @@ export class CreateUserDto {
   email!: string;
 
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
+  // bcrypt ignora o que passa de 72 bytes.
+  @MaxLength(72)
   password!: string;
 
   @IsIn(USER_ROLES)

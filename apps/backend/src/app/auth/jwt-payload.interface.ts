@@ -4,6 +4,7 @@ export interface JwtPayload {
   role: string;
   companyGroupId?: string | null;
   branchId?: string | null;
+  iat?: number;
 }
 
 export interface AuthenticatedUser {

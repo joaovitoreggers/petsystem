@@ -8,94 +8,249 @@
       <span class="brand__word"><b>PET DIGITAL</b></span>
     </a>
     <div class="nav__links">
+      <a href="#riscos">Riscos do papel</a>
       <a href="#como-funciona">Como funciona</a>
       <a href="#painel">Painel de gestão</a>
-      <a href="#funcionalidades">Funcionalidades</a>
       <a href="#sandbox">Sandbox</a>
       <a href="#seguranca">Confiança</a>
       <a routerLink="/pet" class="btn btn--ghost-dark">Entrar</a>
-      <a routerLink="/sandbox" class="btn btn--steel">Testar agora</a>
+      <a href="/sandbox" class="btn btn--steel">Testar agora</a>
       <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--amber">Agendar demonstração</a>
     </div>
   </div>
 </nav>
 
 <main id="top">
-  <section class="hero" style="padding-block-start: 76px;">
+  <section class="hero">
     <div class="wrap hero__grid">
-      <div>
-        <span class="eyebrow"><span class="dot"></span>Para SESMT e gestão de segurança do trabalho</span>
+      <div class="hero__copy">
+        <span class="eyebrow"><app-icon name="shield" [size]="15" />Para SESMT e segurança do trabalho</span>
         <h1>A Permissão de Entrada e Trabalho não cabe mais numa <em>prancheta</em>.</h1>
         <p class="lede">O PET Digital emite, mede e encerra a permissão de entrada e trabalho em áreas de risco direto do celular do técnico — checklist certo, atmosfera monitorada e equipe com capacitação em dia, tudo visível em tempo real para quem lidera a segurança.</p>
         <div class="hero__ctas">
-          <a routerLink="/sandbox" class="btn btn--amber">Testar o sistema agora</a>
+          <a href="/sandbox" class="btn btn--amber">Testar o sistema agora</a>
           <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--ghost-dark">Agendar demonstração</a>
-          <a class="btn btn--ghost-dark" href="#funcionalidades">Ver funcionalidades</a>
         </div>
-        <div class="hero__meta">
-          <div><b>4</b>gases medidos por leitura</div>
-          <div><b>5</b>áreas de risco cobertas</div>
-          <div><b>0</b>papel na frente de trabalho</div>
-        </div>
+        <ul class="hero__stats">
+          <li class="stat">
+            <span class="stat__icon"><app-icon name="gauge" [size]="19" /></span>
+            <span><b>4</b><small>gases medidos por leitura</small></span>
+          </li>
+          <li class="stat">
+            <span class="stat__icon"><app-icon name="shield" [size]="19" /></span>
+            <span><b>7</b><small>áreas de risco cobertas</small></span>
+          </li>
+          <li class="stat">
+            <span class="stat__icon"><app-icon name="document" [size]="19" /></span>
+            <span><b>0</b><small>papel na frente de trabalho</small></span>
+          </li>
+        </ul>
       </div>
 
-      <div
-        class="stage"
-        role="img"
-        aria-label="Demonstração do PET Digital: no celular, o técnico emite uma permissão de entrada e trabalho passo a passo; no notebook, o gestor acompanha o painel e abre a análise de causas por inteligência artificial; no tablet, o SESMT gerencia os funcionários e a validade das NRs"
-      >
-        <div class="laptop">
-          <div class="laptop__lid">
-            <div class="laptop__screen">
-              <img class="mock__still" src="assets/demo/demo-notebook-poster.jpg" alt="" width="1280" height="800" />
-              <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-notebook-poster.jpg" aria-hidden="true" tabindex="-1">
-                <source src="assets/demo/demo-notebook.webm" type="video/webm" />
-                <source src="assets/demo/demo-notebook.mp4" type="video/mp4" />
-              </video>
-            </div>
-          </div>
-          <div class="laptop__base"></div>
-        </div>
+      <div class="hero__art">
+        <img class="hero__people" src="assets/landing/operarios-recorte.webp" alt="Dois operários com capacete conferindo um tablet" width="948" height="1100" />
+      </div>
+    </div>
 
-        <div class="tablet">
-          <div class="tablet__screen">
-            <div class="tablet__status" aria-hidden="true">
-              <span>09:41</span>
-              <span class="phone__icons"><i></i><i></i><b></b></span>
+    <div class="hero__norms">
+      <ul class="wrap" aria-label="Normas regulamentadoras cobertas">
+        <li><b>NR-33</b><span>Espaço confinado</span></li>
+        <li><b>NR-35</b><span>Altura</span></li>
+        <li><b>NR-10</b><span>Eletricidade</span></li>
+        <li><b>NR-12</b><span>Máquinas</span></li>
+        <li><b>NR-20</b><span>Inflamáveis</span></li>
+        <li><b>NR-34</b><span>Naval</span></li>
+        <li><b>NR-37</b><span>Plataforma</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="riscos" class="scene">
+    <div class="wrap">
+      <div class="scene__head">
+        <span class="kicker kicker--on-ink">O risco que cabe numa folha</span>
+        <h2>São 7h40. A equipe espera para entrar no silo.</h2>
+        <p>A permissão está numa prancheta. O detector está na mão de alguém. A planilha de treinamentos está no computador do escritório. E a decisão de liberar é agora.</p>
+      </div>
+      <ol class="scene__questions">
+        <li><span>1</span>O checklist é mesmo o desta atividade?</li>
+        <li><span>2</span>A atmosfera foi medida, e está dentro do limite?</li>
+        <li><span>3</span>Todos estão com ASO e NR em dia?</li>
+        <li><span>4</span>Se algo der errado, você consegue provar o que foi feito?</li>
+      </ol>
+      <p class="scene__punch">No papel, cada resposta depende de memória, pressa e sorte. <em>Em área de risco, isso é pouco.</em></p>
+    </div>
+  </section>
+
+  <section id="funcionalidades" class="stories">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Do risco à solução</span>
+        <h2>Seis falhas do papel, e o que fecha cada uma</h2>
+        <p>Você continua responsável pela decisão. O PET Digital garante que ela seja tomada com a informação certa na tela, e que fique registrada.</p>
+      </div>
+      <div class="chapters">
+        <article class="chapter">
+          <div class="chapter__story">
+            <span class="chapter__num">Risco 01</span>
+            <h3>O checklist é o mesmo para qualquer serviço</h3>
+            <p class="chapter__risk">O formulário genérico não sabe se o trabalho é num silo ou numa torre. Itens que importam ficam de fora, e a coluna de "SIM" é preenchida de cima a baixo, no automático.</p>
+            <p class="chapter__cost"><b>O que está em jogo:</b> Uma permissão assinada que não conferiu o risco de verdade.</p>
+            <div class="chapter__solution">
+              <span class="chapter__label">Com o PET Digital</span>
+              <h4>Checklist por norma, que trava a emissão</h4>
+              <p>Marcou a área de risco, o checklist daquela norma aparece sozinho. Item sem resposta ou marcado "NÃO" não deixa a PET seguir.</p>
             </div>
-            <div class="tablet__media">
-              <img class="mock__still" src="assets/demo/demo-tablet-poster.jpg" alt="" width="768" height="1024" />
-              <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-tablet-poster.jpg" aria-hidden="true" tabindex="-1">
-                <source src="assets/demo/demo-tablet.webm" type="video/webm" />
-                <source src="assets/demo/demo-tablet.mp4" type="video/mp4" />
-              </video>
-            </div>
-            <div class="tablet__home" aria-hidden="true"><i></i></div>
           </div>
+          <figure class="evidence" aria-label="Exemplo ilustrativo: Checklist · NR-33">
+            <figcaption>Checklist · NR-33<small>exemplo ilustrativo</small></figcaption>
+            <ul>
+              <li class="ok"><span>Energias bloqueadas e etiquetadas?</span><b>SIM</b></li>
+              <li class="ok"><span>Ventilação instalada e ligada?</span><b>SIM</b></li>
+              <li class="bad"><span>Meios de resgate no local?</span><b>NÃO</b></li>
+            </ul>
+            <p class="evidence__foot">Emissão bloqueada até resolver</p>
+          </figure>
+        </article>
+        <article class="chapter">
+          <div class="chapter__story">
+            <span class="chapter__num">Risco 02</span>
+            <h3>A leitura de gás vira um número rabiscado</h3>
+            <p class="chapter__risk">O detector apitou, alguém anotou no canto da folha, e a equipe entrou. Horas depois, ninguém sabe dizer qual era o valor, nem quando foi medido.</p>
+            <p class="chapter__cost"><b>O que está em jogo:</b> Atmosfera perigosa descoberta tarde demais.</p>
+            <div class="chapter__solution">
+              <span class="chapter__label">Com o PET Digital</span>
+              <h4>Atmosfera conferida na hora, com alarme</h4>
+              <p>O₂, CO, H₂S e LEL lançados do detector portátil. Fora do limite, o assistente não avança; com a PET aberta, a nova medição liga o alarme e fica no histórico.</p>
+            </div>
+          </div>
+          <figure class="evidence" aria-label="Exemplo ilustrativo: Medição atmosférica">
+            <figcaption>Medição atmosférica<small>exemplo ilustrativo</small></figcaption>
+            <ul>
+              <li class="ok"><span>O₂</span><b>20,8 %</b></li>
+              <li class="ok"><span>CO</span><b>6 ppm</b></li>
+              <li class="bad"><span>H₂S</span><b>11,4 ppm</b></li>
+            </ul>
+            <p class="evidence__foot">H₂S acima de 8 ppm: PET em alarme</p>
+          </figure>
+        </article>
+        <article class="chapter">
+          <div class="chapter__story">
+            <span class="chapter__num">Risco 03</span>
+            <h3>O documento vencido entra junto com o trabalhador</h3>
+            <p class="chapter__risk">Conferir ASO e NR de cada pessoa numa planilha, na pressa da liberação, é pedir para um vencimento passar. Ele costuma aparecer na auditoria, não na portaria.</p>
+            <p class="chapter__cost"><b>O que está em jogo:</b> Gente sem capacitação válida dentro da área de risco.</p>
+            <div class="chapter__solution">
+              <span class="chapter__label">Com o PET Digital</span>
+              <h4>Crachá em QR com a validade à vista</h4>
+              <p>A câmera lê o crachá e mostra a situação de cada documento antes de liberar. Sem o ASO e os treinamentos que a área exige, ou com um deles vencido, a pessoa não entra na PET.</p>
+            </div>
+          </div>
+          <figure class="evidence" aria-label="Exemplo ilustrativo: Crachá e permissão">
+            <figcaption>Crachá e permissão<small>exemplo ilustrativo</small></figcaption>
+            <ul>
+              <li class="ok"><span>ASO</span><b>válido</b></li>
+              <li class="warn"><span>NR-33</span><b>vence em 28 dias</b></li>
+              <li class="bad"><span>NR-35</span><b>vencida</b></li>
+            </ul>
+            <p class="evidence__foot">Entrada bloqueada até regularizar</p>
+          </figure>
+        </article>
+        <aside class="midcta">
+          <p><b>Reconheceu a sua operação?</b> Veja o checklist travar e o alarme disparar com dados de demonstração, sem cadastro.</p>
+          <a href="/sandbox" class="btn btn--amber">Testar agora no sandbox</a>
+        </aside>
+        <article class="chapter">
+          <div class="chapter__story">
+            <span class="chapter__num">Risco 04</span>
+            <h3>A assinatura não prova quase nada</h3>
+            <p class="chapter__risk">Uma rubrica no pé da página não diz quando foi feita, nem se o conteúdo mudou depois. Se algo dá errado, a discussão começa justamente por ela.</p>
+            <p class="chapter__cost"><b>O que está em jogo:</b> Responsabilidade difícil de comprovar.</p>
+            <div class="chapter__solution">
+              <span class="chapter__label">Com o PET Digital</span>
+              <h4>Assinatura eletrônica rastreável</h4>
+              <p>Biometria do aparelho, crachá com PIN ou código por SMS/WhatsApp. Cada assinatura guarda quem, quando e sobre qual conteúdo; se algo mudar, é preciso assinar de novo.</p>
+            </div>
+          </div>
+          <figure class="evidence" aria-label="Exemplo ilustrativo: Assinaturas da PET">
+            <figcaption>Assinaturas da PET<small>exemplo ilustrativo</small></figcaption>
+            <ul>
+              <li class="ok"><span>Emitente · biometria</span><b>07:42</b></li>
+              <li class="ok"><span>Executante · crachá + PIN</span><b>07:44</b></li>
+              <li class="ok"><span>Conteúdo assinado</span><b>conferido</b></li>
+            </ul>
+            <p class="evidence__foot">Geolocalização registrada quando permitida</p>
+          </figure>
+        </article>
+        <article class="chapter">
+          <div class="chapter__story">
+            <span class="chapter__num">Risco 05</span>
+            <h3>Na emergência, ninguém sabe quem está lá dentro</h3>
+            <p class="chapter__risk">A folha está com o vigia, no bolso, do outro lado da planta. Enquanto alguém liga, pergunta e procura, os minutos passam.</p>
+            <p class="chapter__cost"><b>O que está em jogo:</b> Evacuação lenta e brigada sem informação.</p>
+            <div class="chapter__solution">
+              <span class="chapter__label">Com o PET Digital</span>
+              <h4>Evacuação a um toque, com a equipe na tela</h4>
+              <p>O painel mostra as frentes abertas. Um toque registra o alerta e avisa a brigada cadastrada por SMS e WhatsApp, com um link de status que abre sem login.</p>
+            </div>
+          </div>
+          <figure class="evidence" aria-label="Exemplo ilustrativo: Alerta de evacuação">
+            <figcaption>Alerta de evacuação<small>exemplo ilustrativo</small></figcaption>
+            <ul>
+              <li class="bad"><span>Frente</span><b>Silo de milho 04</b></li>
+              <li class="warn"><span>Pessoas na equipe</span><b>3</b></li>
+              <li class="ok"><span>Brigada</span><b>avisada</b></li>
+            </ul>
+            <p class="evidence__foot">Link de status para quem vai socorrer</p>
+          </figure>
+        </article>
+        <article class="chapter">
+          <div class="chapter__story">
+            <span class="chapter__num">Risco 06</span>
+            <h3>A prova está numa caixa de arquivo</h3>
+            <p class="chapter__risk">Folha molhada, ilegível ou perdida entre turnos. Quando a fiscalização pede o histórico, começa a caça ao papel, e a análise de causas fica para depois.</p>
+            <p class="chapter__cost"><b>O que está em jogo:</b> Auditoria reconstruída de memória.</p>
+            <div class="chapter__solution">
+              <span class="chapter__label">Com o PET Digital</span>
+              <h4>Histórico, foto do local e relatório prontos</h4>
+              <p>Emissão, medições, alertas, foto do ponto de entrada e encerramento ficam na própria PET. Relatório em PDF por período e análise de causas por IA para a reunião de segurança.</p>
+            </div>
+          </div>
+          <figure class="evidence" aria-label="Exemplo ilustrativo: Linha do tempo da PET">
+            <figcaption>Linha do tempo da PET<small>exemplo ilustrativo</small></figcaption>
+            <ul>
+              <li class="ok"><span>Emitida e assinada</span><b>07:44</b></li>
+              <li class="ok"><span>Nova medição</span><b>09:10</b></li>
+              <li class="ok"><span>Encerrada com assinatura</span><b>11:58</b></li>
+            </ul>
+            <p class="evidence__foot">Relatório em PDF quando precisar</p>
+          </figure>
+        </article>
+      </div>
+
+      <div class="features features--more">
+        <div class="feature">
+          <h3>Entrada pela biometria</h3>
+          <p>Face ID, Touch ID, Windows Hello ou digital: o técnico entra sem digitar senha a cada vez.</p>
         </div>
-        <div class="phone">
-          <span class="phone__btn phone__btn--l1"></span><span class="phone__btn phone__btn--l2"></span><span class="phone__btn phone__btn--l3"></span><span class="phone__btn phone__btn--r"></span>
-          <div class="phone__screen">
-            <div class="phone__status" aria-hidden="true">
-              <span class="phone__time">09:41</span>
-              <span class="phone__icons"><i></i><i></i><b></b></span>
-            </div>
-            <div class="phone__media">
-            <img class="mock__still" src="assets/demo/demo-celular-poster.jpg" alt="" width="600" height="1298" />
-            <video class="mock__video" autoplay muted loop playsinline preload="metadata" poster="assets/demo/demo-celular-poster.jpg" aria-hidden="true" tabindex="-1">
-              <source src="assets/demo/demo-celular.webm" type="video/webm" />
-              <source src="assets/demo/demo-celular.mp4" type="video/mp4" />
-            </video>
-            </div>
-            <div class="phone__home" aria-hidden="true"><i></i></div>
-          </div>
+        <div class="feature">
+          <h3>Empresas e equipes organizadas</h3>
+          <p>Próprios e terceiros ligados à empresa e à equipe certas, com a empresa executante saindo sozinha na PET.</p>
+        </div>
+        <div class="feature">
+          <h3>Várias unidades, um painel</h3>
+          <p>Mais de uma indústria ou filial no mesmo sistema, cada gestor vendo só a operação que é dele.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section>
+  <section class="recap">
     <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Antes e depois</span>
+        <h2>O mesmo trabalho, outra segurança</h2>
+      </div>
       <div class="compare">
         <div class="before">
           <span class="tag">O custo de continuar no papel</span>
@@ -111,7 +266,7 @@
           <ul>
             <li>Checklist certo aparece sozinho pela área marcada — NR-33, NR-35, NR-34 ou NR-37</li>
             <li>Leitura de atmosfera registrada na hora, com histórico e alerta automático fora da faixa</li>
-            <li>Quem está com a capacitação vencida aparece bloqueado, com o motivo à vista, antes de liberar</li>
+            <li>Documento exigido ausente ou vencido bloqueia a entrada na PET</li>
             <li>A liderança vê, agora, toda frente de risco aberta, em qualquer unidade</li>
           </ul>
         </div>
@@ -266,57 +421,25 @@
     </div>
   </section>
 
-  <section id="funcionalidades">
+  <section id="seguranca">
     <div class="wrap">
       <div class="section-head">
-        <span class="kicker">Funcionalidades</span>
-        <h2>Construído em cima da norma, não ao lado dela</h2>
-        <p>Cada tela resolve um problema específico de quem emite, autoriza ou audita uma PET — não é um formulário genérico com campos a mais.</p>
-        <div class="section-cta"><a routerLink="/sandbox" class="btn btn--ink">Testar no sandbox</a></div>
+        <span class="kicker">Confiança</span>
+        <h2>Pronto para a auditoria, o tempo todo</h2>
+        <p>Cada permissão, cada leitura e cada liberação fica registrada — não é preciso reconstruir o que aconteceu depois que já aconteceu.</p>
       </div>
-      <div class="features">
-        <div class="feature">
-          <div class="feature__icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.8H7a2 2 0 0 0-2 2v14.4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.8Z"/><path d="M14 2.8v5h5"/><path d="m8.5 13.5 2 2 4.5-4.5"/></svg>
-          </div>
-          <h3>Checklist por norma</h3>
-          <p>Sua equipe nunca mais usa o checklist errado para o serviço errado — a norma certa aparece sozinha assim que a área de risco é marcada.</p>
-          <div class="nrs"><span class="nr-tag">NR-33</span><span class="nr-tag">NR-35</span><span class="nr-tag">NR-10</span><span class="nr-tag">NR-12</span><span class="nr-tag">NR-20</span><span class="nr-tag">NR-34</span><span class="nr-tag">NR-37</span></div>
+      <div class="sec-grid">
+        <div class="sec-statement">
+          <h4>Histórico que não se perde</h4>
+          <p>Emissão, medições, alertas e encerramento ficam permanentes na própria PET — nada se perde entre um turno e o outro, e nenhuma pergunta da auditoria fica sem resposta.</p>
         </div>
-        <div class="feature">
-          <div class="feature__icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8a8.8 8.8 0 1 0 0 17.6 8.8 8.8 0 0 0 0-17.6Z"/><path d="M12 7v5.4l3.6 2.1"/></svg>
-          </div>
-          <h3>Atmosfera monitorada</h3>
-          <p>Cada leitura de gás fica registrada, com alerta automático assim que algo sai da faixa segura — antes que vire um incidente, não depois de um relatório.</p>
-        </div>
-        <div class="feature">
-          <div class="feature__icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><path d="M16.5 5.6a3.2 3.2 0 0 1 0 6.1"/><path d="M18 14.4a6.2 6.2 0 0 1 3.2 5.6"/></svg>
-          </div>
-          <h3>Equipe com capacitação em dia</h3>
-          <p>Vigia e resgatista com documento vencido não somem da lista — aparecem bloqueados, com o motivo à vista, para a decisão ficar com o técnico responsável.</p>
-        </div>
-        <div class="feature">
-          <div class="feature__icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2a8.8 8.8 0 0 0-8.8 8.8v2.6"/><path d="M12 3.2A8.8 8.8 0 0 1 20.8 12v2.6"/><path d="M7.4 21a13.5 13.5 0 0 1-.8-4.6V12a5.4 5.4 0 0 1 10.8 0v1.4"/><path d="M4.6 17.8A16.7 16.7 0 0 1 4 12"/></svg>
-          </div>
-          <h3>Entrada rápida no celular</h3>
-          <p>Face ID, Touch ID, Windows Hello ou impressão digital — o técnico entra sem digitar senha toda vez, sem abrir mão da segurança.</p>
-        </div>
-        <div class="feature">
-          <div class="feature__icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="8.5" rx="1.3"/><rect x="13.5" y="3" width="7.5" height="5.5" rx="1.3"/><rect x="3" y="14.5" width="7.5" height="6.5" rx="1.3"/><rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.3"/></svg>
-          </div>
-          <h3>Painel multi-unidade</h3>
-          <p>Gerencia mais de uma indústria ou filial num único painel — cada gestor enxerga só a operação que é dele.</p>
-        </div>
-        <div class="feature">
-          <div class="feature__icon" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 13.7 8l4.8 1.7-4.8 1.7L12 16.2l-1.7-4.8L5.5 9.7 10.3 8Z"/><path d="M18.6 15.4l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg>
-          </div>
-          <h3>Causas prováveis por IA</h3>
-          <p>Relatório com principais causas, pontos fora do padrão e recomendações, pronto pra reunião de segurança — sem juntar PET por PET manualmente.</p>
+
+        <div class="compliance-card">
+          <span class="kicker">O que fica pronto para a auditoria</span>
+          <div class="check-row"><span class="check-item">✓ PET completa, com checklist da norma respondido</span></div>
+          <div class="check-row"><span class="check-item">✓ Histórico de medições de atmosfera, com hora e valor</span></div>
+          <div class="check-row"><span class="check-item">✓ Equipe com a função de cada um e assinaturas com data e hora</span></div>
+          <div class="check-row"><span class="check-item">✓ Relatório em PDF por período, pronto para apresentar</span></div>
         </div>
       </div>
     </div>
@@ -335,7 +458,7 @@
             <li><b>Completo:</b> todos os módulos, com 4 perfis de acesso para experimentar.</li>
           </ul>
           <div class="sbx__actions">
-            <a routerLink="/sandbox" class="btn btn--amber">Entrar no sandbox</a>
+            <a href="/sandbox" class="btn btn--amber">Entrar no sandbox</a>
             <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--ghost-dark">Prefiro uma demonstração guiada</a>
           </div>
         </div>
@@ -349,26 +472,33 @@
     </div>
   </section>
 
-  <section id="seguranca">
+  <section id="duvidas">
     <div class="wrap">
       <div class="section-head">
-        <span class="kicker">Confiança</span>
-        <h2>Pronto para a auditoria, o tempo todo</h2>
-        <p>Cada permissão, cada leitura e cada liberação fica registrada — não é preciso reconstruir o que aconteceu depois que já aconteceu.</p>
+        <span class="kicker">Antes de decidir</span>
+        <h2>Perguntas que todo SESMT faz</h2>
       </div>
-      <div class="sec-grid">
-        <div class="sec-statement">
-          <h4>Histórico que não se perde</h4>
-          <p>Emissão, medições, alertas e encerramento ficam permanentes na própria PET — nada se perde entre um turno e o outro, e nenhuma pergunta da auditoria fica sem resposta.</p>
-        </div>
-
-        <div class="compliance-card">
-          <span class="kicker">O que fica pronto para a auditoria</span>
-          <div class="check-row"><span class="check-item">✓ PET completa, com checklist da norma respondido</span></div>
-          <div class="check-row"><span class="check-item">✓ Histórico de medições de atmosfera, com hora e valor</span></div>
-          <div class="check-row"><span class="check-item">✓ Ressalvas documentadas, com nome e motivo de quem liberou</span></div>
-          <div class="check-row"><span class="check-item">✓ Relatório em PDF por período, pronto para apresentar</span></div>
-        </div>
+      <div class="faq">
+        <details>
+          <summary>Minha equipe de campo vai conseguir usar?</summary>
+          <p>O assistente segue a ordem que o técnico já conhece: área, atividade, gases, checklist, crachás e assinaturas, uma etapa por vez. A melhor forma de avaliar é colocar alguém do campo para testar no sandbox.</p>
+        </details>
+        <details>
+          <summary>Preciso instalar algum aplicativo?</summary>
+          <p>Não. O PET Digital abre no navegador do celular, do tablet ou do computador. A leitura de crachá usa a câmera do aparelho.</p>
+        </details>
+        <details>
+          <summary>O sistema substitui o responsável técnico?</summary>
+          <p>Não. Ele confere, avisa, bloqueia o que a regra manda bloquear e registra. A decisão e a responsabilidade continuam com quem emite e autoriza o trabalho.</p>
+        </details>
+        <details>
+          <summary>Funciona com mais de uma unidade e com terceiros?</summary>
+          <p>Sim. Há grupos e filiais com acesso separado, e cada funcionário é ligado a uma empresa, própria ou terceira, e a uma equipe.</p>
+        </details>
+        <details>
+          <summary>Como eu começo?</summary>
+          <p>Teste agora no sandbox, com dados de demonstração. Se fizer sentido, chame no WhatsApp e mostramos o PET Digital com a rotina da sua operação.</p>
+        </details>
       </div>
     </div>
   </section>
@@ -377,12 +507,12 @@
     <div class="wrap">
       <div class="cta">
         <div>
-          <h2>Leve o PET Digital para a próxima frente de trabalho.</h2>
-          <p>Sem prancheta, sem planilha perdida: cada permissão emitida, cada leitura de gás e cada checklist fica registrado e visível para quem precisa decidir rápido.</p>
+          <h2>A próxima permissão ainda vai ser no papel?</h2>
+          <p>Leve para a conversa um serviço de risco que a sua equipe faz toda semana. Mostramos como ele fica no PET Digital, do checklist ao encerramento.</p>
         </div>
         <div class="cta__actions">
-          <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--amber">Falar no WhatsApp</a>
-          <a routerLink="/sandbox" class="btn btn--steel">Testar no sandbox</a>
+          <a [href]="whatsappUrl" target="_blank" rel="noopener" class="btn btn--amber">Agendar demonstração</a>
+          <a href="/sandbox" class="btn btn--steel">Testar no sandbox</a>
           <a routerLink="/pet" class="btn btn--ghost-dark">Acessar o sistema</a>
         </div>
       </div>
@@ -396,7 +526,7 @@
       <img class="foot-logo" src="brand/pitantech-logo-light.svg" alt="Pitantech sistemas" height="56" />
       <span>PET Digital — segurança do trabalho, sem papel</span>
     </div>
-    <div class="foot-stack">© 2026 Pitantech · Tecnologia que transforma</div>
+    <div class="foot-stack">© 2026 Pitantech · Tecnologia que transforma · <a routerLink="/privacidade">Privacidade</a></div>
   </div>
 </footer>
 

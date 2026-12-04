@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -42,7 +43,7 @@ export class CompanyGroupsController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateCompanyGroupDto): Promise<CompanyGroup> {
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCompanyGroupDto): Promise<CompanyGroup> {
     return this.companyGroupsService.update(id, dto);
   }
 
@@ -50,7 +51,7 @@ export class CompanyGroupsController {
   // ver CompanyGroupsService.delete.
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id') id: string): Promise<void> {
+  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     await this.companyGroupsService.delete(id);
   }
 }

@@ -7,18 +7,19 @@
     <div class="team__head-row">
       <div class="team__head-text">
         A leitura do QR do crachá em campo consulta este cadastro. Documentação
-        vencida não bloqueia a entrada — gera um alerta crítico registrado no
-        histórico da PET; vencimento em até 30 dias libera com aviso de
-        renovação.
+        exigida ausente ou vencida bloqueia a entrada na PET; vencimento em até
+        30 dias libera com aviso de renovação.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary team__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar funcionário
-      </button>
+      @if (state.canEditRoster()) {
+        <button
+          type="button"
+          class="btn btn-primary team__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar funcionário
+        </button>
+      }
     </div>
   </div>
 
@@ -35,6 +36,7 @@
   <div class="team__filters-row">
     <div class="team__filters">
       @for (f of filters; track f) {
+        @if (state.can('funcionario.dados') || f !== 'vencimento próximo') {
         <button
           type="button"
           class="tag team__filter"
@@ -43,6 +45,7 @@
         >
           {{ f }}
         </button>
+        }
       }
     </div>
     <div class="team__legend">
@@ -77,11 +80,15 @@
           <th style="width: 24%">Funcionário</th>
           <th>Vínculo</th>
           <th>Unidade</th>
-          <th style="width: 30%">Normas e vencimentos</th>
-          <th>Próximo vencimento</th>
+          @if (state.can('funcionario.dados')) {
+            <th style="width: 30%">Normas e vencimentos</th>
+          }
+          @if (state.can('funcionario.dados')) {
+            <th>Próximo vencimento</th>
+          }
           <th>Situação</th>
           <th style="width: 60px">Crachá</th>
-          @if (state.canEditRoster()) {
+          @if (state.canSetTeamMemberPin()) {
             <th style="width: 90px">Ações</th>
           }
         </tr>
@@ -110,30 +117,34 @@
             <td data-label="Unidade" class="team__unit">
               {{ row.member.unit }}
             </td>
-            <td data-label="Normas">
-              <div class="team__docs">
-                @for (d of row.documents; track d.code) {
-                  <div class="team__doc">
-                    <span class="team__doc-icon" [style.color]="d.color">{{
-                      d.icon
-                    }}</span>
-                    <span class="team__doc-code mono">{{ d.code }}</span>
-                    <span class="team__doc-date mono">{{ d.dateLabel }}</span>
-                    <span class="team__doc-deadline" [style.color]="d.color">{{
-                      d.deadlineLabel
-                    }}</span>
-                  </div>
-                }
-              </div>
-            </td>
-            <td data-label="Próximo vencimento" class="team__next">
-              {{ row.nextDocLabel }}
-              <span
-                class="team__next-deadline"
-                [style.color]="row.nextDeadlineColor"
-                >{{ row.nextDeadlineLabel }}</span
-              >
-            </td>
+            @if (state.can('funcionario.dados')) {
+              <td data-label="Normas">
+                <div class="team__docs">
+                  @for (d of row.documents; track d.code) {
+                    <div class="team__doc">
+                      <span class="team__doc-icon" [style.color]="d.color">{{
+                        d.icon
+                      }}</span>
+                      <span class="team__doc-code mono">{{ d.code }}</span>
+                      <span class="team__doc-date mono">{{ d.dateLabel }}</span>
+                      <span class="team__doc-deadline" [style.color]="d.color">{{
+                        d.deadlineLabel
+                      }}</span>
+                    </div>
+                  }
+                </div>
+              </td>
+            }
+            @if (state.can('funcionario.dados')) {
+              <td data-label="Próximo vencimento" class="team__next">
+                {{ row.nextDocLabel }}
+                <span
+                  class="team__next-deadline"
+                  [style.color]="row.nextDeadlineColor"
+                  >{{ row.nextDeadlineLabel }}</span
+                >
+              </td>
+            }
             <td data-label="Situação">
               <span
                 class="status-pill"
@@ -153,34 +164,36 @@
                 <app-icon name="qr" [size]="16" />
               </button>
             </td>
-            @if (state.canEditRoster()) {
+            @if (state.canSetTeamMemberPin()) {
               <td data-label="Ações" class="team__actions">
-                <button
-                  type="button"
-                  class="btn-icon-ghost"
-                  title="Editar funcionário"
-                  (click)="openEditModal(row.member)"
-                >
-                  <app-icon name="pencil" [size]="16" />
-                </button>
-                @if (state.canSetTeamMemberPin()) {
+                @if (state.canEditRoster()) {
                   <button
                     type="button"
                     class="btn-icon-ghost"
-                    title="Definir/alterar PIN de assinatura"
-                    (click)="openPinDialog(row.member)"
+                    title="Editar funcionário"
+                    (click)="openEditModal(row.member)"
                   >
-                    <app-icon name="shield" [size]="16" />
+                    <app-icon name="pencil" [size]="16" />
                   </button>
                 }
                 <button
                   type="button"
-                  class="btn-icon-ghost btn-icon-ghost--danger"
-                  title="Excluir funcionário"
-                  (click)="openDeleteDialog(row.member)"
+                  class="btn-icon-ghost"
+                  title="Definir/alterar PIN de assinatura"
+                  (click)="openPinDialog(row.member)"
                 >
-                  <app-icon name="trash" [size]="16" />
+                  <app-icon name="shield" [size]="16" />
                 </button>
+                @if (state.canEditRoster()) {
+                  <button
+                    type="button"
+                    class="btn-icon-ghost btn-icon-ghost--danger"
+                    title="Excluir funcionário"
+                    (click)="openDeleteDialog(row.member)"
+                  >
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                }
               </td>
             }
           </tr>
@@ -197,10 +210,12 @@
         Troque o filtro acima ou cadastre um novo trabalhador para liberar a
         entrada dele em campo.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar funcionário
-      </button>
+      @if (state.canEditRoster()) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar funcionário
+        </button>
+      }
     </div>
   }
 </div>
@@ -406,7 +421,7 @@
       <div class="dialog-title">Crachá em QR code</div>
       <div class="dialog-body">
         {{ member.name }} · mat. {{ member.registration }}. Aponte a câmera
-        na etapa "Crachá e permissão" do assistente "Nova PET" pra liberar
+        na etapa "Quem vai trabalhar" do assistente "Nova permissão de trabalho" pra liberar
         este funcionário direto pelo QR.
       </div>
       <div class="team__qr-preview">
@@ -456,6 +471,68 @@
           (input)="pinValue.set($any($event.target).value)"
         />
       </div>
+      @if (!pinException()) {
+        @if (member.phone) {
+          <div class="dialog-body">
+            Envie um código ao celular do funcionário e digite aqui o que ele
+            informar.
+          </div>
+          <div class="team__pin-send">
+            <button type="button" class="btn btn-secondary" [disabled]="pinSending()" (click)="sendPinCode('sms')">
+              {{ pinCodeSent() ? 'Reenviar por SMS' : 'Enviar por SMS' }}
+            </button>
+            <button type="button" class="btn btn-secondary" [disabled]="pinSending()" (click)="sendPinCode('whatsapp')">
+              Enviar por WhatsApp
+            </button>
+          </div>
+          @if (pinDevCode(); as devCode) {
+            <div class="callout callout--warn">
+              @if (sandboxActive) {
+                <strong>Sandbox</strong> — por ser um sandbox, não é possível
+                enviar SMS ou WhatsApp. Use este código:
+                <span class="mono">{{ devCode }}</span>
+              } @else {
+                <strong>Modo de teste</strong> — Twilio não configurado neste
+                ambiente. Código: <span class="mono">{{ devCode }}</span>
+              }
+            </div>
+          }
+          <div class="field">
+            <label>Código recebido pelo funcionário</label>
+            <input
+              class="input"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              [value]="pinCode()"
+              (input)="pinCode.set($any($event.target).value)"
+            />
+          </div>
+        } @else {
+          <div class="callout callout--warn">
+            Funcionário sem telefone cadastrado. Peça a um admin ou gestor para
+            cadastrar o telefone ou definir o PIN com justificativa.
+          </div>
+        }
+      } @else {
+        <div class="field">
+          <label>Motivo para dispensar o código (fica registrado)</label>
+          <input
+            class="input"
+            maxlength="200"
+            placeholder="Ex.: funcionário sem celular"
+            [value]="pinReason()"
+            (input)="pinReason.set($any($event.target).value)"
+          />
+        </div>
+      }
+      @if (state.canManageTeam() && member.phone) {
+        <label class="team__pin-exception">
+          <input type="checkbox" [checked]="pinException()" (change)="pinException.set($any($event.target).checked)" />
+          Definir sem o código do funcionário
+        </label>
+      }
       @if (pinError()) {
         <div class="team__form-error">{{ pinError() }}</div>
       }

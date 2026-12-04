@@ -54,6 +54,7 @@
                   type="button"
                   class="btn-icon-ghost"
                   title="Editar usuário"
+                  [disabled]="!row.canManage"
                   (click)="openEditModal(row.user)"
                 >
                   <app-icon name="pencil" [size]="16" />
@@ -62,9 +63,9 @@
                   type="button"
                   class="btn-icon-ghost btn-icon-ghost--danger"
                   title="Excluir usuário"
-                  [disabled]="row.isSelf"
-                  [attr.aria-disabled]="row.isSelf"
-                  (click)="!row.isSelf && openDeleteDialog(row.user)"
+                  [disabled]="row.isSelf || !row.canManage"
+                  [attr.aria-disabled]="row.isSelf || !row.canManage"
+                  (click)="!row.isSelf && row.canManage && openDeleteDialog(row.user)"
                 >
                   <app-icon name="trash" [size]="16" />
                 </button>
@@ -149,7 +150,7 @@
           <input
             class="input"
             type="password"
-            placeholder="mínimo 6 caracteres"
+            placeholder="mínimo 8 caracteres"
             [value]="formPassword()"
             (input)="formPassword.set($any($event.target).value)"
           />
@@ -160,14 +161,14 @@
             class="input"
             (change)="formRole.set($any($event.target).value)"
           >
-            @for (r of roleOptions; track r.value) {
+            @for (r of roleOptions(); track r.value) {
               <option [value]="r.value" [selected]="r.value === formRole()">{{ r.label }}</option>
             }
           </select>
         </div>
       </div>
       <div class="users__role-hint">
-        @for (r of roleOptions; track r.value) {
+        @for (r of roleOptions(); track r.value) {
           @if (r.value === formRole()) {
             {{ r.description }}
           }

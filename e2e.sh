@@ -10,8 +10,12 @@ cd "$(dirname "$0")"
 
 # A suíte faz mais logins por minuto do que o limite de produção permite; o
 # limite volta ao normal na próxima subida pelo run.sh.
-THROTTLE_DISABLED=true docker compose up -d --build
-docker compose exec backend npm run backend:seed
+export THROTTLE_DISABLED=true OTP_DEV_CODE=true
+if ! grep -qsE '^JWT_SECRET=.{32,}' .env; then
+  export JWT_SECRET="$(openssl rand -hex 32)"
+fi
+docker compose up -d --build
+docker compose exec -e ALLOW_DEMO_SEED=true backend npm run backend:seed
 
 npx playwright install chromium --with-deps >/dev/null
 npx playwright test "$@"

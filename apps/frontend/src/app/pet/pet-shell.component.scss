@@ -582,3 +582,21 @@
     padding-bottom: 0;
   }
 }
+
+.shell__open-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.evac__actions {
+  flex-wrap: wrap;
+}
+
+.evac__note {
+  flex-basis: 100%;
+  margin: 0;
+}

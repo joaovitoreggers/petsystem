@@ -1,4 +1,6 @@
+import { Can } from '../auth/permissions';
 import { Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
@@ -17,6 +19,9 @@ import { PetAnalysisService } from './pet-analysis.service';
 export class PetAnalysisController {
   constructor(private readonly petAnalysisService: PetAnalysisService) {}
 
+  // Cada chamada custa dinheiro na API da OpenAI.
+  @Can('ia.analisar')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
   @HttpCode(HttpStatus.OK)
   analyze(@CurrentUser() currentUser: AuthenticatedUser): Promise<PetAnalysisResult> {

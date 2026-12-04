@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { SandboxExitDialogComponent } from './sandbox-exit-dialog.component';
 import { requestSandboxExit } from './sandbox-exit';
+import { SANDBOX_BASE } from './sandbox-flag';
 import { SandboxProfile } from './sandbox-types';
 import { SandboxService } from './sandbox.service';
 
@@ -64,14 +65,14 @@ export class SandboxBannerComponent {
 
   switchProfile(event: Event): void {
     this.sandbox.enter((event.target as HTMLSelectElement).value as SandboxProfile);
-    window.location.assign('/pet');
+    window.location.assign(`${SANDBOX_BASE}/pet`);
   }
 
   restart(): void {
     if (!window.confirm('Descartar tudo o que você fez e voltar aos dados de demonstração?')) return;
     this.sandbox.reset();
     this.sandbox.enter(this.profile);
-    window.location.assign('/pet');
+    window.location.assign(`${SANDBOX_BASE}/pet`);
   }
 
   leave(): void {

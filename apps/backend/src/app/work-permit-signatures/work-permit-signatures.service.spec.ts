@@ -40,6 +40,10 @@ function teamMember(overrides: Partial<TeamMember> = {}): TeamMember {
     documents: {},
     phone: null,
     pinHash: null,
+    pinSetAt: null,
+    pinSetBy: null,
+    pinSetMethod: null,
+    pinSetReason: null,
     createdAt: new Date(),
     ...overrides,
   } as TeamMember;
@@ -608,7 +612,7 @@ describe('WorkPermitSignaturesService', () => {
 
     it('rejects an unknown otpId', async () => {
       await expect(
-        service.verifyOtpSignatureCode({ otpId: 'missing', code: '123456', ip: null, userAgent: null, scope }),
+        service.verifyOtpSignatureCode({ currentUserId: 'u1', otpId: 'missing', code: '123456', ip: null, userAgent: null, scope }),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -616,7 +620,7 @@ describe('WorkPermitSignaturesService', () => {
       const { otpId } = await sendCode();
 
       await expect(
-        service.verifyOtpSignatureCode({ otpId, code: '000000', ip: null, userAgent: null, scope }),
+        service.verifyOtpSignatureCode({ currentUserId: 'u1', otpId, code: '000000', ip: null, userAgent: null, scope }),
       ).rejects.toThrow(UnauthorizedException);
       expect(repository.create).not.toHaveBeenCalled();
     });
@@ -626,12 +630,12 @@ describe('WorkPermitSignaturesService', () => {
 
       for (let i = 0; i < 5; i += 1) {
         await expect(
-          service.verifyOtpSignatureCode({ otpId, code: '000000', ip: null, userAgent: null, scope }),
+          service.verifyOtpSignatureCode({ currentUserId: 'u1', otpId, code: '000000', ip: null, userAgent: null, scope }),
         ).rejects.toThrow(UnauthorizedException);
       }
 
       await expect(
-        service.verifyOtpSignatureCode({ otpId, code, ip: null, userAgent: null, scope }),
+        service.verifyOtpSignatureCode({ currentUserId: 'u1', otpId, code, ip: null, userAgent: null, scope }),
       ).rejects.toThrow(UnauthorizedException);
       expect(repository.create).not.toHaveBeenCalled();
     });
@@ -641,6 +645,7 @@ describe('WorkPermitSignaturesService', () => {
       repository.create.mockResolvedValue(signature({ method: 'sms_otp' }));
 
       await service.verifyOtpSignatureCode({
+        currentUserId: 'u1',
         otpId,
         code,
         ip: '127.0.0.1',
@@ -664,11 +669,95 @@ describe('WorkPermitSignaturesService', () => {
       const { otpId, code } = await sendCode();
       repository.create.mockResolvedValue(signature({ method: 'sms_otp' }));
 
-      await service.verifyOtpSignatureCode({ otpId, code, ip: null, userAgent: null, scope });
+      await service.verifyOtpSignatureCode({ currentUserId: 'u1', otpId, code, ip: null, userAgent: null, scope });
 
       await expect(
-        service.verifyOtpSignatureCode({ otpId, code, ip: null, userAgent: null, scope }),
+        service.verifyOtpSignatureCode({ currentUserId: 'u1', otpId, code, ip: null, userAgent: null, scope }),
       ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('regras de papel e abuso', () => {
+    it('não devolve o código na resposta em produção sem OTP_DEV_CODE', async () => {
+      const previous = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        usersService.findById.mockResolvedValue(fullUser({ phone: '+5545999990000' }));
+        notificationsService.sendVerificationCode.mockResolvedValue('not_configured');
+
+        await expect(
+          service.sendOtpSignatureCode({
+            currentUserId: 'u1',
+            petRole: 'emitente',
+            lifecycleEvent: 'abertura',
+            channel: 'sms',
+            contentSnapshot: {},
+            scope,
+          }),
+        ).rejects.toThrow(BadRequestException);
+      } finally {
+        process.env.NODE_ENV = previous;
+      }
+    });
+
+    it('limita os códigos enviados ao mesmo telefone', async () => {
+      usersService.findById.mockResolvedValue(fullUser({ phone: '+5545999990000' }));
+      notificationsService.sendVerificationCode.mockResolvedValue('sent');
+      const send = () =>
+        service.sendOtpSignatureCode({
+          currentUserId: 'u1',
+          petRole: 'emitente',
+          lifecycleEvent: 'abertura',
+          channel: 'sms',
+          contentSnapshot: {},
+          scope,
+        });
+      for (let i = 0; i < 5; i += 1) await send();
+
+      await expect(send()).rejects.toThrow('Muitos códigos');
+    });
+
+    it('não aceita crachá + PIN assinando como emitente', async () => {
+      await expect(
+        service.verifyCrachaPinSignature({
+          registration: '04812',
+          pin: '1234',
+          petRole: 'emitente',
+          lifecycleEvent: 'abertura',
+          contentSnapshot: {},
+          scope,
+        }),
+      ).rejects.toThrow('só assina como executante');
+    });
+
+    it('conta tentativas de PIN em paralelo antes de comparar', async () => {
+      teamMembersService.findByRegistration.mockResolvedValue(
+        teamMember({ pinHash: await bcrypt.hash('1234', 4) }),
+      );
+      const attempt = () =>
+        service.verifyCrachaPinSignature({
+          registration: '04812',
+          pin: '9999',
+          petRole: 'executante',
+          lifecycleEvent: 'abertura',
+          contentSnapshot: {},
+          scope,
+        });
+
+      const results = await Promise.allSettled(Array.from({ length: 12 }, attempt));
+      const compared = results.filter((r) => r.status === 'rejected' && r.reason.message === 'PIN incorreto');
+
+      expect(compared).toHaveLength(5);
+    });
+
+    it('não reaproveita assinaturas de um rascunho que já virou PET', async () => {
+      repository.findByDraftId.mockResolvedValue([
+        signature({ contentHash: computeContentHash({}), workPermitId: 'PET-2026-0001' }),
+      ]);
+
+      await expect(service.requireDraftSignatures('draft-1', {}, ['emitente'], scope)).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -765,6 +854,7 @@ describe('WorkPermitSignaturesService', () => {
         signature({
           id: 'sig-1',
           workPermitId: 'PET-2026-0001',
+          petRole: 'encerrante',
           lifecycleEvent: 'encerramento',
           contentHash: 'stale-hash',
         }),
@@ -780,6 +870,7 @@ describe('WorkPermitSignaturesService', () => {
         signature({
           id: 'sig-1',
           workPermitId: 'PET-2026-0001',
+          petRole: 'encerrante',
           lifecycleEvent: 'encerramento',
           companyGroupId: 'other-group',
         }),
@@ -795,7 +886,8 @@ describe('WorkPermitSignaturesService', () => {
       const sig = signature({
         id: 'sig-1',
         workPermitId: 'PET-2026-0001',
-        lifecycleEvent: 'encerramento',
+        petRole: 'encerrante',
+          lifecycleEvent: 'encerramento',
         contentHash,
         signerName: 'Bárbara M. Garlini',
       });

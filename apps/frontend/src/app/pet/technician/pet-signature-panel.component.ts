@@ -14,6 +14,7 @@ import {
   WorkPermitSignaturesApiService,
 } from '../services/work-permit-signatures-api.service';
 import { IconComponent } from '../../shared/icon.component';
+import { RouterLink } from '@angular/router';
 
 interface MethodOption {
   id: SignatureMethod;
@@ -40,7 +41,7 @@ const METHOD_OPTIONS: Record<SignatureMethod, MethodOption> = {
 @Component({
   selector: 'app-pet-signature-panel',
   standalone: true,
-  imports: [IconComponent, DatePipe],
+  imports: [IconComponent, DatePipe, RouterLink],
   templateUrl: './pet-signature-panel.component.html',
   styleUrl: './pet-signature-panel.component.scss',
 })
@@ -66,6 +67,7 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
 
   readonly completedSignature = signal<WorkPermitSignature | null>(null);
   readonly activeMethod = signal<SignatureMethod | null>(null);
+  readonly sandboxActive = isSandboxActive();
   readonly signing = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -95,7 +97,6 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     window.addEventListener('online', this.handleOnline);
     window.addEventListener('offline', this.handleOffline);
-    this.captureGeolocation();
   }
 
   ngOnDestroy(): void {
@@ -124,6 +125,8 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
 
   selectMethod(method: SignatureMethod): void {
     this.error.set(null);
+    // A localização só é pedida quando a pessoa decide assinar.
+    this.captureGeolocation();
     this.activeMethod.set(method);
     if (method === 'biometria') {
       void this.signWithBiometria();
@@ -157,7 +160,7 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
         this.signaturesApi.requestBiometricOptions(this.requestBase()),
       );
       // No sandbox não há passkey de verdade: a confirmação é simulada.
-      const response = isSandboxActive()
+      const response = this.sandboxActive
         ? ({ id: 'sandbox', rawId: 'sandbox', type: 'public-key', response: {}, clientExtensionResults: {} } as never)
         : await startAuthentication({ optionsJSON: options });
       const signature = await firstValueFrom(
@@ -260,7 +263,9 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
   }
 
   deliveryLabel(delivery: OtpDelivery): string {
-    if (delivery === 'not_configured') return 'modo de teste — Twilio não configurado';
+    if (delivery === 'not_configured') {
+      return this.sandboxActive ? 'sandbox — nada é enviado' : 'modo de teste — Twilio não configurado';
+    }
     if (delivery === 'failed') return 'falha no envio';
     return 'enviado';
   }

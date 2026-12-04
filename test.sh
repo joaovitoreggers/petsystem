@@ -8,4 +8,4 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 docker compose build backend
-docker compose run --rm --no-deps backend npx nx run-many -t test build
+docker compose run --rm --no-deps --user root backend npx nx run-many -t test build
