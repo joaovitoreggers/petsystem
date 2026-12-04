@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm'
 
 /**
  * Grupo de empresas: o tenant de topo do sistema. Uma empresa/cooperativa
- * (ex.: Lar Cooperativa Agroindustrial) pode reunir várias filiais (Branch)
+ * (ex.: Cooperativa Agroindustrial Exemplo) pode reunir várias filiais (Branch)
  * sob o mesmo grupo — todo usuário, funcionário e PET pertence a um grupo.
  */
 @Entity('company_groups')

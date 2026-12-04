@@ -1,3 +1,4 @@
+import { EntityManager } from 'typeorm';
 import { TenantScope } from '../../auth/tenant-scope';
 import {
   WorkPermit,
@@ -17,6 +18,7 @@ export interface AddReadingData {
 
 export interface CreateWorkPermitData {
   id?: string;
+  draftId?: string | null;
   areas: string[];
   location: string;
   unit: string;
@@ -56,6 +58,12 @@ export interface CloseWorkPermitData {
 }
 
 /**
+ * Passo que precisa valer junto com a inserção da PET: roda na mesma
+ * transação, e uma falha aqui desfaz a PET.
+ */
+export type AfterInsert = (permit: WorkPermit, manager: EntityManager) => Promise<void>;
+
+/**
  * Repository pattern: isolates data access for WorkPermit from the ORM
  * choice. Only WorkPermitsModule may depend on this token; other modules
  * go through WorkPermitsService.
@@ -63,7 +71,8 @@ export interface CloseWorkPermitData {
 export interface IWorkPermitRepository {
   findAll(scope?: TenantScope): Promise<WorkPermit[]>;
   findById(id: string): Promise<WorkPermit | null>;
-  create(data: CreateWorkPermitData): Promise<WorkPermit>;
+  create(data: CreateWorkPermitData, afterInsert?: AfterInsert): Promise<WorkPermit>;
+  // `null` quando a PET não existe ou já está encerrada.
   close(id: string, data: CloseWorkPermitData): Promise<WorkPermit | null>;
   addReading(id: string, data: AddReadingData): Promise<WorkPermit | null>;
   savePhoto(id: string, mime: string, data: Buffer): Promise<WorkPermit | null>;

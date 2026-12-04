@@ -5,7 +5,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { IndustrialArtComponent } from '../../shared/industrial-art.component';
 import { registryErrorMessage } from './registry-error';
 
-/** Cadastro de equipes de cada empresa (ex.: Lar → Manutenção). */
+/** Cadastro de equipes de cada empresa (ex.: Alfa → Manutenção). */
 @Component({
   selector: 'app-pet-registry-teams',
   standalone: true,

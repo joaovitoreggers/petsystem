@@ -1,3 +1,4 @@
+import { EntityManager } from 'typeorm';
 import {
   SignatureGeolocation,
   SignatureLifecycleEvent,
@@ -36,7 +37,13 @@ export interface IWorkPermitSignatureRepository {
   create(data: CreateWorkPermitSignatureData): Promise<WorkPermitSignature>;
   findByDraftId(draftId: string): Promise<WorkPermitSignature[]>;
   findByWorkPermitId(workPermitId: string): Promise<WorkPermitSignature[]>;
-  linkDraftToWorkPermit(draftId: string, workPermitId: string, companyGroupId?: string | null): Promise<void>;
+  // `manager` permite que o vínculo entre na transação que cria a PET.
+  linkDraftToWorkPermit(
+    draftId: string,
+    workPermitId: string,
+    companyGroupId?: string | null,
+    manager?: EntityManager,
+  ): Promise<void>;
 }
 
 export const WORK_PERMIT_SIGNATURE_REPOSITORY = Symbol('WORK_PERMIT_SIGNATURE_REPOSITORY');

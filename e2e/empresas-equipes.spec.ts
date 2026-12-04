@@ -31,14 +31,14 @@ test.describe('Empresas e equipes dos funcionários', () => {
     await navButton(page, 'Empresas').click();
     await page.getByRole('button', { name: 'Cadastrar empresa' }).first().click();
     const companyDialog = page.locator('.dialog');
-    await companyDialog.getByPlaceholder('ex. Lar, DWM').fill(companyName);
+    await companyDialog.getByPlaceholder('ex. Alfa, Beta').fill(companyName);
     await companyDialog.getByLabel('Empresa terceira').check();
     await companyDialog.getByRole('button', { name: 'Cadastrar empresa' }).click();
     await expect(page.locator('tr', { hasText: companyName })).toContainText('Terceira');
 
     // Nome repetido é recusado com a mensagem do servidor.
     await page.getByRole('button', { name: 'Cadastrar empresa' }).first().click();
-    await page.locator('.dialog').getByPlaceholder('ex. Lar, DWM').fill(companyName.toUpperCase());
+    await page.locator('.dialog').getByPlaceholder('ex. Alfa, Beta').fill(companyName.toUpperCase());
     await page.locator('.dialog').getByRole('button', { name: 'Cadastrar empresa' }).click();
     await expect(page.locator('.dialog')).toContainText('Já existe uma empresa com esse nome');
     await page.locator('.dialog').getByRole('button', { name: 'Cancelar' }).click();

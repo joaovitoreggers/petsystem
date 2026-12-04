@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
+import sharp from 'sharp';
+import { EntityManager } from 'typeorm';
 import { ChecklistItemsService } from '../checklist-items/checklist-items.service';
 import { TeamMembersService } from '../team-members/team-members.service';
 import { BranchesService } from '../tenancy/branches.service';
@@ -19,7 +21,7 @@ function signature(overrides: Partial<WorkPermitSignature> = {}): WorkPermitSign
     signerType: 'user',
     signerUserId: 'u1',
     signerTeamMemberRegistration: null,
-    signerName: 'Bárbara M. Garlini',
+    signerName: 'Beatriz M. Exemplo',
     method: 'biometria',
     contentHash: 'hash',
     contentSnapshot: {},
@@ -60,7 +62,7 @@ function workPermit(overrides: Partial<WorkPermit>): WorkPermit {
     start: '09:42',
     end: '',
     timeLabel: '09:42',
-    technician: 'Bárbara M. Garlini',
+    technician: 'Beatriz M. Exemplo',
     status: 'aberta',
     coordinates: '',
     alarm: false,
@@ -131,7 +133,7 @@ describe('WorkPermitsService', () => {
           teamSize: 3,
           date: '2026-09-05',
           start: '09:42',
-          technician: 'Bárbara M. Garlini',
+          technician: 'Beatriz M. Exemplo',
         },
         { role: 'gestor', companyGroupId: GROUP_ID, branchId: null },
       );
@@ -149,7 +151,7 @@ describe('WorkPermitsService', () => {
           teamSize: 3,
           date: '2026-09-05',
           start: '09:42',
-          technician: 'Bárbara M. Garlini',
+          technician: 'Beatriz M. Exemplo',
         }),
       ).rejects.toThrow(BadRequestException);
       expect(repository.create).not.toHaveBeenCalled();
@@ -172,7 +174,7 @@ describe('WorkPermitsService', () => {
           teamSize: 3,
           date: '2026-09-05',
           start: '09:42',
-          technician: 'Bárbara M. Garlini',
+          technician: 'Beatriz M. Exemplo',
         },
         { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null },
       );
@@ -193,7 +195,7 @@ describe('WorkPermitsService', () => {
         teamSize: 3,
         date: '2026-09-05',
         start: '09:42',
-        technician: 'Bárbara M. Garlini',
+        technician: 'Beatriz M. Exemplo',
         companyGroupId: 'explicit-group',
         branchId: 'explicit-branch',
       });
@@ -219,7 +221,7 @@ describe('WorkPermitsService', () => {
       team: team(['1', 'equipe'], ['2', 'vigia']),
       checklist: fullChecklist(['confinado']),
     };
-    const signed = (name = 'Bárbara M. Garlini') => [
+    const signed = (name = 'Beatriz M. Exemplo') => [
       signature({ petRole: 'emitente', signerName: name }),
       signature({ petRole: 'executante', signerName: 'Pessoa 1', signerTeamMemberRegistration: '1' }),
     ];
@@ -231,14 +233,19 @@ describe('WorkPermitsService', () => {
       await service.create({ ...basePayload, technician: 'Nome Forjado' }, scope);
 
       expect(repository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ technician: 'Bárbara M. Garlini' }),
+        expect.objectContaining({ technician: 'Beatriz M. Exemplo' }),
+        expect.any(Function),
       );
     });
 
-    it('links the draft to the newly created permit id', async () => {
+    it('links the draft to the new permit inside the transaction that creates it', async () => {
       workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       const created = workPermit({ id: 'PET-2026-0777' });
-      repository.create.mockResolvedValue(created);
+      const manager = {} as EntityManager;
+      repository.create.mockImplementation(async (_data, afterInsert) => {
+        await afterInsert?.(created, manager);
+        return created;
+      });
 
       await service.create(basePayload, scope);
 
@@ -246,7 +253,25 @@ describe('WorkPermitsService', () => {
         'draft-1',
         'PET-2026-0777',
         scope.companyGroupId,
+        manager,
       );
+    });
+
+    it('answers 409 when another request already used the same draft', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
+      repository.create.mockRejectedValue({
+        driverError: { code: '23505', constraint: 'UQ_work_permits_draft_id' },
+      });
+
+      await expect(service.create(basePayload, scope)).rejects.toThrow(ConflictException);
+    });
+
+    it('does not disguise other database errors as a reused draft', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
+      const failure = { driverError: { code: '23505', constraint: 'outro_indice' } };
+      repository.create.mockRejectedValue(failure);
+
+      await expect(service.create(basePayload, scope)).rejects.toBe(failure);
     });
 
     it('propagates rejection when a required signature is missing', async () => {
@@ -286,6 +311,7 @@ describe('WorkPermitsService', () => {
           alarm: false,
           readings: [{ time: '09:42', text: 'O₂ 20.9% · CO 0 ppm · H₂S 0.0 ppm · LEL 0%' }],
         }),
+        expect.any(Function),
       );
     });
 
@@ -392,13 +418,26 @@ describe('WorkPermitsService', () => {
     });
   });
 
+  describe('close — concurrent requests', () => {
+    it('answers 409 when another request closed the PET first', async () => {
+      repository.findById
+        .mockResolvedValueOnce(workPermit({}))
+        .mockResolvedValueOnce(workPermit({ status: 'fechada' }));
+      repository.close.mockResolvedValue(null);
+
+      await expect(service.close('PET-2026-0419', { end: '10:00', durationMinutes: 30 })).rejects.toThrow(
+        ConflictException,
+      );
+    });
+  });
+
   describe('close — with signatureIds (real signatures)', () => {
     const scope = { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null };
 
     it('derives closedBy from the signature, ignoring any closedBy in the body', async () => {
       repository.findById.mockResolvedValue(workPermit({}));
       workPermitSignaturesService.requireClosingSignatures.mockResolvedValue([
-        signature({ signerName: 'Bárbara M. Garlini' }),
+        signature({ signerName: 'Beatriz M. Exemplo' }),
       ]);
       repository.close.mockResolvedValue(workPermit({ status: 'fechada' }));
 
@@ -410,7 +449,7 @@ describe('WorkPermitsService', () => {
 
       expect(repository.close).toHaveBeenCalledWith(
         'PET-2026-0419',
-        expect.objectContaining({ closedBy: 'Bárbara M. Garlini' }),
+        expect.objectContaining({ closedBy: 'Beatriz M. Exemplo' }),
       );
     });
 
@@ -526,7 +565,14 @@ describe('WorkPermitsService', () => {
 
 describe('WorkPermitsService — foto do local', () => {
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
-  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+  let PNG: Buffer;
+
+  beforeAll(async () => {
+    PNG = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#336699' } })
+      .withExif({ IFD0: { Make: 'Aparelho' } })
+      .png()
+      .toBuffer();
+  });
   const scope = { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null };
   let service: WorkPermitsService;
   let repository: jest.Mocked<IWorkPermitRepository>;
@@ -557,7 +603,16 @@ describe('WorkPermitsService — foto do local', () => {
 
     await service.setPhoto('PET-2026-0419', PNG, scope);
 
-    expect(repository.savePhoto).toHaveBeenCalledWith('PET-2026-0419', 'image/png', PNG);
+    expect(repository.savePhoto).toHaveBeenCalledWith('PET-2026-0419', 'image/png', expect.any(Buffer));
+    const stored = repository.savePhoto.mock.calls[0][2];
+    expect((await sharp(stored).metadata()).exif).toBeUndefined();
+  });
+
+  it('recusa com 400 um arquivo ilegível que só imita a assinatura de imagem', async () => {
+    repository.findById.mockResolvedValue(workPermit({}));
+
+    await expect(service.setPhoto('PET-2026-0419', JPEG, scope)).rejects.toThrow(BadRequestException);
+    expect(repository.savePhoto).not.toHaveBeenCalled();
   });
 
   it('recusa arquivo que não é JPEG, PNG ou WebP', async () => {

@@ -4,6 +4,7 @@ export interface RecordEventData {
   employeeId: string | null;
   result: AccessResult;
   qrCodeRead: string | null;
+  companyGroupId: string | null;
 }
 
 /**

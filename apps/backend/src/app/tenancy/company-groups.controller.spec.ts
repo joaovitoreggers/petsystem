@@ -11,7 +11,7 @@ describe('CompanyGroupsController', () => {
   });
 
   it('delegates listing to the service', async () => {
-    const groups = [{ id: 'g1', name: 'Lar', createdAt: new Date() }];
+    const groups = [{ id: 'g1', name: 'Exemplo', createdAt: new Date() }];
     service.findAll.mockResolvedValue(groups);
 
     await expect(controller.findAll()).resolves.toBe(groups);

@@ -9,7 +9,7 @@ import { WorkTeam } from './entities/work-team.entity';
 const NOT_FOUND_MESSAGE = 'Equipe não encontrada';
 const DUPLICATE_MESSAGE = 'Essa empresa já tem uma equipe com esse nome';
 
-/** Equipes de cada empresa (ex.: Lar → Manutenção). */
+/** Equipes de cada empresa (ex.: Alfa → Manutenção). */
 @Injectable()
 export class WorkTeamsService {
   constructor(

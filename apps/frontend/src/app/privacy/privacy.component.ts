@@ -43,7 +43,6 @@ import { RouterLink } from '@angular/router';
         <li>Twilio: telefone e mensagem, para enviar SMS ou WhatsApp (código de assinatura e evacuação).</li>
         <li>OpenAI: apenas totais estatísticos das PETs, sem nomes, na análise por IA.</li>
         <li>Provedor de e-mail: os dados de contato enviados pelo sandbox.</li>
-        <li>Google Fonts: ao carregar as páginas, seu navegador busca as fontes nos servidores do Google.</li>
       </ul>
       <p>
         Quem recebe o link de uma evacuação vê, sem login, local, unidade, áreas de risco, número de pessoas e

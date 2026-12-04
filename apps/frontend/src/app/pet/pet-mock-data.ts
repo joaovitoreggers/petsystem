@@ -3,16 +3,16 @@
 // conteúdo real vem do back-end (ver PetStateService).
 //
 // O checklist, os campos de EPI e as áreas de risco abaixo foram conferidos
-// contra a PET física em papel da Lar (FO 060 330-37, v5 09/2025) — ver
-// CHECKLISTS, EPI_CHECKLIST e a área 'descarga'. Exceção: 'confinado'
-// (NR-33) segue o Anexo II (Modelo de PET) oficial da norma, não mais a
-// aproximação da PET da Lar — ver o comentário junto de CHECKLISTS.confinado.
+// contra um formulário de PET em papel usado em campo — ver CHECKLISTS,
+// EPI_CHECKLIST e a área 'descarga'. Exceção: 'confinado' (NR-33) segue o
+// Anexo II (Modelo de PET) oficial da norma — ver o comentário junto de
+// CHECKLISTS.confinado.
 
 // De propósito, restrito às 7 normas que o sistema cobre por enquanto —
-// NR-33/35/10/12/20 já tinham checklist na PET física da Lar; NR-34
+// NR-33/35/10/12/20 já tinham checklist no formulário de referência; NR-34
 // (naval) e NR-37 (plataforma) foram adicionadas com checklist próprio,
-// mas sem PET de exemplo — a Lar é agroindustrial, não tem operação naval
-// nem offshore. Trabalho a quente (NR-18) e içamento (NR-11) saíram do
+// mas sem PET de exemplo — o cenário de referência é agroindustrial, sem
+// operação naval nem offshore. Trabalho a quente (NR-18) e içamento (NR-11) saíram do
 // escopo aqui — ver histórico de PETs que usavam NR-18, reatribuídas para
 // a área que melhor representa o mesmo serviço.
 export type RiskAreaId = 'confinado' | 'altura' | 'eletrico' | 'maquinas' | 'descarga' | 'naval' | 'plataforma';
@@ -113,16 +113,14 @@ export interface ChecklistGroup {
   items: string[];
 }
 
-// Checklists de confinado, altura e descarga transcritos da PET física da
-// Lar (FO 060 330-37). Elétrico e máquinas não aparecem nessa folha — a
-// empresa provavelmente usa uma PET própria para elétrica — então mantêm o
-// checklist genérico que já existia. Naval (NR-34) e plataforma (NR-37) são
-// checklists novos, escritos a partir do texto das normas — sem PET física
-// de referência, já que a Lar não opera nesses dois setores.
+// Checklists de confinado, altura e descarga partiram do formulário de PET de
+// referência. Elétrico e máquinas não aparecem nele, então mantêm o checklist
+// genérico que já existia. Naval (NR-34) e plataforma (NR-37) são checklists
+// escritos a partir do texto das normas, sem PET física de referência.
 export const CHECKLISTS: Record<RiskAreaId, ChecklistGroup[]> = {
   // Transcrito item a item do Anexo II (Modelo de PET) da NR-33, vigente
   // desde 03/10/2022 (Portaria MTP n.º 1.690/2022) — não é mais a
-  // aproximação da PET física da Lar, é o modelo oficial. Os testes
+  // aproximação do formulário em papel, é o modelo oficial. Os testes
   // atmosféricos (itens 2 e 6 do anexo) não viram pergunta SIM/NÃO aqui:
   // os valores numéricos (O₂, LEL) já são capturados pela etapa "Medição
   // atmosférica" do assistente, com os mesmos limites do anexo (O₂ entre
@@ -576,14 +574,14 @@ export interface EmergencyContact {
   phone: string;
 }
 
-/** Empresa dos funcionários (ex.: Lar, DWM). `isThirdParty` marca as terceiras. */
+/** Empresa dos funcionários (ex.: Alfa, Beta). `isThirdParty` marca as terceiras. */
 export interface Company {
   id: string;
   name: string;
   isThirdParty: boolean;
 }
 
-/** Equipe de uma empresa (ex.: Lar → Manutenção). */
+/** Equipe de uma empresa (ex.: Alfa → Manutenção). */
 export interface WorkTeam {
   id: string;
   companyId: string;
