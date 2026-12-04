@@ -402,3 +402,22 @@
     overflow: hidden;
   }
 }
+
+.home__draft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  overflow-wrap: anywhere;
+}
+.home__draft-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.home__draft-actions .btn {
+  min-height: 44px;
+}

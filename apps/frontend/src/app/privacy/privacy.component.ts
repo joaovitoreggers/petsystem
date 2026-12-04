@@ -34,6 +34,11 @@ import { RouterLink } from '@angular/router';
         navegador (em alguns métodos) e a localização do aparelho, quando permitida.
       </p>
       <p>
+        Enquanto uma PET é preenchida, um rascunho fica guardado no próprio aparelho por até 12 horas:
+        perigos, serviço, local e matrículas da equipe. Ele é apagado ao emitir a PET, ao escolher apagar ou
+        ao sair. O botão "Ouvir" usa apenas vozes instaladas no aparelho.
+      </p>
+      <p>
         No login por biometria, a digital ou o rosto não saem do seu aparelho: o sistema guarda só uma chave
         pública.
       </p>

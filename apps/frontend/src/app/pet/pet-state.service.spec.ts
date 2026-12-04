@@ -675,3 +675,145 @@ describe('PetStateService — foto do local depois da emissão', () => {
     expect(state.photoUploadState()).toBeNull();
   });
 });
+
+describe('PetStateService — modo guiado', () => {
+  const login: LoginResult = { accessToken: 't', user: authenticatedUser({}) } as LoginResult;
+  const FIT = { ASO: '2999-01-01', 'NR-33': '2999-01-01' };
+  const location = { id: 'l1', name: 'Silo 1', unit: 'Matelândia', riskAreas: ['confinado'] } as never;
+
+  beforeEach(() => localStorage.clear());
+
+  function loggedIn() {
+    const created = createState(login);
+    created.state.session.set(login as never);
+    return created;
+  }
+  const storedDraft = () => {
+    const { state } = loggedIn();
+    state.goHome();
+    return state.draft();
+  };
+
+  function guided() {
+    const { state } = loggedIn();
+    state.setGuided(true);
+    state.startNewPet();
+    return state;
+  }
+
+  function onGases() {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('gases'));
+    return state;
+  }
+
+  it('pergunta um gás por tela e não passa de um valor perigoso', () => {
+    const state = onGases();
+    expect(state.guidedPageList().map((p) => p.kind)).toEqual(['ar', 'ar', 'ar', 'ar']);
+    state.setGasInput('o2', '17');
+    expect(state.guidedProblem()?.text).toContain('perigoso');
+    state.guidedNext();
+    expect(state.guidedPage()).toBe(0);
+
+    state.setGasInput('o2', '20.9');
+    state.guidedNext();
+    expect(state.guidedPage()).toBe(1);
+  });
+
+  it('na última tela da etapa vale a trava da etapa inteira', () => {
+    const state = onGases();
+    state.guidedPage.set(3);
+    state.setGasInput('lel', '0');
+    expect(state.guidedProblem()?.text).toContain('Falta medir');
+    state.guidedNext();
+    expect(state.currentStep()).toBe('gases');
+  });
+
+  it('pergunta uma coisa por tela, sem resposta pronta, e NÃO trava', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('check'));
+    const first = state.currentGuidedPage();
+    expect(first?.kind).toBe('pergunta');
+    if (first?.kind !== 'pergunta') return;
+    expect(state.checklistAnswer(first.key)).toBeUndefined();
+    expect(state.guidedProblem()).not.toBeNull();
+
+    state.setChecklistAnswer(first.key, 'nao');
+    expect(state.guidedProblem()?.text).toContain('não comece');
+
+    state.setChecklistAnswer(first.key, 'sim');
+    state.guidedNext();
+    expect(state.guidedPage()).toBe(1);
+  });
+
+  it('não deixa conferir com pergunta pulada', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('check'));
+    state.guidedPage.set(state.guidedPageList().length - 1);
+    expect(state.currentGuidedPage()?.kind).toBe('conferir');
+    expect(state.guidedProblem()?.text).toContain('Faltam responder');
+  });
+
+  it('exige o vigia na tela dele em espaço confinado', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('qr'));
+    state.guidedPage.set(1);
+    expect(state.guidedProblem()?.text).toContain('vigiando');
+  });
+
+  it('voltar cai na última tela da etapa anterior', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('qr'));
+    state.guidedBack();
+    expect(state.currentStep()).toBe('gases');
+    expect(state.guidedPage()).toBe(3);
+  });
+
+  it('guarda a escolha do modo no aparelho', () => {
+    guided();
+    expect(createState(login).state.guided()).toBe(true);
+  });
+
+  it('retoma o rascunho sem medição nem checklist, parando na medição do ar', async () => {
+    const state = guided();
+    state.teamMembers.set([{ name: 'Jonas', registration: '1', role: 'r', company: 'X', unit: 'u', documents: FIT }]);
+    state.selectCompanyLocation(location);
+    state.setField('descricao', 'Limpar');
+    state.authorizedTeam.set([{ name: 'Jonas', registration: '1', role: 'r', company: 'X', items: [] }]);
+    state.setGasInput('o2', '20.9');
+    state.setChecklistAnswer('epi:0:0', 'sim');
+    state.stepIndex.set(state.steps().indexOf('check'));
+    state.autosaveDraft();
+    state.goHome();
+    expect(state.draft()?.team.equipe).toEqual(['1']);
+    expect(JSON.stringify(state.draft())).not.toContain('20.9');
+
+    await state.resumeDraft();
+    expect(state.currentStep()).toBe('gases');
+    expect(state.fields().descricao).toBe('Limpar');
+    expect(state.authorizedTeam().map((b) => b.registration)).toEqual(['1']);
+    expect(state.gasInputs().o2).toBe('');
+    expect(state.checklistState()).toEqual({});
+  });
+
+  it('apaga o rascunho ao sair, mas não quando só a sessão expira', () => {
+    const save = () => {
+      const { state, authToken } = loggedIn();
+      state.startNewPet();
+      state.selectCompanyLocation(location);
+      state.autosaveDraft();
+      return { state, authToken };
+    };
+    const expired = save();
+    (expired.authToken.onUnauthorized as jest.Mock).mock.calls[0][0]();
+    expect(storedDraft()).not.toBeNull();
+
+    save().state.logout();
+    expect(storedDraft()).toBeNull();
+  });
+});

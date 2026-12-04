@@ -43,3 +43,25 @@ pagina.
 Quem não tiver ASO ou o treinamento da área no cadastro deixa de entrar em
 qualquer PET. Confira os cadastros, em especial NR-20, NR-34 e NR-37, que não
 existiam como tipo de documento.
+
+## Modo guiado
+
+Um modo à parte do assistente, ligado pelo botão "Modo guiado" no topo. A escolha fica no aparelho. É a mesma PET e as mesmas travas: dá para alternar no meio do preenchimento.
+
+- Uma pergunta por tela: onde, perigo, serviço (com desenho), horário, um gás por vez, uma função da equipe por vez, uma pergunta do checklist por vez, foto, conferência e uma assinatura por vez.
+- Nada vem respondido e não há "marcar todos". NÃO e ar fora do limite travam e dizem o que fazer.
+- Na última tela de cada etapa vale a trava da etapa inteira (`advanceProblem`). O servidor confere tudo na emissão, como antes.
+- "Ouvir" usa só vozes em português instaladas no aparelho (`localService`); sem elas o botão não aparece. Não há ditado.
+
+## Rascunho
+
+Vale para os dois modos. Fica no `localStorage`, por usuário (o sandbox usa prefixo próprio), por até 12 h.
+
+- Guarda perigos, serviço, local, horários e matrículas da equipe.
+- Não guarda medição do ar, ventilação, respostas do checklist, foto nem assinaturas.
+- Ao continuar, volta no máximo até a medição do ar (ou o checklist) e confere a equipe com o cadastro atual.
+- É apagado ao emitir, ao escolher "Apagar" e ao sair. Sessão expirada não apaga.
+
+## Pendente
+
+Frases e perguntas em linguagem simples precisam de aprovação do SESMT; a maioria dos itens do checklist ainda usa o texto da norma. Não houve teste com trabalhadores. A voz não foi ouvida em aparelho real.

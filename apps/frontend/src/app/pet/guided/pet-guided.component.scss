@@ -1,0 +1,197 @@
+:host {
+  display: block;
+}
+.guided {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.guided__progress {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.guided__picture {
+  display: flex;
+  justify-content: center;
+  color: var(--color-accent-700);
+}
+.guided__ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.guided__question {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl, 1.6rem);
+  line-height: 1.25;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+.guided__listen {
+  min-height: 48px;
+  gap: var(--space-2);
+}
+.guided__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.guided__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+.guided-card,
+.guided-answer {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: var(--surface-1);
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.guided-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 68px;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+.guided-card--center {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-3);
+}
+.guided-card[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  box-shadow: var(--ring-accent);
+}
+.guided-card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.guided-card__title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+.guided-card__detail,
+.guided__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.guided-card__mark {
+  margin-left: auto;
+  color: var(--color-accent-700);
+}
+.guided__big {
+  min-height: 64px;
+  font-size: 1.8rem;
+}
+.guided__gas {
+  padding: var(--space-4);
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+.guided__gas[data-status='ok'] {
+  border-color: var(--status-ok);
+}
+.guided__gas[data-status='bad'] {
+  border-color: var(--status-bad);
+}
+.guided__gas-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.guided__gas-row input {
+  flex: 1;
+  min-width: 0;
+}
+.guided__signal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  border: 2px solid currentColor;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.guided__signal--ok {
+  color: var(--status-ok);
+}
+.guided__signal--bad {
+  color: var(--status-bad);
+  background: var(--status-bad-bg);
+}
+.guided__vent {
+  min-height: 48px;
+}
+.guided-answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.guided-answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 110px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.guided-answer:not(.guided-answer--sim):not(.guided-answer--nao) {
+  grid-column: 1 / -1;
+  min-height: 64px;
+}
+.guided-answer--sim {
+  color: var(--status-ok);
+}
+.guided-answer--nao {
+  color: var(--status-bad);
+}
+.guided-answer[aria-pressed='true'] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.guided__official {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.guided__official summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+.guided__summary {
+  margin: 0;
+}
+.guided__summary-row {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  column-gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.guided__summary-row app-icon {
+  grid-row: span 2;
+}
+.guided__summary-row dt {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.guided__summary-row dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

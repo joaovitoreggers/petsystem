@@ -307,6 +307,18 @@
 
           @if (state.can('pet.emitir')) {
             <div class="home__footer">
+              @if (state.draft(); as draft) {
+                <div class="home__draft" role="status">
+                  <div>
+                    <strong>Você começou uma permissão e não terminou.</strong>
+                    <div>{{ draft.fields.local || 'Lugar ainda não escolhido' }}</div>
+                  </div>
+                  <div class="home__draft-actions">
+                    <button type="button" class="btn btn-primary" (click)="state.resumeDraft()">Continuar</button>
+                    <button type="button" class="btn btn-ghost" (click)="state.discardDraft()">Apagar</button>
+                  </div>
+                </div>
+              }
               <button
                 type="button"
                 class="btn btn-primary btn-lg btn-block home__new"
