@@ -10,9 +10,20 @@ import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { BranchesService } from '../tenancy/branches.service';
+import { ChecklistItemsService } from '../checklist-items/checklist-items.service';
+import { TeamMembersService } from '../team-members/team-members.service';
 import { buildClosingSnapshot } from './closing-snapshot';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
+import {
+  checklistProblem,
+  computeValidUntil,
+  documentProblems,
+  isExpired,
+  requiresGas,
+  teamCompositionProblem,
+  unknownAreas,
+} from './emission-rules';
 import { WorkPermit, WorkPermitGasReading } from './entities/work-permit.entity';
 import { findGasViolations } from './gas-limits';
 import { buildOpeningSnapshot } from './opening-snapshot';
@@ -46,6 +57,8 @@ export class WorkPermitsService {
     private readonly workPermitRepository: IWorkPermitRepository,
     private readonly branchesService: BranchesService,
     private readonly workPermitSignaturesService: WorkPermitSignaturesService,
+    private readonly teamMembersService: TeamMembersService,
+    private readonly checklistItemsService: ChecklistItemsService,
   ) {}
 
   async findAll(scope?: TenantScope): Promise<WorkPermit[]> {
@@ -98,6 +111,8 @@ export class WorkPermitsService {
       );
     }
 
+    const validUntil = await this.assertEmissionRules(data, companyGroupId, scope);
+
     // Com draftId: exige assinatura real do emitente e do executante para
     // este mesmo conteúdo — `technician` nunca vem do corpo aqui, sempre do
     // nome capturado na assinatura (ver WorkPermitSignaturesService).
@@ -109,6 +124,13 @@ export class WorkPermitsService {
       scope,
     );
     const emitente = signatures.find((s) => s.petRole === 'emitente')!;
+    const executante = signatures.find((s) => s.petRole === 'executante')!;
+    const executes = data.team?.some(
+      (m) => m.petRole === 'equipe' && m.registration === executante.signerTeamMemberRegistration,
+    );
+    if (!executes) {
+      throw new BadRequestException('Quem assina como executante precisa estar entre os executantes da PET');
+    }
 
     const permit = await this.workPermitRepository.create({
       ...data,
@@ -116,12 +138,67 @@ export class WorkPermitsService {
       companyGroupId,
       branchId,
       alarm: false,
+      validUntil,
       // A leitura da abertura entra no histórico de medições da PET, como as
       // seguintes (addReading) — antes a PET nascia sem nenhuma leitura.
       ...(openingReading ? { readings: [openingReading.entry] } : {}),
     });
     await this.workPermitSignaturesService.linkDraftToWorkPermit(data.draftId, permit.id, companyGroupId);
     return permit;
+  }
+
+  // As mesmas travas do assistente, conferidas contra o cadastro: o que vem no
+  // corpo da requisição não prova que alguém pode entrar. Devolve a validade.
+  private async assertEmissionRules(
+    data: CreateWorkPermitInput,
+    companyGroupId: string,
+    scope?: TenantScope,
+  ): Promise<Date> {
+    if (unknownAreas(data.areas).length > 0) {
+      throw new BadRequestException('Área de risco desconhecida');
+    }
+    if (requiresGas(data.areas) && !data.gas) {
+      throw new BadRequestException('Informe a medição atmosférica antes de emitir esta PET');
+    }
+    const team = data.team ?? [];
+    const composition = teamCompositionProblem(data.areas, team);
+    if (composition) {
+      throw new BadRequestException(composition);
+    }
+
+    const memberScope: TenantScope = { role: 'admin', companyGroupId, branchId: null };
+    const blocked: string[] = [];
+    for (const registration of new Set(team.map((m) => m.registration))) {
+      const member = await this.teamMembersService.findByRegistration(registration, memberScope);
+      if (!member || member.companyGroupId !== companyGroupId) {
+        throw new BadRequestException(`Matrícula ${registration} não encontrada no cadastro de funcionários`);
+      }
+      const problems = documentProblems(member.documents, data.areas);
+      if (problems.length > 0) {
+        blocked.push(`${member.name}: ${problems.join(', ')}`);
+      }
+    }
+    if (blocked.length > 0) {
+      throw new BadRequestException(`Entrada bloqueada. ${blocked.join('; ')}`);
+    }
+
+    const customItems = (await this.checklistItemsService.findAll(scope)).filter(
+      (item) => item.companyGroupId === companyGroupId && data.areas.includes(item.riskAreaId),
+    );
+    const checklist = checklistProblem(
+      data.areas,
+      customItems.map((item) => item.id),
+      data.checklist,
+    );
+    if (checklist) {
+      throw new BadRequestException(checklist);
+    }
+
+    const validUntil = computeValidUntil(data.plannedEnd);
+    if (!validUntil) {
+      throw new BadRequestException('O término previsto precisa ser um horário nas próximas 12 horas');
+    }
+    return validUntil;
   }
 
   async close(id: string, data: CloseWorkPermitInput, scope?: TenantScope): Promise<WorkPermit> {
@@ -170,6 +247,9 @@ export class WorkPermitsService {
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
     if (current.status === 'fechada') {
       throw new ConflictException('A PET já foi encerrada: não aceita novas medições');
+    }
+    if (isExpired(current)) {
+      throw new ConflictException('A PET venceu: encerre-a e emita uma nova');
     }
 
     const updated = await this.workPermitRepository.addReading(id, data);

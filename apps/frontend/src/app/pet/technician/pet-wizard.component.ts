@@ -20,6 +20,7 @@ import {
   riskAreaNrs,
 } from '../pet-mock-data';
 import { IconComponent } from '../../shared/icon.component';
+import { NOT_APPLICABLE_KEYS } from '../emission-rules';
 import { resizeSitePhoto } from '../site-photo';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
 
@@ -43,6 +44,8 @@ const TEAM_ROLE_FIELDS: TeamRoleField[] = [
   { id: 'vigia', label: 'Vigia', emptyLabel: 'Nenhum vigia identificado ainda.' },
   { id: 'resgate', label: 'Socorrista', emptyLabel: 'Nenhum socorrista identificado ainda.' },
 ];
+
+const OTHER_LOCATION = '__outro__';
 
 type WizardFieldName =
   | 'descricao'
@@ -248,6 +251,11 @@ export class PetWizardComponent implements OnDestroy {
     { value: 'na', label: 'NA' },
   ];
 
+  // "NA" só aparece nos itens "quando aplicável".
+  optionsFor(key: string) {
+    return this.checklistOptions.filter((o) => o.value !== 'na' || NOT_APPLICABLE_KEYS.has(key));
+  }
+
   checklistAnswer(key: string): ChecklistAnswer | undefined {
     return this.state.checklistAnswer(key);
   }
@@ -275,6 +283,23 @@ export class PetWizardComponent implements OnDestroy {
 
   // Nomes dos locais cadastrados pela empresa (ver "Locais" no menu).
   readonly locationOptions = computed(() => this.state.companyLocations().map((l) => l.name));
+
+  // "Outro lugar": local que não está no cadastro, digitado só nesta PET.
+  private readonly otherLocationChosen = signal(false);
+
+  isOtherLocation(): boolean {
+    const local = this.fieldValue('local');
+    return this.otherLocationChosen() || (local !== '' && !this.locationOptions().includes(local));
+  }
+
+  onLocationSelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const other = value === OTHER_LOCATION;
+    this.otherLocationChosen.set(other);
+    this.state.setField('local', other ? '' : value);
+  }
+
+  readonly otherLocationValue = OTHER_LOCATION;
 
   readonly badgeStatusLabel = (status: 'ok' | 'prox' | 'venc') =>
     status === 'ok' ? '✓' : status === 'prox' ? '!' : '✕';

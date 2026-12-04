@@ -253,7 +253,8 @@ describe('Multi-tenancy (integration)', () => {
         .get('/api/team-members')
         .set('Authorization', `Bearer ${adminAToken}`)
         .expect(200);
-      expect(members.body).toHaveLength(2);
+      // Sem contar a equipe apta que signedOpening() grava para emitir a PET.
+      expect(members.body.filter((m: { company: string }) => m.company !== 'Teste')).toHaveLength(2);
 
       const permits = await request(app.getHttpServer())
         .get('/api/work-permits')

@@ -397,6 +397,14 @@
             </div>
 
             <div class="detalhe__body petscroll">
+              @if (state.isPetExpired(pet)) {
+                <div class="callout callout--bad" role="alert">
+                  <div class="callout__title">PET vencida em {{ pet.validUntil | date: 'dd/MM HH:mm' }}</div>
+                  <div>O trabalho não está mais autorizado. Encerre esta PET e emita uma nova.</div>
+                </div>
+              } @else if (pet.status !== 'fechada' && pet.validUntil) {
+                <div class="callout">Válida até {{ pet.validUntil | date: 'dd/MM HH:mm' }}</div>
+              }
               @if (pet.description || pet.serviceType || pet.executingCompany || pet.plannedStart || pet.plannedEnd) {
                 <div>
                   <div class="section-kicker">Dados da abertura</div>
@@ -628,7 +636,7 @@
                 <app-icon name="document" [size]="16" />
                 Imprimir PET
               </button>
-              @if (pet.status !== 'fechada' && state.can('pet.medir')) {
+              @if (pet.status !== 'fechada' && !state.isPetExpired(pet) && state.can('pet.medir')) {
                 <button
                   type="button"
                   class="btn btn-secondary detalhe__footer-btn"
@@ -705,6 +713,9 @@
     <div class="dialog-backdrop" (click)="closeMeasurement()">
       <div class="dialog measurement-dialog" (click)="$event.stopPropagation()">
         <div class="dialog-title">Nova medição atmosférica</div>
+        @if (state.measurementError(); as problem) {
+          <div class="callout callout--bad" role="alert">{{ problem }}</div>
+        }
         <div class="dialog-body">
           Informe a leitura atual do detector portátil.
         </div>

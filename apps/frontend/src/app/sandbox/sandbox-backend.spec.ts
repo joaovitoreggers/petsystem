@@ -1,4 +1,5 @@
 import { SandboxBackend, SandboxHttpError } from './sandbox-backend';
+import { buildChecklistGroups } from '../pet/pet-mock-data';
 import { buildSeed } from './sandbox-seed';
 import { SandboxData } from './sandbox-types';
 
@@ -42,7 +43,7 @@ describe('SandboxBackend', () => {
   });
 
   it('issues a PET only with emitente and executante signatures, then closes it with a closing signature', () => {
-    const { call, status } = setup();
+    const { data, call, status } = setup();
     const payload = {
       areas: ['confinado'],
       location: 'Silo de milho 04',
@@ -51,8 +52,20 @@ describe('SandboxBackend', () => {
       date: '2026-01-01',
       start: '09:00',
       draftId: 'draft-1',
+      gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 },
+      team: [
+        { name: 'Anderson Pereira', registration: '10231', role: 'Operador', petRole: 'equipe' },
+        { name: 'Fernanda Rocha', registration: '10305', role: 'Vigia', petRole: 'vigia' },
+      ],
+      checklist: Object.fromEntries(
+        buildChecklistGroups(['confinado'], data.checklistItems).flatMap((g) => g.items.map((i) => [i.key, 'sim'])),
+      ),
     };
     expect(status('POST', '/work-permits', payload)).toBe(400);
+    // Eletricista sem NR-33 não entra em espaço confinado, mesmo com assinaturas.
+    const untrained = { name: 'Carlos Nogueira', registration: '10258', role: 'Eletricista', petRole: 'equipe' };
+    expect(status('POST', '/work-permits', { ...payload, team: [untrained, payload.team[1]] })).toBe(400);
+    expect(status('POST', '/work-permits', { ...payload, checklist: {} })).toBe(400);
 
     const base = { petRole: 'emitente', lifecycleEvent: 'abertura', draftId: 'draft-1' };
     const opt1 = call('POST', '/work-permit-signatures/biometria/options', base);

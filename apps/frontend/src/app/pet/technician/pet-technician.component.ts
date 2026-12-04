@@ -340,7 +340,7 @@ export class PetTechnicianComponent {
   }
 
   private toCard(pet: Pet): PetCardView {
-    const status = petStatusView(pet);
+    const status = petStatusView(pet, this.state.clock());
     const gasLabel = pet.gas ? `O₂ ${pet.gas.o2.toFixed(1)}%` : 'sem gases';
     return {
       pet,

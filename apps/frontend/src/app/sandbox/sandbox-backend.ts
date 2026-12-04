@@ -1,4 +1,5 @@
-import { GasKey, GasReading, Pet } from '../pet/pet-mock-data';
+import { checklistProblem, computeValidUntil, documentProblems, isExpired, teamCompositionProblem } from '../pet/emission-rules';
+import { buildChecklistGroups, GasKey, GasReading, Pet } from '../pet/pet-mock-data';
 import { WorkPermitSignature } from '../pet/services/work-permit-signatures-api.service';
 import { newId } from './sandbox-seed';
 import { SandboxData, SandboxUser } from './sandbox-types';
@@ -586,6 +587,22 @@ export class SandboxBackend {
     return found;
   }
 
+  // Mesmas travas de emissão da API.
+  private assertEmissionRules(body: Body): void {
+    const areas: Pet['areas'] = body['areas'] ?? [];
+    const team: NonNullable<Pet['team']> = body['team'] ?? [];
+    if (areas.includes('confinado') && !body['gas']) fail(400, 'Informe a medição atmosférica antes de emitir esta PET');
+    const composition = teamCompositionProblem(areas, team);
+    if (composition) fail(400, composition);
+    for (const person of team) {
+      const member = this.data.teamMembers.find((m) => m.registration === person.registration);
+      const problems = documentProblems(member?.documents, areas);
+      if (problems.length > 0) fail(400, `Entrada bloqueada. ${person.name}: ${problems.join(', ')}`);
+    }
+    const checklist = checklistProblem(buildChecklistGroups(areas, this.data.checklistItems), body['checklist']);
+    if (checklist) fail(400, checklist);
+  }
+
   private workPermits(method: string, rest: string[], body: Body): SandboxResult {
     if (method !== 'GET') this.requireRole('admin', 'gestor', 'tecnico');
     this.me();
@@ -598,7 +615,10 @@ export class SandboxBackend {
       let technician = String(body['technician'] ?? '');
       const draftId = body['draftId'] as string | undefined;
       const petId = this.nextPetId();
+      const validUntil = computeValidUntil(body['plannedEnd']);
       if (draftId) {
+        this.assertEmissionRules(body);
+        if (!validUntil) fail(400, 'O término previsto precisa ser um horário nas próximas 12 horas');
         const sigs = this.requireSignatures(
           (s) => s.draftId === draftId && s.lifecycleEvent === 'abertura',
           ['emitente', 'executante'],
@@ -634,6 +654,7 @@ export class SandboxBackend {
         plannedEnd: body['plannedEnd'],
         checklist: body['checklist'],
         fireWatchRounds: body['fireWatchRounds'],
+        validUntil: validUntil?.toISOString(),
       };
       this.data.pets.push(pet);
       return ok(pet, 201);
@@ -676,6 +697,7 @@ export class SandboxBackend {
       return ok(pet);
     }
     if (method === 'PATCH' && sub === 'reading') {
+      if (isExpired(pet)) fail(409, 'A PET venceu: encerre-a e emita uma nova');
       const gas = body['gas'] as GasReading;
       const time = hhmm();
       const text = `O₂ ${gas.o2.toFixed(1)}% · CO ${gas.co.toFixed(0)} ppm · H₂S ${gas.h2s.toFixed(1)} ppm · LEL ${gas.lel.toFixed(0)}%`;

@@ -3,7 +3,6 @@ import { firstValueFrom } from 'rxjs';
 import {
   AtmosphereAlert,
   Badge,
-  BadgeItem,
   ChecklistAnswer,
   ChecklistCustomItem,
   Company,
@@ -51,6 +50,7 @@ import {
   CreateChecklistItemPayload,
   UpdateChecklistItemPayload,
 } from './services/checklist-items-api.service';
+import { computeValidUntil, documentProblems, isExpired, NOT_APPLICABLE_KEYS, teamCompositionProblem } from './emission-rules';
 import { AuthApiService, AuthenticatedUser, LoginResult } from './services/auth-api.service';
 import { AuthTokenService } from './services/auth-token.service';
 import { DeviceAuthService, BiometricEnrollment } from './services/device-auth.service';
@@ -330,6 +330,7 @@ export class PetStateService {
     private readonly authToken: AuthTokenService,
     private readonly deviceAuth: DeviceAuthService,
   ) {
+    setInterval(() => this.clock.set(Date.now()), 30_000);
     const restored = restoreSession();
     if (restored) {
       this.authToken.setToken(restored.accessToken);
@@ -1169,7 +1170,10 @@ export class PetStateService {
     }
   }
 
+  readonly measurementError = signal<string | null>(null);
+
   openMeasurementDialog(): void {
+    this.measurementError.set(null);
     this.measurementGasInputs.set({ o2: '', co: '', h2s: '', lel: '' });
     this.measurementDialogOpen.set(true);
   }
@@ -1198,7 +1202,13 @@ export class PetStateService {
         this.workPermitsApi.addReading(id, gas),
       );
       this.pets.update((list) => list.map((p) => (p.id === id ? updated : p)));
-    } catch {
+    } catch (err) {
+      const status = (err as { status?: number })?.status ?? 0;
+      if (status >= 400 && status < 500) {
+        const message = (err as { error?: { message?: unknown } })?.error?.message;
+        this.measurementError.set(typeof message === 'string' ? message : 'A medição não foi aceita.');
+        return;
+      }
       const time = new Date().toLocaleTimeString('pt-BR', {
         hour: '2-digit',
         minute: '2-digit',
@@ -1272,6 +1282,20 @@ export class PetStateService {
     this.executorRegistrationOverride.set(null);
     this.finishPetError.set(null);
     this.screen.set('nova');
+    void this.refreshEmissionData();
+  }
+
+  // Documentos e itens de checklist mudam durante o turno; o servidor confere
+  // com os atuais, então a tela busca de novo ao abrir o assistente.
+  private async refreshEmissionData(): Promise<void> {
+    if (!this.session()) return;
+    try {
+      const members = await firstValueFrom(this.teamMembersApi.findAll());
+      if (members.length > 0) this.teamMembers.set(members);
+      this.customChecklistItems.set(await firstValueFrom(this.checklistItemsApi.findAll()));
+    } catch {
+      // fica com o que já está carregado
+    }
   }
 
   editArea(): void {
@@ -1321,6 +1345,7 @@ export class PetStateService {
   }
 
   setChecklistAnswer(key: string, answer: ChecklistAnswer): void {
+    if (answer === 'na' && !NOT_APPLICABLE_KEYS.has(key)) return;
     this.checklistState.update((state) => ({ ...state, [key]: answer }));
   }
 
@@ -1404,42 +1429,65 @@ export class PetStateService {
 
   confirmAddCurrentBadge(): void {
     const role = this.addingRole();
-    if (!role) return;
-    const roleLabel = role === 'equipe' ? 'na equipe autorizada' : role === 'vigia' ? 'como vigia' : 'como resgatista';
-    this.addBadgeTo(this.targetForRole(role), roleLabel);
+    const badge = this.currentBadge();
+    if (!role || !badge || this.badgeBlockReasons(badge, role).length > 0) return;
+    const target = this.targetForRole(role);
+    if (!target().some((b) => b.registration === badge.registration)) {
+      target.update((list) => [...list, badge]);
+    }
+    this.currentBadge.set(null);
     this.addingRole.set(null);
   }
 
-  private addBadgeTo(target: WritableSignal<Badge[]>, roleLabel: string): void {
-    const badge = this.currentBadge();
-    if (!badge) return;
-    if (!target().some((b) => b.registration === badge.registration)) {
-      target.update((list) => [...list, badge]);
-      const expiredDocs = badge.items.filter((i) => i.status === 'venc');
-      if (expiredDocs.length > 0) {
-        const timestamp = new Date().toLocaleTimeString('pt-BR', {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        const alerts: CriticalAlert[] = expiredDocs.map((doc) => ({
-          employeeName: badge.name,
-          registration: badge.registration,
-          documentName: doc.name,
-          message: `${badge.name} (mat. ${badge.registration}) liberado ${roleLabel} com ${doc.name} vencido — decisão do técnico responsável.`,
-          timestamp,
-        }));
-        this.criticalAlerts.update((list) => [...alerts, ...list]);
-      }
+  removeTeamMember(role: PetTeamRole, registration: string): void {
+    this.targetForRole(role).update((list) => list.filter((b) => b.registration !== registration));
+  }
+
+  // ASO ou treinamento das áreas desta PET que faltam ou venceram.
+  memberProblems(registration: string): string[] {
+    const member = this.teamMembers().find((m) => m.registration === registration);
+    return member ? documentProblems(member.documents, this.selectedAreas()) : ['cadastro não encontrado'];
+  }
+
+  // Por que esta pessoa não pode entrar nesta função; vazio libera.
+  badgeBlockReasons(badge: Badge, role: PetTeamRole): string[] {
+    const reasons = this.memberProblems(badge.registration);
+    const others = (['equipe', 'vigia', 'resgate'] as PetTeamRole[]).filter(
+      (r) => r !== role && this.teamForRole(r).some((b) => b.registration === badge.registration),
+    );
+    if (others.length > 0 && (role === 'vigia' || others.includes('vigia'))) {
+      reasons.push('o vigia não pode ter outra função na mesma PET');
     }
-    this.currentBadge.set(null);
+    return reasons;
   }
 
-  badgeIsCleared(badge: Badge): boolean {
-    return !badge.items.some((i) => i.status === 'venc');
+  // O que impede a equipe atual (as áreas podem ter mudado depois de montada).
+  teamProblem(): string | null {
+    const areas = this.selectedAreas();
+    const team: PetTeamMember[] = [
+      ...this.badgesToTeam(this.authorizedTeam(), 'equipe'),
+      ...this.badgesToTeam(this.vigiaTeam(), 'vigia'),
+      ...this.badgesToTeam(this.resgateTeam(), 'resgate'),
+    ];
+    const composition = teamCompositionProblem(areas, team);
+    if (composition) return composition;
+    const blocked = team.find((m) => this.memberProblems(m.registration).length > 0);
+    return blocked
+      ? `${blocked.name} não pode entrar: ${this.memberProblems(blocked.registration).join(', ')}. Retire da equipe.`
+      : null;
   }
 
-  badgeExpiredDocs(badge: Badge): BadgeItem[] {
-    return badge.items.filter((i) => i.status === 'venc');
+  validityProblem(): string | null {
+    return computeValidUntil(this.fields().fim)
+      ? null
+      : 'O término previsto precisa ser um horário nas próximas 12 horas.';
+  }
+
+  // Relógio para a validade: sem ele a lista não passaria a "VENCIDA" sozinha.
+  readonly clock = signal(Date.now());
+
+  isPetExpired(pet: Pet): boolean {
+    return isExpired(pet, this.clock());
   }
 
   // ── Assinaturas ──────────────────────────────────────────────────
@@ -1451,12 +1499,6 @@ export class PetStateService {
   }
 
   // ── Navegação do wizard ──────────────────────────────────────────
-  // NR-33: toda entrada em espaço confinado tem um vigia designado fora do
-  // espaço. O assistente já tem o campo "Vigia" — antes a PET saía sem ele.
-  missingVigia(): boolean {
-    return this.selectedAreas().includes('confinado') && this.vigiaTeam().length === 0;
-  }
-
   canAdvance(): boolean {
     const step = this.currentStep();
     // Sem "Avançar" genérico aqui: os dois botões da etapa decidem o
@@ -1468,14 +1510,14 @@ export class PetStateService {
     // o trabalho autorizado — o resto (telefone, horários) segue opcional.
     if (step === 'atividade') {
       const f = this.fields();
-      return [f.descricao, f.local, f.unidade].every(
-        (v) => v.trim() !== '',
+      return (
+        [f.descricao, f.local, f.unidade].every((v) => v.trim() !== '') && !this.validityProblem()
       );
     }
     if (step === 'gases')
       return this.gasReadingComplete() && !this.atmosphereOutOfRange();
     if (step === 'check') return !this.checklistBlocked();
-    if (step === 'qr') return this.authorizedTeam().length > 0 && !this.missingVigia();
+    if (step === 'qr') return !this.teamProblem();
     if (step === 'sig') return this.technicianSigned() && this.executorSigned();
     return true;
   }

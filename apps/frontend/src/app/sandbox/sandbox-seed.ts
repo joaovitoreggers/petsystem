@@ -174,6 +174,7 @@ export function buildSeed(): SandboxData {
       description: 'Inspeção e limpeza programada',
       serviceType: 'Manutenção preventiva',
       executingCompany: 'Cooperativa Demo',
+      validUntil: closed ? undefined : new Date(Date.now() + 8 * 3_600_000).toISOString(),
       ...extra,
     };
     for (const [petRole, signer] of [
