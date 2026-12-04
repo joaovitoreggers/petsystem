@@ -313,7 +313,7 @@
                 (click)="state.startNewPet()"
               >
                 <app-icon name="plus" [size]="18" />
-                Nova PET
+                Nova permissão de trabalho
               </button>
             </div>
           }
@@ -332,9 +332,10 @@
           <div class="emitida__title">PET emitida</div>
           <div class="emitida__id">{{ emittedPet()?.id }}</div>
           <div class="emitida__text">
-            A permissão foi registrada com assinaturas digitais, coordenada GPS
-            e equipe autorizada. Acompanhe a leitura dos medidores na aba de
-            detalhe.
+            A permissão foi registrada com as assinaturas e a equipe.
+            @if (emittedPet()?.coordinates) {
+              O lugar da assinatura também ficou guardado.
+            }
           </div>
           @switch (state.photoUploadState()) {
             @case ('sending') {

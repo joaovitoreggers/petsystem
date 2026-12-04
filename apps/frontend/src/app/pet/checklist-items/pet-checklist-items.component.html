@@ -7,7 +7,7 @@
         O checklist fixo de cada NR já traz o mínimo necessário pra abrir a
         PET. O que a sua operação verifica além disso — específico do
         equipamento, do local, do processo — entra aqui, por norma. Some ao
-        checklist do assistente "Nova PET" e bloqueia a emissão igual aos
+        checklist do assistente "Nova permissão de trabalho" e bloqueia a emissão igual aos
         itens fixos.
       </div>
       @if (state.can('cadastro.alterar')) {
@@ -103,7 +103,7 @@
     <div class="dialog checklist-items__dialog" (click)="$event.stopPropagation()">
       <div class="dialog-title">{{ dialogTitle() }}</div>
       <div class="dialog-body">
-        Some ao checklist fixo desta norma no assistente "Nova PET" — SIM,
+        Some ao checklist fixo desta norma no assistente "Nova permissão de trabalho" — SIM,
         NÃO ou NA como qualquer outro item, e bloqueia a emissão do mesmo
         jeito se ficar sem resposta ou marcado NÃO.
       </div>

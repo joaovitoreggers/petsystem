@@ -1,70 +1,8 @@
 /* ── Instrumentos do assistente ───────────────────────────────────────
-   Os objetos "de instrumento" da PET — miniatura de georreferenciamento,
-   leitor de QR do crachá, ficha do crachá, registro fotográfico e prancheta
+   Os objetos "de instrumento" da PET — leitor de QR do crachá, ficha do crachá, registro fotográfico e prancheta
    de assinatura. Ficam num arquivo próprio porque são o vocabulário técnico
    da marca (moldura blueprint com marcas de registro), não layout de etapa.
    Carregado junto com o SCSS do assistente via `styleUrls`. */
-
-.geo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  background: var(--surface-1);
-}
-/* Miniatura de planta: malha técnica + pino, sem carregar mapa externo. */
-.geo__map {
-  position: relative;
-  height: 128px;
-  border-radius: var(--radius-sm);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      var(--border-subtle) 0 1px,
-      transparent 1px 22px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      var(--border-subtle) 0 1px,
-      transparent 1px 22px
-    ),
-    linear-gradient(135deg, var(--color-accent-100), var(--surface-3));
-  overflow: hidden;
-}
-@keyframes geo-ping {
-  0% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0.55;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(3.4);
-    opacity: 0;
-  }
-}
-.geo__pin {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 14px;
-  height: 14px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: var(--color-accent-700);
-  box-shadow: 0 0 0 3px var(--surface-1);
-}
-.geo__pin::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid var(--color-accent-600);
-  animation: geo-ping 2.4s var(--ease-out) infinite;
-}
-.geo__coords {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--text-faint);
-}
 
 @keyframes qr-sweep {
   0% {
