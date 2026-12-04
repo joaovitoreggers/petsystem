@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { IconComponent } from '../shared/icon.component';
 
 const WHATSAPP_NUMBER = '5545999894283';
 const WHATSAPP_MESSAGE = 'Olá! Vim pelo site do PET Digital e gostaria de agendar uma demonstração.';
@@ -14,7 +15,7 @@ const WHATSAPP_MESSAGE = 'Olá! Vim pelo site do PET Digital e gostaria de agend
 @Component({
   selector: 'app-pet-landing',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   templateUrl: './pet-landing.component.html',
   styleUrl: './pet-landing.component.scss',
 })
@@ -28,7 +29,7 @@ export class PetLandingComponent implements AfterViewInit, OnDestroy {
     if (typeof IntersectionObserver === 'undefined') return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const targets = this.host.nativeElement.querySelectorAll<HTMLElement>(
-      '.section-head, .compare, .step, .feature, .panel-mock, .sbx, .occurrence-card, .sec-statement, .compliance-card, .cta',
+      '.section-head, .scene__questions li, .chapter, .midcta, .faq details, .compare, .step, .feature, .panel-mock, .sbx, .occurrence-card, .sec-statement, .compliance-card, .cta',
     );
     this.revealObserver = new IntersectionObserver(
       (entries) => {

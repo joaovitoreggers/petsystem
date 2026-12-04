@@ -321,3 +321,16 @@
   }
 }
 
+
+.team__pin-send {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team__pin-exception {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+}

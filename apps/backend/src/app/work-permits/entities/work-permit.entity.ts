@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
+import { AfterLoad, Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
 export type WorkPermitStatus = 'aberta' | 'fechada' | 'ocorrencia';
 
@@ -198,6 +198,18 @@ export class WorkPermit {
   @Column({ name: 'photo_data', type: 'bytea', nullable: true, select: false })
   photoData?: Buffer | null;
 
+  // Até quando a permissão vale (ver computeValidUntil). Não há prorrogação.
+  @Column({ name: 'valid_until', type: 'timestamptz', nullable: true })
+  validUntil?: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;
+
+  // PETs emitidas antes de existir a validade: valem o máximo a partir da criação.
+  @AfterLoad()
+  fillValidity(): void {
+    if (!this.validUntil && this.createdAt) {
+      this.validUntil = new Date(this.createdAt.getTime() + 12 * 60 * 60_000);
+    }
+  }
 }

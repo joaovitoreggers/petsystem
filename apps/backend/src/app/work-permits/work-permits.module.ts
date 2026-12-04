@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ChecklistItemsModule } from '../checklist-items/checklist-items.module';
+import { TeamMembersModule } from '../team-members/team-members.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { WorkPermitSignaturesModule } from '../work-permit-signatures/work-permit-signatures.module';
 import { WorkPermit } from './entities/work-permit.entity';
@@ -9,7 +11,7 @@ import { WorkPermitsController } from './work-permits.controller';
 import { WorkPermitsService } from './work-permits.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([WorkPermit]), TenancyModule, WorkPermitSignaturesModule],
+  imports: [TypeOrmModule.forFeature([WorkPermit]), TenancyModule, WorkPermitSignaturesModule, TeamMembersModule, ChecklistItemsModule],
   controllers: [WorkPermitsController],
   providers: [
     { provide: WORK_PERMIT_REPOSITORY, useClass: WorkPermitRepository },

@@ -10,7 +10,7 @@
         <app-icon name="arrow-left" [size]="18" />
       </button>
       <div class="wizard__header-text">
-        <div class="wizard__title">Nova PET</div>
+        <div class="wizard__title">Nova permissão de trabalho</div>
         <div class="wizard__step-label">
           Etapa {{ stepNumber() }} de {{ stepTotal() }} · {{ stepLabel() }}
         </div>
@@ -103,10 +103,9 @@
 
       @case ('area') {
         <div class="step step--area">
-          <div class="section-kicker">Classificação do risco</div>
+          <div class="section-kicker">Qual é o perigo?</div>
           <div class="step-hint">
-            Marque todas as áreas de risco da intervenção. Cada norma acrescenta
-            seus próprios campos e checklist ao formulário.
+            Marque todos os perigos deste serviço.
           </div>
           @for (area of areas; track area.id) {
             <label
@@ -125,10 +124,10 @@
               />
               <span class="area-option__body">
                 <span class="area-option__head">
-                  <span class="area-option__name">{{ area.name }}</span>
+                  <span class="area-option__name">{{ area.plain }}</span>
                   <span class="tag tag-accent">{{ area.nr }}</span>
                 </span>
-                <span class="area-option__desc">{{ area.description }}</span>
+                <span class="area-option__desc">{{ area.name }} · {{ area.description }}</span>
               </span>
             </label>
           }
@@ -151,7 +150,7 @@
             <div>
               <div class="atividade__tags">
                 @for (id of state.selectedAreas(); track id) {
-                  <span class="tag tag-accent">{{ id }}</span>
+                  <span class="tag tag-accent">{{ riskAreaNr(id) }}</span>
                 }
               </div>
               <div class="atividade__area">{{ selectedAreaNames() }}</div>
@@ -168,6 +167,7 @@
           <div class="field">
             <label>Descrição do serviço</label>
             <textarea
+              data-field="descricao"
               class="input"
               [value]="fieldValue('descricao')"
               (input)="onFieldChange('descricao', $event)"
@@ -198,10 +198,11 @@
               />
             </div>
             <div class="field">
-              <label>Término previsto</label>
+              <label>Término previsto (máx. 12 h)</label>
               <input
                 class="input"
                 type="time"
+                data-field="fim"
                 [value]="fieldValue('fim')"
                 (input)="onFieldChange('fim', $event)"
               />
@@ -212,6 +213,7 @@
               <label>Unidade</label>
               <select
                 class="input"
+                data-field="unidade"
                 [value]="fieldValue('unidade')"
                 (change)="onFieldChange('unidade', $event)"
               >
@@ -225,44 +227,48 @@
               <label>Local específico</label>
               <select
                 class="input"
-                (change)="onFieldChange('local', $event)"
+                [attr.data-field]="isOtherLocation() ? null : 'local'"
+                (change)="onLocationSelect($event)"
               >
-                <option value="" disabled [selected]="!fieldValue('local')" hidden>Selecione</option>
+                <option value="" disabled [selected]="!fieldValue('local') && !isOtherLocation()" hidden>Selecione</option>
                 @for (l of locationOptions(); track l) {
-                  <option [selected]="l === fieldValue('local')">{{ l }}</option>
+                  <option [selected]="!isOtherLocation() && l === fieldValue('local')">{{ l }}</option>
                 }
+                <option [value]="otherLocationValue" [selected]="isOtherLocation()">Outro lugar (digitar)</option>
               </select>
             </div>
           </div>
 
-          @if (!state.canAdvance()) {
-            <div class="area-note" role="status">
-              Preencha descrição, unidade e local específico para avançar.
+          @if (isOtherLocation()) {
+            <div class="field">
+              <label>Nome do lugar</label>
+              <input
+                class="input"
+                type="text"
+                data-field="local"
+                maxlength="120"
+                placeholder="Ex.: caixa d'água atrás da oficina"
+                [value]="fieldValue('local')"
+                (input)="onFieldChange('local', $event)"
+              />
             </div>
           }
 
-          <div class="geo blueprint">
-            <i class="corner tl"></i><i class="corner tr"></i
-            ><i class="corner bl"></i><i class="corner br"></i>
-            <div class="section-kicker">Georreferenciamento da frente</div>
-            <div class="geo__map">
-              <div class="geo__pin"></div>
-            </div>
-            <div class="geo__coords">
-              A posição do emitente é registrada na etapa de assinatura.
-            </div>
+          <div class="step-hint">
+            A PET vale até o término previsto. Sem esse horário, vale 8 horas.
           </div>
+
         </div>
       }
 
       @case ('gases') {
         <div class="step step--gases">
           <div class="gases__device">
-            Leitura manual · detector portátil Dräger X-am 5000
+            Digite o que o medidor de gás está mostrando
           </div>
           <div class="gauge-grid">
             @for (g of gauges(); track g.key) {
-              <div class="gauge blueprint">
+              <div class="gauge blueprint" [attr.data-gas]="g.key">
                 <i class="corner tl"></i><i class="corner tr"></i
                 ><i class="corner bl"></i><i class="corner br"></i>
                 <div class="gauge__label">{{ g.label }}</div>
@@ -288,46 +294,18 @@
               class="callout"
               [class.callout--ok]="atmosphereOk()"
               [class.callout--bad]="!atmosphereOk()"
+              [attr.role]="atmosphereOk() ? 'status' : 'alert'"
             >
               <div class="callout__title">
-                {{
-                  atmosphereOk()
-                    ? 'Atmosfera dentro dos limites'
-                    : 'Atmosfera fora dos limites de segurança'
-                }}
+                {{ atmosphereOk() ? 'O ar está dentro dos limites' : 'PARE. Não entre. O ar está perigoso' }}
               </div>
               <div>
                 {{
                   atmosphereOk()
-                    ? 'Todos os parâmetros dentro da faixa segura conforme NR-33.'
-                    : 'Ligue a ventilação forçada, aguarde a estabilização e informe uma nova leitura.'
+                    ? 'Os quatro valores estão na faixa permitida pela NR-33.'
+                    : 'Ligue a ventilação, espere e meça de novo.'
                 }}
               </div>
-            </div>
-          } @else {
-            <div class="callout">
-              <div class="callout__title">Aguardando leitura manual</div>
-              <div>
-                Informe os quatro parâmetros medidos com o detector portátil
-                para liberar o avanço.
-              </div>
-            </div>
-          }
-          <button
-            type="button"
-            class="btn btn-secondary btn-block gases__register"
-            [disabled]="!state.gasReadingComplete()"
-            (click)="state.registerReading()"
-          >
-            Registrar leitura no PET
-          </button>
-          @if (state.gasReadingComplete() && !atmosphereOk()) {
-            <div class="callout callout--blocking callout--row">
-              <span aria-hidden="true">✕</span>
-              <span
-                >Emissão bloqueada enquanto a atmosfera estiver fora do limite.
-                Ligue a ventilação forçada e informe uma nova leitura.</span
-              >
             </div>
           }
           @if (!state.ventilationOn()) {
@@ -341,7 +319,7 @@
           } @else {
             <div class="callout callout--row gases__vent-on">
               <span class="pulse-dot pulse-dot--accent"></span>
-              Ventilação forçada ligada · exaustor 2.500 m³/h
+              Ventilação forçada ligada
             </div>
           }
           @for (
@@ -358,13 +336,14 @@
 
       @case ('qr') {
         <div class="step step--qr">
-          @for (field of teamRoleFields; track field.id) {
-            <div class="role-field">
+          @for (field of teamRoleFields(); track field.id) {
+            <div class="role-field" [attr.data-role]="field.id">
               <div class="role-field__head">
                 <span class="role-field__label">{{ field.label }} · {{ state.teamForRole(field.id).length }}</span>
                 <button
                   type="button"
                   class="btn wizard__back"
+                  [attr.aria-label]="(state.addingRole() === field.id ? 'Fechar: ' : 'Adicionar: ') + field.label"
                   [class.btn-primary]="state.addingRole() === field.id"
                   (click)="toggleAddPanel(field.id)"
                 >
@@ -373,14 +352,26 @@
               </div>
 
               @for (member of state.teamForRole(field.id); track member.registration) {
-                <div class="team-row">
+                <div class="team-row" [attr.data-blocked]="state.memberProblems(member.registration).length > 0 ? '' : null">
                   <span class="team-row__initials">{{ member.name.charAt(0) }}{{ member.name.split(' ')[1]?.charAt(0) }}</span>
                   <span>{{ member.name }}</span>
-                  @if (state.badgeExpiredDocs(member).length > 0) {
-                    <span class="team-row__status team-row__status--critical">liberado com ressalva</span>
+                  @if (state.memberProblems(member.registration).length > 0) {
+                    <span class="team-row__status team-row__status--critical">
+                      não pode entrar: {{ state.memberProblems(member.registration).join(', ') }}
+                    </span>
+                  } @else if (field.id === 'equipe' && state.cannotSign(member.registration)) {
+                    <span class="team-row__status team-row__status--warn">liberado · não assina: sem PIN e sem telefone</span>
                   } @else {
                     <span class="team-row__status">liberado</span>
                   }
+                  <button
+                    type="button"
+                    class="btn btn-ghost team-row__remove"
+                    [attr.aria-label]="'Retirar ' + member.name"
+                    (click)="state.removeTeamMember(field.id, member.registration)"
+                  >
+                    ✕
+                  </button>
                 </div>
               } @empty {
                 <div class="team-row__empty">{{ field.emptyLabel }}</div>
@@ -399,8 +390,11 @@
                     <div class="employee-search__results">
                       @for (m of state.employeeSearchResults(); track m.registration) {
                         <button type="button" class="team-row employee-search__result" (click)="selectEmployee(m)">
-                          <span>{{ m.name }}</span>
-                          <span class="employee-search__result-meta">mat. {{ m.registration }} · {{ m.role }}</span>
+                          <span class="employee-search__initials" aria-hidden="true">{{ m.name.charAt(0) }}{{ m.name.split(' ')[1]?.charAt(0) }}</span>
+                          <span class="employee-search__info">
+                            <span class="employee-search__name">{{ m.name }}</span>
+                            <span class="employee-search__result-meta">mat. {{ m.registration }} · {{ m.role }}</span>
+                          </span>
                         </button>
                       }
                     </div>
@@ -454,54 +448,33 @@
                           </div>
                         }
                       </div>
-                      <div
-                        class="badge-card__verdict"
-                        [class.badge-card__verdict--bad]="!state.badgeIsCleared(badge)"
-                      >
-                        {{ state.badgeIsCleared(badge) ? 'LIBERADO PARA A ATIVIDADE' : 'ALERTA CRÍTICO · DOCUMENTAÇÃO VENCIDA' }}
-                      </div>
-                      @if (!state.badgeIsCleared(badge)) {
-                        <div class="badge-card__warning">
-                          <span class="badge-card__warning-icon">⚠</span>
-                          <span>
-                            Entrada permitida mediante ciência do técnico responsável, mesmo com
-                            {{ state.badgeExpiredDocs(badge).length > 1 ? 'os documentos' : 'o documento' }}
-                            vencid{{ state.badgeExpiredDocs(badge).length > 1 ? 'os' : 'o' }} listad{{ state.badgeExpiredDocs(badge).length > 1 ? 'os' : 'o' }} acima. Este evento será registrado no histórico da PET.
-                          </span>
+                      @if (state.badgeBlockReasons(badge, field.id); as reasons) {
+                        <div class="badge-card__verdict" [class.badge-card__verdict--bad]="reasons.length > 0">
+                          {{ reasons.length === 0 ? 'LIBERADO PARA A ATIVIDADE' : 'NÃO PODE ENTRAR' }}
                         </div>
+                        @if (reasons.length > 0) {
+                          <div class="badge-card__warning" role="alert">
+                            <span class="badge-card__warning-icon">⚠</span>
+                            <span>{{ reasons.join(' · ') }}</span>
+                          </div>
+                        }
+                        @if (field.id === 'equipe' && state.cannotSign(badge.registration)) {
+                          <div class="callout callout--warn" role="status">
+                            Não consegue assinar: sem PIN e sem telefone no cadastro. Pode entrar, mas outra
+                            pessoa da equipe precisa assinar pelo serviço.
+                          </div>
+                        }
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-block"
+                          [disabled]="reasons.length > 0"
+                          (click)="confirmAdd()"
+                        >
+                          Adicionar como {{ field.noun }}
+                        </button>
                       }
-                      <button type="button" class="btn btn-primary btn-block" (click)="confirmAdd()">
-                        Adicionar como {{ field.label.toLowerCase() }}
-                      </button>
                     </div>
                   }
-                </div>
-              }
-            </div>
-          }
-
-          @if (state.missingVigia()) {
-            <div class="area-note" role="status">
-              Espaço confinado exige um vigia designado (NR-33) — adicione
-              o vigia para avançar.
-            </div>
-          }
-
-          @if (state.criticalAlerts().length > 0) {
-            <div class="callout callout--bad critical-alerts">
-              <div class="section-kicker critical-alerts__kicker">
-                Alertas críticos desta PET
-              </div>
-              @for (
-                alert of state.criticalAlerts();
-                track alert.timestamp + alert.registration + alert.documentName
-              ) {
-                <div class="critical-alerts__row">
-                  <span class="critical-alerts__icon">⚠</span>
-                  <span class="critical-alerts__time">{{
-                    alert.timestamp
-                  }}</span>
-                  <span class="critical-alerts__text">{{ alert.message }}</span>
                 </div>
               }
             </div>
@@ -518,10 +491,21 @@
                 <div
                   class="check-item"
                   [class.check-item--nao]="checklistAnswer(item.key) === 'nao'"
+                  [attr.data-pending]="checklistAnswer(item.key) === undefined ? '' : null"
                 >
-                  <span class="check-item__label">{{ item.label }}</span>
+                  @if (plainChecklist[item.key]; as plain) {
+                    <span class="check-item__label">
+                      {{ plain }}
+                      <details class="check-item__official">
+                        <summary>ver texto da norma</summary>
+                        {{ item.label }}
+                      </details>
+                    </span>
+                  } @else {
+                    <span class="check-item__label">{{ item.label }}</span>
+                  }
                   <div class="check-item__options">
-                    @for (opt of checklistOptions; track opt.value) {
+                    @for (opt of optionsFor(item.key); track opt.value) {
                       <button
                         type="button"
                         class="check-item__option"
@@ -540,17 +524,6 @@
                   </div>
                 </div>
               }
-            </div>
-          }
-
-          @if (state.checklistBlocked()) {
-            <div class="callout callout--blocking callout--row">
-              <span aria-hidden="true">✕</span>
-              <span>
-                Emissão bloqueada — {{ checklistBlockedSummary() }}. Responda
-                todos os itens e resolva as pendências marcadas como NÃO
-                antes de avançar.
-              </span>
             </div>
           }
 
@@ -628,8 +601,8 @@
 
       @case ('sig') {
         <div class="step step--sig">
-          <div>
-            <div class="section-kicker">Técnico de segurança emitente</div>
+          <div data-sig="emitente">
+            <div class="section-kicker">Quem libera</div>
             <app-pet-signature-panel
               [signerLabel]="emitenteLabel()"
               petRole="emitente"
@@ -639,11 +612,11 @@
               (signed)="onEmitenteSigned($event)"
             />
           </div>
-          <div>
-            <div class="section-kicker">Executante responsável</div>
+          <div data-sig="executante">
+            <div class="section-kicker">Quem responde pelo serviço</div>
             @if (executorCandidates().length > 1) {
               <div class="field sig__executor-picker">
-                <label>Quem está assinando como executante</label>
+                <label>Quem vai assinar pelo serviço</label>
                 <select class="input" (change)="onExecutorRegistrationChange($event)">
                   @for (candidate of executorCandidates(); track candidate.registration) {
                     <option
@@ -667,9 +640,7 @@
             />
           </div>
           <div class="sig__disclaimer">
-            Assinatura eletrônica avançada (Lei 14.063/2020) — método,
-            data/hora e, quando autorizado, a coordenada de quem assinou
-            ficam registrados no histórico da PET.
+            Sua assinatura fica guardada com data e hora. Se você permitir, o lugar também.
           </div>
           @if (state.finishPetError()) {
             <div class="callout callout--bad sig__finish-error">
@@ -680,6 +651,13 @@
       }
     }
   </div>
+
+  @if (state.advanceProblem(); as missing) {
+    <div class="wizard__missing" role="status">
+      <span>{{ missing.text }}</span>
+      <button type="button" class="btn btn-secondary" (click)="showMissing(missing.target)">Mostrar</button>
+    </div>
+  }
 
   <div class="wizard__footer">
     <button

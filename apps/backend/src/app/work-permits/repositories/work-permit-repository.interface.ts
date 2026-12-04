@@ -47,6 +47,7 @@ export interface CreateWorkPermitData {
   plannedEnd?: string;
   checklist?: Record<string, WorkPermitChecklistAnswer>;
   fireWatchRounds?: WorkPermitFireWatchRound[];
+  validUntil?: Date;
 }
 
 export interface CloseWorkPermitData {

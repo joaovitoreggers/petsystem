@@ -79,6 +79,7 @@ export class WorkPermitRepository implements IWorkPermitRepository {
       plannedEnd: data.plannedEnd,
       checklist: data.checklist,
       fireWatchRounds: data.fireWatchRounds,
+      validUntil: data.validUntil,
     });
     // `insert`, não `save`: com um id repetido isto falha em vez de
     // sobrescrever a PET existente.

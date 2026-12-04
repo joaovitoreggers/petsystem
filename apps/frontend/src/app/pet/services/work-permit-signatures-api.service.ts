@@ -6,6 +6,7 @@ import type {
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
 import { environment } from '../../../environments/environment';
+import { segment } from '../url-params';
 
 export type SignaturePetRole = 'emitente' | 'executante' | 'encerrante';
 export type SignatureLifecycleEvent = 'abertura' | 'encerramento';
@@ -109,6 +110,6 @@ export class WorkPermitSignaturesApiService {
   }
 
   findByDraftId(draftId: string): Observable<WorkPermitSignature[]> {
-    return this.http.get<WorkPermitSignature[]>(`${this.baseUrl}/draft/${draftId}`);
+    return this.http.get<WorkPermitSignature[]>(`${this.baseUrl}/draft/${segment(draftId)}`);
   }
 }

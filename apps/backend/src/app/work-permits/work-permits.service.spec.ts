@@ -1,9 +1,12 @@
 import { BadRequestException, ConflictException, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import sharp from 'sharp';
 import { EntityManager } from 'typeorm';
+import { ChecklistItemsService } from '../checklist-items/checklist-items.service';
+import { TeamMembersService } from '../team-members/team-members.service';
 import { BranchesService } from '../tenancy/branches.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
+import { requiredChecklistKeys } from './emission-rules';
 import { WorkPermit } from './entities/work-permit.entity';
 import { IWorkPermitRepository } from './repositories/work-permit-repository.interface';
 import { WorkPermitsService } from './work-permits.service';
@@ -34,6 +37,17 @@ function signature(overrides: Partial<WorkPermitSignature> = {}): WorkPermitSign
 }
 
 const GROUP_ID = 'gggggggg-gggg-gggg-gggg-gggggggggggg';
+
+const FIT = { ASO: '2999-01-01', 'NR-33': '2999-01-01' };
+const MEMBERS: Record<string, Record<string, string>> = {
+  '1': FIT,
+  '2': FIT,
+  '3': { ASO: '2999-01-01' },
+};
+const team = (...list: [string, 'equipe' | 'vigia' | 'resgate'][]) =>
+  list.map(([registration, petRole]) => ({ name: `Pessoa ${registration}`, registration, role: 'Operador', petRole }));
+const fullChecklist = (areas: string[], custom: string[] = []) =>
+  Object.fromEntries(requiredChecklistKeys(areas, custom).map((k) => [k, 'sim' as const]));
 
 function workPermit(overrides: Partial<WorkPermit>): WorkPermit {
   return {
@@ -68,7 +82,10 @@ describe('WorkPermitsService', () => {
     >
   >;
 
+  let customItems: { id: string; companyGroupId: string; riskAreaId: string }[];
+
   beforeEach(() => {
+    customItems = [];
     repository = {
       findAll: jest.fn(),
       findById: jest.fn(),
@@ -92,6 +109,14 @@ describe('WorkPermitsService', () => {
       repository,
       branchesService,
       workPermitSignaturesService as unknown as WorkPermitSignaturesService,
+      {
+        findByRegistration: jest.fn(async (registration: string) =>
+          MEMBERS[registration]
+            ? { name: `Pessoa ${registration}`, companyGroupId: GROUP_ID, documents: MEMBERS[registration] }
+            : null,
+        ),
+      } as unknown as TeamMembersService,
+      { findAll: jest.fn(async () => customItems) } as unknown as ChecklistItemsService,
     );
   });
 
@@ -192,13 +217,17 @@ describe('WorkPermitsService', () => {
       date: '2026-09-05',
       start: '09:42',
       draftId: 'draft-1',
+      gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 },
+      team: team(['1', 'equipe'], ['2', 'vigia']),
+      checklist: fullChecklist(['confinado']),
     };
+    const signed = (name = 'Beatriz M. Exemplo') => [
+      signature({ petRole: 'emitente', signerName: name }),
+      signature({ petRole: 'executante', signerName: 'Pessoa 1', signerTeamMemberRegistration: '1' }),
+    ];
 
     it('derives technician from the emitente signature, ignoring any technician in the body', async () => {
-      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
-        signature({ petRole: 'emitente', signerName: 'Beatriz M. Exemplo' }),
-        signature({ petRole: 'executante', signerName: 'Jonas R. Kirchner' }),
-      ]);
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       repository.create.mockResolvedValue(workPermit({}));
 
       await service.create({ ...basePayload, technician: 'Nome Forjado' }, scope);
@@ -210,10 +239,7 @@ describe('WorkPermitsService', () => {
     });
 
     it('links the draft to the new permit inside the transaction that creates it', async () => {
-      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
-        signature({ petRole: 'emitente' }),
-        signature({ petRole: 'executante' }),
-      ]);
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       const created = workPermit({ id: 'PET-2026-0777' });
       const manager = {} as EntityManager;
       repository.create.mockImplementation(async (_data, afterInsert) => {
@@ -232,10 +258,7 @@ describe('WorkPermitsService', () => {
     });
 
     it('answers 409 when another request already used the same draft', async () => {
-      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
-        signature({ petRole: 'emitente' }),
-        signature({ petRole: 'executante' }),
-      ]);
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       repository.create.mockRejectedValue({
         driverError: { code: '23505', constraint: 'UQ_work_permits_draft_id' },
       });
@@ -244,10 +267,7 @@ describe('WorkPermitsService', () => {
     });
 
     it('does not disguise other database errors as a reused draft', async () => {
-      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
-        signature({ petRole: 'emitente' }),
-        signature({ petRole: 'executante' }),
-      ]);
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       const failure = { driverError: { code: '23505', constraint: 'outro_indice' } };
       repository.create.mockRejectedValue(failure);
 
@@ -281,10 +301,7 @@ describe('WorkPermitsService', () => {
     });
 
     it('records the opening reading in the history and never trusts the alarm flag from the client', async () => {
-      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
-        signature({ petRole: 'emitente' }),
-        signature({ petRole: 'executante' }),
-      ]);
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       repository.create.mockResolvedValue(workPermit({}));
 
       await service.create({ ...basePayload, alarm: true, gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 } }, scope);
@@ -298,11 +315,52 @@ describe('WorkPermitsService', () => {
       );
     });
 
-    it('passes the canonical opening snapshot (not the raw body) to requireDraftSignatures', async () => {
+    it.each([
+      ['sem medição em espaço confinado', { gas: undefined }, /medição atmosférica/],
+      ['sem executante', { team: team(['2', 'vigia']) }, /quem vai executar/],
+      ['sem vigia', { team: team(['1', 'equipe']) }, /exige um vigia/],
+      ['vigia que também executa', { team: team(['1', 'equipe'], ['1', 'vigia']) }, /não pode ter outra função/],
+      ['pessoa sem o treinamento da área', { team: team(['3', 'equipe'], ['2', 'vigia']) }, /Pessoa 3: NR-33 não cadastrado/],
+      ['matrícula fora do cadastro', { team: team(['9', 'equipe'], ['2', 'vigia']) }, /não encontrada/],
+      ['checklist vazio', { checklist: {} }, /sem resposta/],
+      ['item NÃO', { checklist: { ...fullChecklist(['confinado']), 'epi:0:0': 'nao' as const } }, /marcado como NÃO/],
+      ['N/A em item obrigatório', { checklist: { ...fullChecklist(['confinado']), 'epi:0:0': 'na' as const } }, /quando aplicável/],
+      ['término além de 12 horas', { plannedEnd: '99:00' }, /próximas 12 horas/],
+    ])('bloqueia a emissão: %s', async (_label, patch, message) => {
+      await expect(service.create({ ...basePayload, ...patch }, scope)).rejects.toThrow(message);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('exige resposta também para os itens cadastrados pela empresa', async () => {
+      customItems = [{ id: 'x1', companyGroupId: GROUP_ID, riskAreaId: 'confinado' }];
+
+      await expect(service.create(basePayload, scope)).rejects.toThrow(/sem resposta/);
+    });
+
+    it('exige que quem assina como executante esteja entre os executantes', async () => {
       workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
         signature({ petRole: 'emitente' }),
-        signature({ petRole: 'executante' }),
+        signature({ petRole: 'executante', signerTeamMemberRegistration: '2' }),
       ]);
+
+      await expect(service.create(basePayload, scope)).rejects.toThrow(/entre os executantes/);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('grava a validade de 8 horas quando não há término previsto', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
+      repository.create.mockResolvedValue(workPermit({}));
+      const before = Date.now();
+
+      await service.create(basePayload, scope);
+
+      const validUntil = repository.create.mock.calls[0][0].validUntil!.getTime();
+      expect(validUntil - before).toBeGreaterThanOrEqual(8 * 3_600_000);
+      expect(validUntil - before).toBeLessThan(8 * 3_600_000 + 5_000);
+    });
+
+    it('passes the canonical opening snapshot (not the raw body) to requireDraftSignatures', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
       repository.create.mockResolvedValue(workPermit({}));
 
       await service.create(basePayload, scope);
@@ -313,6 +371,17 @@ describe('WorkPermitsService', () => {
       expect(snapshot).toMatchObject({ areas: ['confinado'], location: 'Silo de milho 04' });
       expect(snapshot).not.toHaveProperty('draftId');
       expect(snapshot).not.toHaveProperty('technician');
+    });
+  });
+
+  describe('addReading — validade', () => {
+    it('recusa medição em PET vencida', async () => {
+      repository.findById.mockResolvedValue(workPermit({ validUntil: new Date(Date.now() - 1000) }));
+
+      await expect(
+        service.addReading('PET-2026-0419', { gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 } }),
+      ).rejects.toThrow(/venceu/);
+      expect(repository.addReading).not.toHaveBeenCalled();
     });
   });
 
@@ -519,7 +588,13 @@ describe('WorkPermitsService — foto do local', () => {
       findPhoto: jest.fn(),
       updateTenancy: jest.fn(),
     };
-    service = new WorkPermitsService(repository, {} as BranchesService, {} as WorkPermitSignaturesService);
+    service = new WorkPermitsService(
+      repository,
+      {} as BranchesService,
+      {} as WorkPermitSignaturesService,
+      {} as TeamMembersService,
+      {} as ChecklistItemsService,
+    );
   });
 
   it('grava a foto com o tipo detectado pelo conteúdo, ignorando o que o cliente declarou', async () => {

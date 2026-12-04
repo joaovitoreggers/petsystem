@@ -4,11 +4,17 @@ import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId
 import { CompaniesService } from '../companies/companies.service';
 import { WorkTeamsService } from '../companies/work-teams.service';
 import { BranchesService } from '../tenancy/branches.service';
-import { TeamMember } from './entities/team-member.entity';
+import { PinSetMethod, TeamMember } from './entities/team-member.entity';
 import { CreateTeamMemberData, type ITeamMemberRepository, TEAM_MEMBER_REPOSITORY, UpdateTeamMemberData } from './repositories/team-member-repository.interface';
 
 export type CreateTeamMemberInput = Omit<CreateTeamMemberData, 'company'> & { company?: string };
 export type UpdateTeamMemberInput = UpdateTeamMemberData;
+
+export interface PinAudit {
+  userId: string;
+  method: PinSetMethod;
+  reason?: string;
+}
 
 const NOT_FOUND_MESSAGE = 'Funcionário não encontrado';
 const PIN_SALT_ROUNDS = 10;
@@ -99,10 +105,9 @@ export class TeamMembersService {
     return updated;
   }
 
-  // Rota própria (não parte de update()): um técnico pode definir/resetar
-  // o PIN de assinatura sem ter permissão para reescrever o resto do
-  // cadastro (nome, empresa, cargo — isso continua exigindo admin/gestor).
-  async setPin(registration: string, pin: string, scope?: TenantScope): Promise<void> {
+  // Só grava o PIN (sem tocar no resto do cadastro). Quem pode fazer isso, e
+  // com qual prova, é decidido em TeamMemberPinService.
+  async setPin(registration: string, pin: string, audit: PinAudit, scope?: TenantScope): Promise<void> {
     const current = await this.teamMemberRepository.findByRegistration(registration, groupFilter(scope));
     if (!current) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
@@ -110,7 +115,13 @@ export class TeamMembersService {
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
 
     const pinHash = await bcrypt.hash(pin, PIN_SALT_ROUNDS);
-    await this.teamMemberRepository.update(current.id, { pinHash });
+    await this.teamMemberRepository.update(current.id, {
+      pinHash,
+      pinSetAt: new Date(),
+      pinSetBy: audit.userId,
+      pinSetMethod: audit.method,
+      pinSetReason: audit.reason ?? null,
+    });
   }
 
   async delete(registration: string, scope?: TenantScope): Promise<void> {

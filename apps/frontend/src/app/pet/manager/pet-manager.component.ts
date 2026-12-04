@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ElementRef, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PetStateService } from '../pet-state.service';
 import {
@@ -15,6 +15,7 @@ import {
   buildChecklistGroups,
   buildMonitorArchive,
   dateToBr,
+  daysUntil,
   minutesToLabel,
   riskAreaNames,
   riskAreaNr,
@@ -27,6 +28,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { IconComponent } from '../../shared/icon.component';
 import { IndustrialArtComponent } from '../../shared/industrial-art.component';
 import { PetPrintDocumentComponent } from '../pet-print-document.component';
+import { printPetDocument } from '../print-pet';
 
 type HistoryFilter = 'todas' | 'aberta' | 'fechada' | 'ocorrencia' | RiskAreaId;
 
@@ -53,6 +55,7 @@ const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
   styleUrls: ['./pet-manager.component.scss', './pet-report.scss'],
 })
 export class PetManagerComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly gasKeys: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
   readonly teamRoleLabel = PET_TEAM_ROLE_LABEL;
   readonly checklistAnswerLabel: Record<ChecklistAnswer, string> = {
@@ -114,19 +117,8 @@ export class PetManagerComponent {
     this.detailPetId.set(null);
   }
 
-  // Isola a impressão em <app-pet-print-document> (ver
-  // pet-print-document.component.ts): o detalhe é um diálogo, e a regra
-  // global de impressão esconde .dialog-backdrop por padrão — a classe no
-  // body revela só o documento de impressão em vez da tela toda por trás
-  // dele. Mesmo truque de printAiReport().
   printPet(): void {
-    const cleanup = () => {
-      document.body.classList.remove('pet-detail-printing');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    document.body.classList.add('pet-detail-printing');
-    window.print();
+    void printPetDocument(this.host.nativeElement.querySelector('app-pet-print-document'));
   }
 
   constructor(
@@ -281,10 +273,13 @@ export class PetManagerComponent {
     const compliance = totalReadings
       ? `${(((totalReadings - totalOut) / totalReadings) * 100).toFixed(1)}%`
       : '—';
-    const criticalAlerts = pets.reduce(
-      (sum, p) => sum + (p.criticalAlerts?.length ?? 0),
-      0,
-    );
+    // Documento vencido não gera mais liberação: barra a entrada. O que a
+    // gestão precisa ver é quem está nessa situação e precisa regularizar —
+    // mesma conta da tela Funcionários (`fit` vem para quem não vê documentos).
+    const expiredDocs = this.state
+      .teamMembers()
+      .filter((m) => m.fit === false || Object.values(m.documents).some((iso) => daysUntil(iso) < 0))
+      .length;
     // Ordem = prioridade de leitura no painel: o que está acontecendo agora
     // e o que está em risco vêm antes dos indicadores de tendência.
     return [
@@ -296,11 +291,11 @@ export class PetManagerComponent {
         critical: false,
       },
       {
-        label: 'Alertas críticos de documentação',
-        value: String(criticalAlerts),
-        note: 'liberações com ressalva por NR vencida',
-        color: criticalAlerts > 0 ? 'var(--status-bad)' : 'var(--text-strong)',
-        critical: criticalAlerts > 0,
+        label: 'Documentação vencida',
+        value: String(expiredDocs),
+        note: 'funcionários barrados nas PETs que exigem o documento',
+        color: expiredDocs > 0 ? 'var(--status-bad)' : 'var(--text-strong)',
+        critical: expiredDocs > 0,
       },
       {
         label: 'Ocorrências registradas',

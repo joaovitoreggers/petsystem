@@ -5,6 +5,7 @@ import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON 
 import * as bcrypt from 'bcrypt';
 import { AuthService } from '../auth/auth.service';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
+import { devCodeAllowed, reserveCodeSend } from '../notifications/code-delivery';
 import { DeliveryStatus, NotificationChannel, NotificationsService } from '../notifications/notifications.service';
 import { TeamMembersService } from '../team-members/team-members.service';
 import { UsersService } from '../users/users.service';
@@ -24,19 +25,6 @@ const OTP_MAX_ATTEMPTS = 5;
 const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS = 15 * 60 * 1000;
 const BIOMETRIC_PENDING_TTL_MS = 5 * 60 * 1000;
-// Teto de códigos por telefone: impede usar a rota para bombardear alguém de
-// SMS (e gerar custo).
-const OTP_MAX_SENDS = 5;
-const OTP_SEND_WINDOW_MS = 15 * 60 * 1000;
-
-/**
- * O código só volta na resposta (para testar sem Twilio) fora de produção, ou
- * com `OTP_DEV_CODE=true` num ambiente de testes: devolvê-lo em produção
- * deixaria quem está logado assinar no lugar de qualquer funcionário.
- */
-function devCodeAllowed(): boolean {
-  return process.env.NODE_ENV !== 'production' || process.env.OTP_DEV_CODE === 'true';
-}
 
 // Emitente e executante assinam a abertura; só o encerrante, o encerramento.
 function assertRoleMatchesEvent(petRole: SignaturePetRole, lifecycleEvent: SignatureLifecycleEvent): void {
@@ -233,7 +221,7 @@ export class WorkPermitSignaturesService {
    * login).
    */
   async verifyCrachaPinSignature(input: VerifyCrachaPinSignatureInput): Promise<WorkPermitSignature> {
-    // O PIN pode ser redefinido por um técnico: nunca vale como assinatura de
+    // Um gestor pode redefinir o PIN por exceção: nunca vale como assinatura de
     // quem tem sessão própria (emitente/encerrante).
     if (input.petRole !== 'executante') {
       throw new BadRequestException('Crachá + PIN só assina como executante');
@@ -313,7 +301,7 @@ export class WorkPermitSignaturesService {
       );
     }
 
-    await this.reserveOtpSend(signer.phone);
+    await reserveCodeSend(this.store, signer.phone);
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const contentHash = computeContentHash(input.contentSnapshot);
@@ -344,22 +332,6 @@ export class WorkPermitSignaturesService {
       delivery,
       devCode: delivery === 'not_configured' ? code : undefined,
     };
-  }
-
-  private async reserveOtpSend(phone: string): Promise<void> {
-    if (process.env.THROTTLE_DISABLED === 'true') {
-      return;
-    }
-    const key = `otp:sent:${createHash('sha256').update(phone).digest('hex')}`;
-    if (
-      (await this.store.getCount(key)) >= OTP_MAX_SENDS ||
-      (await this.store.increment(key, OTP_SEND_WINDOW_MS)) > OTP_MAX_SENDS
-    ) {
-      throw new HttpException(
-        'Muitos códigos pedidos para este telefone — aguarde alguns minutos',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
   }
 
   private async resolveOtpSigner(input: SendOtpSignatureInput): Promise<{

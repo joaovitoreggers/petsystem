@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import * as QRCode from 'qrcode';
+import { isSandboxActive } from '../../sandbox/sandbox-flag';
 import { PetStateService } from '../pet-state.service';
 import {
   BADGE_STATUS,
@@ -97,13 +98,20 @@ export class PetTeamComponent {
   readonly deleting = signal(false);
   readonly deleteError = signal<string | null>(null);
 
-  // PIN de assinatura (crachá + PIN) — definido por um técnico/gestor, não
-  // pela própria pessoa (ver PetStateService.setTeamMemberPin). Diálogo
+  // PIN de assinatura (crachá + PIN): precisa do código enviado ao celular do
+  // funcionário; admin/gestor pode dispensá-lo registrando o motivo. Diálogo
   // separado do cadastro: só o PIN, sem tocar no resto dos dados.
   readonly pinTarget = signal<TeamMember | null>(null);
   readonly pinValue = signal('');
   readonly pinSaving = signal(false);
   readonly pinError = signal<string | null>(null);
+  readonly pinCode = signal('');
+  readonly pinCodeSent = signal(false);
+  readonly pinDevCode = signal<string | null>(null);
+  readonly sandboxActive = isSandboxActive();
+  readonly pinSending = signal(false);
+  readonly pinException = signal(false);
+  readonly pinReason = signal('');
 
   // Crachá em QR — gerado aqui, lido pela câmera na etapa "Crachá e
   // permissão" do assistente (ver PetWizardComponent.startQrScan /
@@ -162,14 +170,17 @@ export class PetTeamComponent {
       })
       .sort((a, b) => a.days - b.days);
 
-    const status: BadgeItemStatus = documents.some((d) => d.status === 'venc')
+    // Perfil sem acesso aos documentos recebe do servidor só apto / não apto.
+    const status: BadgeItemStatus = member.fit === false || documents.some((d) => d.status === 'venc')
       ? 'venc'
       : documents.some((d) => d.status === 'prox')
         ? 'prox'
         : 'ok';
     const next = documents[0];
     const situationLabel =
-      status === 'venc'
+      member.fit === false
+        ? 'não apto'
+        : status === 'venc'
         ? 'acesso crítico'
         : status === 'prox'
           ? 'renovação próxima'
@@ -226,6 +237,13 @@ export class PetTeamComponent {
 
   readonly kpis = computed(() => {
     const s = this.stats();
+    if (!this.state.can('funcionario.dados')) {
+      return [
+        { label: 'Cadastrados', value: String(s.total), note: `${s.thirdParty} de empresas terceiras`, color: 'var(--color-text)' },
+        { label: 'Aptos', value: String(s.ok), note: 'sem documento vencido', color: 'var(--color-text)' },
+        { label: 'Não aptos', value: String(s.venc), note: 'procure o SESMT', color: 'var(--status-bad)' },
+      ];
+    }
     return [
       {
         label: 'Cadastrados',
@@ -508,13 +526,40 @@ export class PetTeamComponent {
     this.pinTarget.set(member);
     this.pinValue.set('');
     this.pinError.set(null);
+    this.pinCode.set('');
+    this.pinCodeSent.set(false);
+    this.pinDevCode.set(null);
+    this.pinReason.set('');
+    // Sem telefone não há para onde enviar: só resta a exceção.
+    this.pinException.set(!member.phone && this.state.canManageTeam());
   }
 
   closePinDialog(): void {
     this.pinTarget.set(null);
   }
 
-  readonly pinDisabled = computed(() => !/^\d{4,6}$/.test(this.pinValue()) || this.pinSaving());
+  readonly pinDisabled = computed(() => {
+    const proofReady = this.pinException()
+      ? this.pinReason().trim().length >= 10
+      : /^\d{6}$/.test(this.pinCode());
+    return !/^\d{4,6}$/.test(this.pinValue()) || !proofReady || this.pinSaving();
+  });
+
+  async sendPinCode(channel: 'sms' | 'whatsapp'): Promise<void> {
+    const target = this.pinTarget();
+    if (!target || this.pinSending()) return;
+    this.pinSending.set(true);
+    this.pinError.set(null);
+    try {
+      const sent = await this.state.sendTeamMemberPinCode(target.registration, channel);
+      this.pinCodeSent.set(true);
+      this.pinDevCode.set(sent.devCode ?? null);
+    } catch (err) {
+      this.pinError.set(pinErrorMessage(err));
+    } finally {
+      this.pinSending.set(false);
+    }
+  }
 
   async confirmSetPin(): Promise<void> {
     const target = this.pinTarget();
@@ -522,14 +567,25 @@ export class PetTeamComponent {
     this.pinSaving.set(true);
     this.pinError.set(null);
     try {
-      await this.state.setTeamMemberPin(target.registration, this.pinValue());
+      const proof = this.pinException() ? { reason: this.pinReason().trim() } : { code: this.pinCode() };
+      await this.state.setTeamMemberPin(target.registration, this.pinValue(), proof);
       this.pinTarget.set(null);
     } catch (err) {
-      this.pinError.set(teamErrorMessage(err, 'salvar'));
+      this.pinError.set(pinErrorMessage(err));
     } finally {
       this.pinSaving.set(false);
     }
   }
+
+}
+
+// No PIN o servidor explica o que falta (código, motivo, telefone, limite).
+function pinErrorMessage(err: unknown): string {
+  const { status, error } = (err ?? {}) as { status?: number; error?: { message?: unknown } };
+  if ((status === 400 || status === 403 || status === 429) && typeof error?.message === 'string') {
+    return error.message;
+  }
+  return teamErrorMessage(err, 'salvar');
 }
 
 /**
