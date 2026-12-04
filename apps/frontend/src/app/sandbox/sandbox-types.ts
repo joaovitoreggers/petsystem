@@ -46,9 +46,21 @@ export interface SandboxAlert {
   resolvedAt: string | null;
 }
 
+export interface SandboxSignature extends WorkPermitSignature {
+  /** O que foi assinado, em forma estável. As assinaturas dos dados de partida não têm. */
+  content?: string;
+  /** Matrícula de quem assinou como membro da escala (executante). */
+  signerRegistration?: string | null;
+}
+
 export interface SandboxPendingOtp {
   otpId: string;
   code: string;
+  requestedByUserId: string;
+  expiresAt: number;
+  attempts: number;
+  content: string;
+  signerRegistration: string | null;
   petRole: WorkPermitSignature['petRole'];
   lifecycleEvent: WorkPermitSignature['lifecycleEvent'];
   draftId: string | null;
@@ -70,7 +82,9 @@ export interface SandboxData {
   contacts: EmergencyContact[];
   checklistItems: ChecklistCustomItem[];
   pets: Pet[];
-  signatures: WorkPermitSignature[];
+  signatures: SandboxSignature[];
+  /** Erros de PIN seguidos, por matrícula: mesmo bloqueio do sistema de verdade. */
+  pinFailures?: Record<string, { count: number; until: number }>;
   alerts: SandboxAlert[];
   pendingOtps: SandboxPendingOtp[];
   /** Fotos do local por id da PET, como data URL (sandbox antigo salvo não tem o campo). */

@@ -1,8 +1,10 @@
 import { checklistProblem, computeValidUntil, documentProblems, isExpired, teamCompositionProblem } from '../pet/emission-rules';
 import { buildChecklistGroups, GasKey, GasReading, Pet } from '../pet/pet-mock-data';
 import { WorkPermitSignature } from '../pet/services/work-permit-signatures-api.service';
+import { SANDBOX_BASE } from './sandbox-flag';
 import { newId } from './sandbox-seed';
-import { SandboxData, SandboxUser } from './sandbox-types';
+import { canonicalContent, closingContent, openingContent } from './sandbox-signature-rules';
+import { SandboxData, SandboxSignature, SandboxUser } from './sandbox-types';
 
 export class SandboxHttpError extends Error {
   constructor(
@@ -65,6 +67,9 @@ function gasViolations(gas: GasReading, timestamp: string) {
   return alerts;
 }
 
+const readingText = (gas: GasReading) =>
+  `O₂ ${gas.o2.toFixed(1)}% · CO ${gas.co.toFixed(0)} ppm · H₂S ${gas.h2s.toFixed(1)} ppm · LEL ${gas.lel.toFixed(0)}%`;
+
 const AREA_INFO: { id: string; label: string; nr: string }[] = [
   { id: 'confinado', label: 'Espaço confinado', nr: 'NR-33' },
   { id: 'altura', label: 'Trabalho em altura', nr: 'NR-35' },
@@ -93,6 +98,30 @@ function userIdFromToken(token: string | null): string | null {
   }
 }
 
+// Mesmos prazos e limites do back-end.
+const CODE_TTL_MS = 5 * 60 * 1000;
+const CODE_MAX_ATTEMPTS = 5;
+const PIN_MAX_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 15 * 60 * 1000;
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const LINK_TTL_AFTER_RESOLVED_MS = 24 * 60 * 60 * 1000;
+const LINK_TTL_UNRESOLVED_MS = 7 * 24 * 60 * 60 * 1000;
+
+function copy<T>(value: T): T {
+  return value === undefined || value === null ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+const sixDigits = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
+
+function publicSignature({ content: _content, signerRegistration: _registration, ...rest }: SandboxSignature) {
+  return rest;
+}
+
+type PendingSignature = Pick<
+  SandboxSignature,
+  'petRole' | 'lifecycleEvent' | 'draftId' | 'workPermitId' | 'signerName'
+> & { content: string; signerRegistration: string | null };
+
 /**
  * Back-end de mentira que roda no navegador do visitante: mesmas rotas,
  * formatos e regras de negócio principais da API real, sobre um conjunto de
@@ -101,7 +130,10 @@ function userIdFromToken(token: string | null): string | null {
  */
 export class SandboxBackend {
   // Códigos de PIN pendentes: curtos, não são persistidos.
-  private readonly pinCodes = new Map<string, string>();
+  private readonly pinCodes = new Map<
+    string,
+    { code: string; requestedByUserId: string; phone: string; expiresAt: number; attempts: number }
+  >();
 
   constructor(
     private readonly data: SandboxData,
@@ -110,12 +142,14 @@ export class SandboxBackend {
     private readonly origin: string,
   ) {}
 
-  handle(method: string, path: string, body: Body = {}): SandboxResult {
+  handle(method: string, path: string, input: Body = {}): SandboxResult {
+    // Como pela rede: o que entra e o que sai são cópias, em JSON.
+    const body = copy(input);
     const segments = path.replace(/^\/+|\/+$/g, '').split('/');
     const [resource, ...rest] = segments;
     const result = this.route(method.toUpperCase(), resource, rest, body);
     if (method.toUpperCase() !== 'GET') this.persist();
-    return result;
+    return result.body === undefined ? result : { ...result, body: copy(result.body) };
   }
 
   // ── infraestrutura ────────────────────────────────────────────────────
@@ -383,7 +417,9 @@ export class SandboxBackend {
       );
     }
     if (method === 'POST' && !registration) {
-      this.requireRole('admin', 'gestor');
+      if (!this.requireRole('admin', 'gestor').companyGroupId) {
+        fail(400, 'Não foi possível determinar o grupo de empresas deste cadastro');
+      }
       if (this.data.teamMembers.some((m) => m.registration === body['registration'])) {
         fail(409, 'Já existe um funcionário cadastrado com essa matrícula');
       }
@@ -397,15 +433,20 @@ export class SandboxBackend {
     if (!member) return fail(404, 'Funcionário não encontrado');
     if (method === 'POST' && sub === 'pin' && rest[2] === 'code') {
       if (!member.phone) fail(400, 'Este funcionário não tem telefone cadastrado');
-      const code = String(Math.floor(100000 + Math.random() * 900000));
-      this.pinCodes.set(member.registration, code);
+      const code = sixDigits();
+      this.pinCodes.set(member.registration, {
+        code,
+        requestedByUserId: me.id,
+        phone: member.phone!,
+        expiresAt: Date.now() + CODE_TTL_MS,
+        attempts: 0,
+      });
       return ok({ delivery: 'not_configured', devCode: code });
     }
     if (method === 'PATCH' && sub === 'pin') {
       if (!/^\d{4,6}$/.test(String(body['pin']))) fail(400, 'O PIN deve ter de 4 a 6 dígitos numéricos');
       if (body['code']) {
-        if (this.pinCodes.get(member.registration) !== String(body['code'])) fail(400, 'Código incorreto');
-        this.pinCodes.delete(member.registration);
+        this.consumePinCode(member, String(body['code']), me.id);
       } else {
         if (me.role === 'tecnico') fail(403, 'Informe o código enviado ao telefone do funcionário');
         if (String(body['reason'] ?? '').trim().length < 10) fail(400, 'Descreva o motivo (mínimo de 10 caracteres)');
@@ -427,6 +468,19 @@ export class SandboxBackend {
       return noContent();
     }
     return fail(404, 'Rota não encontrada');
+  }
+
+  private consumePinCode(member: SandboxData['teamMembers'][number], code: string, userId: string): void {
+    const pending = this.pinCodes.get(member.registration);
+    if (!pending || pending.expiresAt < Date.now() || pending.requestedByUserId !== userId || pending.phone !== member.phone) {
+      fail(400, 'Código expirado — peça um novo código');
+    }
+    if (++pending!.attempts > CODE_MAX_ATTEMPTS) {
+      this.pinCodes.delete(member.registration);
+      fail(400, 'Muitas tentativas incorretas — peça um novo código');
+    }
+    if (pending!.code !== code) fail(400, 'Código incorreto');
+    this.pinCodes.delete(member.registration);
   }
 
   // Empresa/equipe do funcionário: a equipe tem de ser da empresa; o nome e o
@@ -575,28 +629,95 @@ export class SandboxBackend {
     return `${prefix}${String(max + 1).padStart(4, '0')}`;
   }
 
-  private requireSignatures(
-    match: (s: WorkPermitSignature) => boolean,
-    roles: WorkPermitSignature['petRole'][],
-    message: string,
-  ): WorkPermitSignature[] {
-    const found = this.data.signatures.filter(match);
-    for (const role of roles) {
-      if (!found.some((s) => s.petRole === role)) fail(400, message);
+  // A mesma sequência de recusas do back-end: sem assinatura não há PET, e a
+  // assinatura vale só para o conteúdo que foi assinado.
+  private issuePet(body: Body): SandboxResult {
+    const me = this.me();
+    const draftId = String(body['draftId'] ?? '');
+    if (!draftId) fail(400, 'A PET precisa das assinaturas do emitente e do executante');
+    if (!me.companyGroupId) fail(400, 'Não foi possível determinar o grupo de empresas desta PET');
+    const start = String(body['start'] ?? '');
+    const violations = body['gas'] ? gasViolations(body['gas'] as GasReading, start) : [];
+    if (violations.length > 0) {
+      fail(400, `Emissão bloqueada: atmosfera fora do limite de segurança (${violations.map((v) => v.message).join(' ')})`);
     }
-    return found;
+    this.assertEmissionRules(body);
+    const validUntil = computeValidUntil(body['plannedEnd']);
+    if (!validUntil) fail(400, 'O término previsto precisa ser um horário nas próximas 12 horas');
+
+    const signatures = this.data.signatures.filter(
+      (s) => s.draftId === draftId && s.lifecycleEvent === 'abertura' && !s.workPermitId,
+    );
+    const content = openingContent(body);
+    const [emitente, executante] = (
+      [
+        ['emitente', 'técnico emitente'],
+        ['executante', 'executante responsável'],
+      ] as const
+    ).map(([role, label]) => {
+      const signature = signatures.find((s) => s.petRole === role);
+      if (!signature) fail(400, `Falta a assinatura de ${label} para emitir esta PET`);
+      if (signature!.content !== content) {
+        fail(409, 'O conteúdo da PET mudou depois de assinado — volte à etapa de assinatura e assine de novo');
+      }
+      return signature!;
+    });
+    const team: NonNullable<Pet['team']> = body['team'] ?? [];
+    if (!team.some((m) => m.petRole === 'equipe' && m.registration === executante.signerRegistration)) {
+      fail(400, 'Quem assina como executante precisa estar entre os executantes da PET');
+    }
+
+    const petId = this.nextPetId();
+    signatures.forEach((s) => {
+      s.workPermitId = petId;
+    });
+    const gas = body['gas'] as GasReading | null | undefined;
+    const pet: Pet = {
+      id: petId,
+      areas: body['areas'],
+      location: body['location'],
+      unit: body['unit'],
+      teamSize: body['teamSize'],
+      date: body['date'],
+      start,
+      end: '',
+      timeLabel: start,
+      technician: emitente.signerName,
+      status: 'aberta',
+      coordinates: body['coordinates'] ?? '',
+      gas: gas ?? undefined,
+      readings: gas ? [{ time: start, text: readingText(gas) }] : undefined,
+      alarm: false,
+      criticalAlerts: body['criticalAlerts'],
+      team: body['team'],
+      companyPhone: body['companyPhone'],
+      description: body['description'],
+      serviceType: body['serviceType'],
+      executingCompany: body['executingCompany'],
+      plannedStart: body['plannedStart'],
+      plannedEnd: body['plannedEnd'],
+      checklist: body['checklist'],
+      fireWatchRounds: body['fireWatchRounds'],
+      validUntil: validUntil!.toISOString(),
+    };
+    this.data.pets.push(pet);
+    return ok(pet, 201);
   }
 
   // Mesmas travas de emissão da API.
   private assertEmissionRules(body: Body): void {
     const areas: Pet['areas'] = body['areas'] ?? [];
     const team: NonNullable<Pet['team']> = body['team'] ?? [];
+    if (areas.length === 0 || areas.some((id) => !AREA_INFO.some((a) => a.id === id))) {
+      fail(400, 'Área de risco desconhecida');
+    }
     if (areas.includes('confinado') && !body['gas']) fail(400, 'Informe a medição atmosférica antes de emitir esta PET');
     const composition = teamCompositionProblem(areas, team);
     if (composition) fail(400, composition);
     for (const person of team) {
       const member = this.data.teamMembers.find((m) => m.registration === person.registration);
-      const problems = documentProblems(member?.documents, areas);
+      if (!member) fail(400, `Matrícula ${person.registration} não encontrada no cadastro de funcionários`);
+      const problems = documentProblems(member!.documents, areas);
       if (problems.length > 0) fail(400, `Entrada bloqueada. ${person.name}: ${problems.join(', ')}`);
     }
     const checklist = checklistProblem(buildChecklistGroups(areas, this.data.checklistItems), body['checklist']);
@@ -611,54 +732,7 @@ export class SandboxBackend {
       const sorted = [...this.data.pets].sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
       return ok(sorted);
     }
-    if (method === 'POST') {
-      let technician = String(body['technician'] ?? '');
-      const draftId = body['draftId'] as string | undefined;
-      const petId = this.nextPetId();
-      const validUntil = computeValidUntil(body['plannedEnd']);
-      if (draftId) {
-        this.assertEmissionRules(body);
-        if (!validUntil) fail(400, 'O término previsto precisa ser um horário nas próximas 12 horas');
-        const sigs = this.requireSignatures(
-          (s) => s.draftId === draftId && s.lifecycleEvent === 'abertura',
-          ['emitente', 'executante'],
-          'É necessário coletar a assinatura do emitente e do executante antes de emitir a PET',
-        );
-        technician = sigs.find((s) => s.petRole === 'emitente')!.signerName;
-        sigs.forEach((s) => {
-          s.workPermitId = petId;
-        });
-      }
-      const pet: Pet = {
-        id: petId,
-        areas: body['areas'],
-        location: body['location'],
-        unit: body['unit'],
-        teamSize: body['teamSize'],
-        date: body['date'],
-        start: body['start'],
-        end: '',
-        timeLabel: body['start'],
-        technician,
-        status: 'aberta',
-        coordinates: body['coordinates'] ?? '',
-        gas: body['gas'],
-        alarm: body['alarm'] ?? false,
-        criticalAlerts: body['criticalAlerts'],
-        team: body['team'],
-        companyPhone: body['companyPhone'],
-        description: body['description'],
-        serviceType: body['serviceType'],
-        executingCompany: body['executingCompany'],
-        plannedStart: body['plannedStart'],
-        plannedEnd: body['plannedEnd'],
-        checklist: body['checklist'],
-        fireWatchRounds: body['fireWatchRounds'],
-        validUntil: validUntil?.toISOString(),
-      };
-      this.data.pets.push(pet);
-      return ok(pet, 201);
-    }
+    if (method === 'POST') return this.issuePet(body);
 
     const pet = this.data.pets.find((p) => p.id === id);
     if (!pet) return fail(404, 'PET não encontrada');
@@ -672,23 +746,29 @@ export class SandboxBackend {
         const dataUrl = String(body['dataUrl'] ?? '');
         const mime = /^data:(image\/(?:jpeg|png|webp));base64,/.exec(dataUrl)?.[1];
         if (!mime) fail(400, 'Formato de imagem não suportado — use JPEG, PNG ou WebP');
+        if (dataUrl.length * 0.75 > MAX_PHOTO_BYTES) fail(413, 'A foto passa de 5 MB');
         photos[pet.id] = dataUrl;
         pet.photoMime = mime;
         return ok(pet);
       }
     }
     if (method === 'GET' && sub === 'signatures') {
-      return ok(this.data.signatures.filter((s) => s.workPermitId === pet.id));
+      return ok(this.data.signatures.filter((s) => s.workPermitId === pet.id).map(publicSignature));
     }
     if (method === 'PATCH' && sub === 'close') {
+      if (pet.status === 'fechada') fail(409, 'A PET já foi encerrada');
       const signatureIds: string[] = body['signatureIds'] ?? [];
+      const content = closingContent(pet.id, body);
       if (signatureIds.length === 0) fail(400, 'É necessário assinar o encerramento para fechar esta PET');
-      const sigs = signatureIds.map(
-        (sid) =>
-          this.data.signatures.find(
-            (s) => s.id === sid && s.workPermitId === pet.id && s.lifecycleEvent === 'encerramento',
-          ) ?? fail(400, 'Assinatura de encerramento não encontrada para esta PET'),
-      );
+      const sigs = signatureIds.map((sid) => {
+        const signature = this.data.signatures.find(
+          (s) =>
+            s.id === sid && s.workPermitId === pet.id && s.lifecycleEvent === 'encerramento' && s.petRole === 'encerrante',
+        );
+        if (!signature) fail(400, 'Assinatura de encerramento não encontrada para esta PET');
+        if (signature!.content !== content) fail(409, 'O conteúdo do encerramento mudou depois de assinado — assine de novo');
+        return signature!;
+      });
       pet.status = 'fechada';
       pet.end = body['end'];
       pet.durationMinutes = body['durationMinutes'];
@@ -697,10 +777,11 @@ export class SandboxBackend {
       return ok(pet);
     }
     if (method === 'PATCH' && sub === 'reading') {
+      if (pet.status === 'fechada') fail(409, 'A PET já foi encerrada: não aceita novas medições');
       if (isExpired(pet)) fail(409, 'A PET venceu: encerre-a e emita uma nova');
       const gas = body['gas'] as GasReading;
       const time = hhmm();
-      const text = `O₂ ${gas.o2.toFixed(1)}% · CO ${gas.co.toFixed(0)} ppm · H₂S ${gas.h2s.toFixed(1)} ppm · LEL ${gas.lel.toFixed(0)}%`;
+      const text = readingText(gas);
       const violations = gasViolations(gas, time);
       pet.gas = gas;
       pet.readings = [...(pet.readings ?? []), { time, text }];
@@ -713,84 +794,166 @@ export class SandboxBackend {
 
   // ── assinaturas eletrônicas ───────────────────────────────────────────
   private addSignature(
-    base: Body,
-    signerName: string,
+    base: PendingSignature,
     method: WorkPermitSignature['method'],
     geolocation: WorkPermitSignature['geolocation'],
-  ): WorkPermitSignature {
-    const signature: WorkPermitSignature = {
+  ) {
+    const signature: SandboxSignature = {
       id: newId(),
-      workPermitId: base['workPermitId'] ?? null,
-      draftId: base['draftId'] ?? null,
-      petRole: base['petRole'],
-      lifecycleEvent: base['lifecycleEvent'],
-      signerName,
+      workPermitId: base.workPermitId,
+      draftId: base.draftId,
+      petRole: base.petRole,
+      lifecycleEvent: base.lifecycleEvent,
+      signerName: base.signerName,
+      signerRegistration: base.signerRegistration,
+      content: base.content,
       method,
       geolocation: geolocation ?? null,
       signedAt: new Date().toISOString(),
     };
     this.data.signatures.push(signature);
-    return signature;
+    return publicSignature(signature);
   }
 
-  private pendingBiometric = new Map<string, Body>();
+  // Papel coerente com a etapa, e o conteúdo que a assinatura vai cobrir.
+  private signatureRequest(body: Body) {
+    const petRole = body['petRole'] as WorkPermitSignature['petRole'];
+    const lifecycleEvent = body['lifecycleEvent'] as WorkPermitSignature['lifecycleEvent'];
+    if (!['emitente', 'executante', 'encerrante'].includes(petRole) || !['abertura', 'encerramento'].includes(lifecycleEvent)) {
+      fail(400, 'Informe o papel e a etapa da assinatura');
+    }
+    if ((petRole === 'encerrante') !== (lifecycleEvent === 'encerramento')) {
+      fail(400, 'Papel de assinatura incompatível com esta etapa da PET');
+    }
+    const snapshot = body['contentSnapshot'];
+    if (!snapshot || typeof snapshot !== 'object') fail(400, 'Informe o conteúdo que está sendo assinado');
+    const opening = lifecycleEvent === 'abertura';
+    return {
+      petRole,
+      lifecycleEvent,
+      draftId: opening ? ((body['draftId'] as string) ?? null) : null,
+      workPermitId: opening ? null : ((body['workPermitId'] as string) ?? null),
+      content: canonicalContent(snapshot),
+    };
+  }
+
+  private teamMemberSigner(registration: unknown, message: string) {
+    const member = this.data.teamMembers.find((m) => m.registration === registration);
+    if (!member) fail(400, message);
+    return member!;
+  }
+
+  private checkPin(member: SandboxData['teamMembers'][number], pin: string): void {
+    const failures = (this.data.pinFailures ??= {});
+    const current = failures[member.registration];
+    const count = current && current.until > Date.now() ? current.count : 0;
+    if (count >= PIN_MAX_ATTEMPTS) fail(401, 'Muitas tentativas de PIN incorretas — tente de novo em alguns minutos');
+    if (member.pin !== pin) {
+      failures[member.registration] = { count: count + 1, until: Date.now() + PIN_LOCKOUT_MS };
+      // A recusa lança antes do persist() do handle(): grava aqui.
+      this.persist();
+      fail(401, 'PIN incorreto');
+    }
+    delete failures[member.registration];
+  }
+
+  private pendingBiometric = new Map<string, PendingSignature & { userId: string; expiresAt: number }>();
 
   private signatures(method: string, rest: string[], body: Body): SandboxResult {
-    this.requireRole('admin', 'gestor', 'tecnico');
-    const me = this.me();
+    const me = this.requireRole('admin', 'gestor', 'tecnico');
     const [kind, action] = rest;
 
     if (method === 'GET' && kind === 'draft') {
-      return ok(this.data.signatures.filter((s) => s.draftId === action));
+      return ok(this.data.signatures.filter((s) => s.draftId === action).map(publicSignature));
     }
     if (kind === 'biometria' && action === 'options') {
       const challengeId = newId();
-      this.pendingBiometric.set(challengeId, body);
+      this.pendingBiometric.set(challengeId, {
+        ...this.signatureRequest(body),
+        signerName: me.name,
+        signerRegistration: null,
+        userId: me.id,
+        expiresAt: Date.now() + CODE_TTL_MS,
+      });
       return ok({ options: { challenge: 'sandbox', timeout: 1000 }, challengeId });
     }
     if (kind === 'biometria' && action === 'verify') {
-      const base = this.pendingBiometric.get(body['challengeId']);
-      if (!base) fail(401, 'Assinatura por biometria expirou — tente novamente');
+      const pending = this.pendingBiometric.get(body['challengeId']);
       this.pendingBiometric.delete(body['challengeId']);
-      return ok(this.addSignature(base!, me.name, 'biometria', body['geolocation']), 201);
+      if (!pending || pending.userId !== me.id || pending.expiresAt < Date.now()) {
+        return fail(401, 'Assinatura por biometria expirou — tente novamente');
+      }
+      return ok(this.addSignature(pending, 'biometria', body['geolocation']), 201);
     }
     if (kind === 'cracha-pin' && action === 'verify') {
-      const member = this.data.teamMembers.find((m) => m.registration === body['registration']);
-      if (!member) fail(400, 'Funcionário não encontrado para este crachá');
-      if (!member!.pin) {
+      if (body['petRole'] !== 'executante') fail(400, 'Crachá + PIN só assina como executante');
+      const request = this.signatureRequest(body);
+      const member = this.teamMemberSigner(body['registration'], 'Funcionário não encontrado para este crachá');
+      if (!member.pin) {
         fail(400, 'Este funcionário ainda não tem PIN cadastrado — peça a um técnico ou gestor para cadastrar em Funcionários');
       }
-      if (member!.pin !== String(body['pin'])) fail(401, 'PIN incorreto');
-      return ok(this.addSignature(body, member!.name, 'cracha_pin', body['geolocation']), 201);
+      this.checkPin(member, String(body['pin']));
+      return ok(
+        this.addSignature(
+          { ...request, signerName: member.name, signerRegistration: member.registration },
+          'cracha_pin',
+          body['geolocation'],
+        ),
+        201,
+      );
     }
     if (kind === 'otp' && action === 'send') {
-      let signerName = me.name;
-      if (body['registration']) {
-        const member = this.data.teamMembers.find((m) => m.registration === body['registration']);
-        if (!member) fail(400, 'Funcionário não encontrado para esta matrícula');
-        signerName = member!.name;
+      const request = this.signatureRequest(body);
+      let signer: { name: string; phone: string | null; registration: string | null };
+      if (request.petRole === 'executante') {
+        if (!body['registration']) fail(400, 'Informe a matrícula do funcionário que está assinando');
+        const member = this.teamMemberSigner(body['registration'], 'Funcionário não encontrado para esta matrícula');
+        signer = { name: member.name, phone: member.phone ?? null, registration: member.registration };
+      } else {
+        signer = { name: me.name, phone: me.phone, registration: null };
+      }
+      if (!signer.phone) {
+        fail(
+          400,
+          signer.registration
+            ? 'Este funcionário ainda não tem telefone cadastrado — peça a um técnico ou gestor para cadastrar em Funcionários'
+            : 'Cadastre um telefone para o seu usuário antes de assinar por SMS/WhatsApp',
+        );
       }
       const otpId = newId();
-      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const code = sixDigits();
       this.data.pendingOtps.push({
+        ...request,
         otpId,
         code,
-        petRole: body['petRole'],
-        lifecycleEvent: body['lifecycleEvent'],
-        draftId: body['draftId'] ?? null,
-        workPermitId: body['workPermitId'] ?? null,
-        signerName,
+        signerName: signer.name,
+        signerRegistration: signer.registration,
+        requestedByUserId: me.id,
+        expiresAt: Date.now() + CODE_TTL_MS,
+        attempts: 0,
       });
-      // Sem provedor de SMS no sandbox: o código volta na resposta, como o
-      // back-end real faz em desenvolvimento.
+      // Nada é enviado no sandbox: o código volta para ser mostrado na tela.
       return ok({ otpId, delivery: 'not_configured', devCode: code }, 201);
     }
     if (kind === 'otp' && action === 'verify') {
       const pending = this.data.pendingOtps.find((o) => o.otpId === body['otpId']);
-      if (!pending) fail(401, 'Código expirado — peça um novo código');
-      if (pending!.code !== String(body['code'])) fail(401, 'Código incorreto');
-      this.data.pendingOtps = this.data.pendingOtps.filter((o) => o.otpId !== pending!.otpId);
-      return ok(this.addSignature(pending as unknown as Body, pending!.signerName, 'sms_otp', body['geolocation']), 201);
+      const discard = () => {
+        this.data.pendingOtps = this.data.pendingOtps.filter((o) => o.otpId !== body['otpId']);
+        this.persist();
+      };
+      if (!pending || pending.requestedByUserId !== me.id || pending.expiresAt < Date.now()) {
+        return fail(401, 'Código expirado — peça um novo código');
+      }
+      if (++pending.attempts > CODE_MAX_ATTEMPTS) {
+        discard();
+        return fail(401, 'Muitas tentativas incorretas — peça um novo código');
+      }
+      if (pending.code !== String(body['code'])) {
+        this.persist();
+        return fail(401, 'Código incorreto');
+      }
+      discard();
+      return ok(this.addSignature(pending, 'sms_otp', body['geolocation']), 201);
     }
     return fail(404, 'Rota não encontrada');
   }
@@ -798,7 +961,7 @@ export class SandboxBackend {
   // ── evacuação ─────────────────────────────────────────────────────────
   private evacuation(method: string, rest: string[], body: Body): SandboxResult {
     if (method === 'GET' && rest[0] === 'public') return this.publicStatus(rest[1]);
-    this.me();
+    const me = this.me();
     if (method === 'GET' && rest[0] === 'active') {
       this.requireRole('admin', 'gestor', 'tecnico');
       return ok(
@@ -809,6 +972,7 @@ export class SandboxBackend {
     }
     if (method === 'POST' && rest[1] === 'resolve') this.requireRole('admin', 'gestor', 'tecnico');
     if (method === 'POST' && rest[0] === 'trigger') {
+      if (!me.companyGroupId) fail(400, 'Acione a evacuação com um usuário vinculado a um grupo de empresas');
       const alert = {
         id: newId(),
         workPermitId: null as string | null,
@@ -824,10 +988,10 @@ export class SandboxBackend {
       return ok(
         {
           alertId: alert.id,
-          statusUrl: `${this.origin}/status/${alert.id}?sandbox=1`,
+          statusUrl: `${this.origin}${SANDBOX_BASE}/status/${alert.id}`,
           contactsNotified: this.data.contacts.length,
-          // Nada é enviado de verdade: o sandbox só simula o disparo.
-          deliveries: this.data.contacts.map((c) => ({ contactId: c.id, sms: 'sent', whatsapp: 'sent' })),
+          // Nada é enviado: a tela diz isso, em vez de fingir que a brigada foi avisada.
+          deliveries: this.data.contacts.map((c) => ({ contactId: c.id, sms: 'not_configured', whatsapp: 'not_configured' })),
         },
         201,
       );
@@ -843,7 +1007,12 @@ export class SandboxBackend {
 
   private publicStatus(alertId: string): SandboxResult {
     const alert = this.data.alerts.find((a) => a.id === alertId);
-    if (!alert) return fail(404, 'Alerta de evacuação não encontrado');
+    const expired =
+      alert &&
+      (alert.resolvedAt
+        ? Date.now() - Date.parse(alert.resolvedAt) > LINK_TTL_AFTER_RESOLVED_MS
+        : Date.now() - Date.parse(alert.triggeredAt) > LINK_TTL_UNRESOLVED_MS);
+    if (!alert || expired) return fail(404, 'Alerta de evacuação não encontrado');
     const base = { alertId: alert.id, triggeredAt: alert.triggeredAt, resolvedAt: alert.resolvedAt };
     if (alert.workPermitId) {
       const p = this.data.pets.find((x) => x.id === alert.workPermitId);

@@ -232,7 +232,7 @@
               @switch (state.evacuationNotifyState()) {
                 @case ('sending') { enviando notificação à brigada… }
                 @case ('sent') { notificação enviada à brigada }
-                @case ('not_configured') { SMS/WhatsApp não configurado }
+                @case ('not_configured') { {{ sandboxActive ? 'sandbox: nada é enviado' : 'SMS/WhatsApp não configurado' }} }
                 @case ('failed') { falha ao notificar a brigada }
                 @case ('error') { falha ao registrar a evacuação no servidor }
               }
@@ -269,9 +269,16 @@
                 contato(s) da brigada, com o link de acompanhamento.
               }
               @case ('not_configured') {
-                SMS/WhatsApp não configurado neste servidor — nenhuma mensagem
-                foi enviada aos {{ state.evacuationContactsNotified() }}
-                contato(s) cadastrados. Avise a brigada por outro meio.
+                @if (sandboxActive) {
+                  Por ser um sandbox, não é possível enviar SMS ou WhatsApp:
+                  nenhuma mensagem foi enviada aos
+                  {{ state.evacuationContactsNotified() }} contato(s) cadastrados.
+                  O link abaixo abre só neste navegador.
+                } @else {
+                  SMS/WhatsApp não configurado neste servidor — nenhuma mensagem
+                  foi enviada aos {{ state.evacuationContactsNotified() }}
+                  contato(s) cadastrados. Avise a brigada por outro meio.
+                }
               }
               @case ('failed') {
                 Não foi possível notificar a brigada agora — avise por outro

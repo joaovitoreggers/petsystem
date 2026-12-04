@@ -38,22 +38,23 @@ export function buildSeed(): SandboxData {
     role: string,
     group: string | null,
     branch: string | null,
+    phone: string,
   ): SandboxUser => ({
     id: newId(),
     name,
     email,
     password: DEMO_PASSWORD,
     role,
-    phone: null,
+    phone,
     companyGroupId: group,
     branchId: branch,
   });
   const users: SandboxUser[] = [
-    user('Carla Mendes', 'plataforma@demo.pitantech', 'platform-admin', null, null),
-    user('Rafael Almeida', 'admin@demo.pitantech', 'admin', groupId, null),
-    user('Juliana Prado', 'gestor@demo.pitantech', 'gestor', groupId, null),
-    user('Marcos Oliveira', 'tecnico@demo.pitantech', 'tecnico', groupId, matelandia.id),
-    user('Paulo Ribeiro', 'portaria@demo.pitantech', 'porteiro', groupId, matelandia.id),
+    user('Carla Mendes', 'plataforma@demo.pitantech', 'platform-admin', null, null, '+5545999990011'),
+    user('Rafael Almeida', 'admin@demo.pitantech', 'admin', groupId, null, '+5545999990012'),
+    user('Juliana Prado', 'gestor@demo.pitantech', 'gestor', groupId, null, '+5545999990013'),
+    user('Marcos Oliveira', 'tecnico@demo.pitantech', 'tecnico', groupId, matelandia.id, '+5545999990014'),
+    user('Paulo Ribeiro', 'portaria@demo.pitantech', 'porteiro', groupId, matelandia.id, '+5545999990015'),
   ];
 
   const member = (

@@ -2,9 +2,7 @@ import { Injectable } from '@angular/core';
 import { AuthTokenService } from '../pet/services/auth-token.service';
 import { SandboxBackend } from './sandbox-backend';
 import {
-  APP_SESSION_KEY,
-  activateSandboxFlag,
-  deactivateSandboxFlag,
+  SANDBOX_SESSION_KEY,
   isSandboxActive,
 } from './sandbox-flag';
 import { buildSeed } from './sandbox-seed';
@@ -16,7 +14,7 @@ const todayIso = () => {
 };
 import { SandboxData, SandboxProfile } from './sandbox-types';
 
-const DATA_KEY = 'pet-sandbox.data.v1';
+const DATA_KEY = 'pet-sandbox.data.v2';
 
 const PROFILE_EMAIL: Record<SandboxProfile, string> = {
   'platform-admin': 'plataforma@demo.pitantech',
@@ -85,9 +83,8 @@ export class SandboxService {
     }
   }
 
-  /** Liga o sandbox neste navegador e abre a sessão do perfil escolhido. */
+  /** Abre a sessão do perfil escolhido; o sistema em si fica em `/sandbox/pet`. */
   enter(profile: SandboxProfile): void {
-    activateSandboxFlag();
     try {
       sessionStorage.setItem(PROFILE_KEY, profile);
     } catch {
@@ -99,11 +96,8 @@ export class SandboxService {
     const user = this.load().users.find((u) => u.email === email);
     if (!user) return;
     const session = backend.loginAs(user.id);
-    try {
-      sessionStorage.setItem(APP_SESSION_KEY, JSON.stringify(session));
-    } catch {
-      // sem sessionStorage a sessão não sobrevive ao recarregar a página
-    }
+    // Sem armazenamento não há como entrar: o erro sobe para a tela de entrada.
+    sessionStorage.setItem(SANDBOX_SESSION_KEY, JSON.stringify(session));
   }
 
   currentProfile(): SandboxProfile {
@@ -128,7 +122,12 @@ export class SandboxService {
   }
 
   exit(): void {
-    deactivateSandboxFlag();
+    try {
+      sessionStorage.removeItem(SANDBOX_SESSION_KEY);
+      sessionStorage.removeItem(PROFILE_KEY);
+    } catch {
+      // no-op
+    }
     this.backend = null;
   }
 }

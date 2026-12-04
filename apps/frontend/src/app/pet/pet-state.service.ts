@@ -56,7 +56,7 @@ import { AuthTokenService } from './services/auth-token.service';
 import { DeviceAuthService, BiometricEnrollment } from './services/device-auth.service';
 import { dataUrlToBlob } from './site-photo';
 import { requestSandboxExit } from '../sandbox/sandbox-exit';
-import { isSandboxActive } from '../sandbox/sandbox-flag';
+import { isSandboxActive, sessionStorageKey } from '../sandbox/sandbox-flag';
 import { startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser';
 
 export type PortalRole =
@@ -95,7 +95,8 @@ const EMPTY_FIELDS: WizardFields = {
   unidade: '',
 };
 
-const SESSION_KEY = 'pitantech.pet.session';
+// O sandbox usa outra chave: nunca toca a sessão do sistema de verdade.
+const SESSION_KEY = sessionStorageKey();
 
 type StoredSession = LoginResult;
 
