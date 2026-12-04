@@ -1,5 +1,6 @@
-import { randomInt, randomUUID } from 'crypto';
-import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { createHash, randomInt, randomUUID } from 'crypto';
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 import type { AuthenticationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import * as bcrypt from 'bcrypt';
 import { AuthService } from '../auth/auth.service';
@@ -461,8 +462,9 @@ export class WorkPermitSignaturesService {
     draftId: string,
     workPermitId: string,
     companyGroupId?: string | null,
+    manager?: EntityManager,
   ): Promise<void> {
-    await this.repository.linkDraftToWorkPermit(draftId, workPermitId, companyGroupId);
+    await this.repository.linkDraftToWorkPermit(draftId, workPermitId, companyGroupId, manager);
   }
 
   /**

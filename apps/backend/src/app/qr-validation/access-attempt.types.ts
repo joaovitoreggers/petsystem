@@ -7,6 +7,12 @@ export enum AttemptStatus {
   EXPIRED = 'EXPIRED',
 }
 
+/** Quem abriu a tentativa: só essa pessoa, na mesma empresa, mexe nela. */
+export interface AttemptOwner {
+  userId: string;
+  companyGroupId: string | null;
+}
+
 export interface RecordedRead {
   qrCode: string;
   employeeId: string | null;

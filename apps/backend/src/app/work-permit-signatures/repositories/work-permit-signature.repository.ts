@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { WorkPermitSignature } from '../entities/work-permit-signature.entity';
 import {
   CreateWorkPermitSignatureData,
@@ -51,9 +51,11 @@ export class WorkPermitSignatureRepository implements IWorkPermitSignatureReposi
     draftId: string,
     workPermitId: string,
     companyGroupId?: string | null,
+    manager?: EntityManager,
   ): Promise<void> {
+    const repository = manager ? manager.getRepository(WorkPermitSignature) : this.repository;
     // Escopado ao tenant da PET: um draftId de outro grupo nunca é vinculado.
-    await this.repository.update(
+    await repository.update(
       companyGroupId ? { draftId, companyGroupId } : { draftId },
       { workPermitId },
     );

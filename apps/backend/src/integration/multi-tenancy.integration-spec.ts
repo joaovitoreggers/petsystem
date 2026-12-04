@@ -2,10 +2,12 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../app/app.module';
 import { SITE_PHOTO_BODY_PARSER } from '../app/work-permits/site-photo';
 import { UsersService } from '../app/users/users.service';
+import { LOGIN_FREE_FAILURES } from '../app/auth/login-throttle';
 import { signedClosing, signedOpening } from './signed-permit';
 
 /**
@@ -511,11 +513,15 @@ describe('Multi-tenancy (integration)', () => {
     });
 
     describe('foto do local da PET', () => {
-      // JPEG mínimo: só a assinatura do arquivo importa para o back-end.
-      const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('foto-do-silo')]);
+      let jpeg: Buffer;
       let photoPermitId: string;
 
       beforeAll(async () => {
+        // Foto de verdade, com metadados de aparelho e de localização.
+        jpeg = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#336699' } })
+          .withExif({ IFD0: { Make: 'Aparelho' }, IFD3: { GPSLatitudeRef: 'S', GPSLatitude: '25/1 15/1 0/1' } })
+          .jpeg()
+          .toBuffer();
         const res = await request(app.getHttpServer())
           .post('/api/work-permits')
           .set('Authorization', `Bearer ${adminAToken}`)
@@ -532,7 +538,7 @@ describe('Multi-tenancy (integration)', () => {
         photoPermitId = res.body.id;
       });
 
-      it('guarda a foto, devolve os mesmos bytes e não vaza o binário no JSON da PET', async () => {
+      it('guarda a foto sem metadados e reduzida, sem vazar o binário no JSON da PET', async () => {
         const put = await request(app.getHttpServer())
           .put(`/api/work-permits/${photoPermitId}/photo`)
           .set('Authorization', `Bearer ${adminAToken}`)
@@ -553,7 +559,9 @@ describe('Multi-tenancy (integration)', () => {
             res.on('data', (c: Buffer) => chunks.push(c));
             res.on('end', () => cb(null, Buffer.concat(chunks)));
           });
-        expect(Buffer.compare(get.body as Buffer, jpeg)).toBe(0);
+        const stored = await sharp(get.body as Buffer).metadata();
+        expect(stored.exif).toBeUndefined();
+        expect([stored.width, stored.height]).toEqual([2048, 1024]);
 
         const one = await request(app.getHttpServer())
           .get(`/api/work-permits/${photoPermitId}`)
@@ -841,6 +849,50 @@ describe('Multi-tenancy (integration)', () => {
         .expect(201);
 
       expect(readRes.body.reads[0].result).toBe('AUTHORIZED');
+    });
+
+    it('keeps an access attempt to whoever opened it and stamps the event with their company', async () => {
+      const attemptId = (
+        await request(app.getHttpServer())
+          .post('/api/qr-validation/attempts')
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .expect(201)
+      ).body.id;
+
+      for (const intruder of [userB_Token, platformAdminToken]) {
+        await request(app.getHttpServer())
+          .get(`/api/qr-validation/attempts/${attemptId}`)
+          .set('Authorization', `Bearer ${intruder}`)
+          .expect(404);
+        await request(app.getHttpServer())
+          .post(`/api/qr-validation/attempts/${attemptId}/detection`)
+          .set('Authorization', `Bearer ${intruder}`)
+          .send({ personCount: 1 })
+          .expect(404);
+        await request(app.getHttpServer())
+          .post(`/api/qr-validation/attempts/${attemptId}/reads`)
+          .set('Authorization', `Bearer ${intruder}`)
+          .send({ qrCode: employeeAId })
+          .expect(404);
+      }
+
+      await request(app.getHttpServer())
+        .post(`/api/qr-validation/attempts/${attemptId}/detection`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send({ personCount: 1 })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/qr-validation/attempts/${attemptId}/reads`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .send({ qrCode: employeeAId })
+        .expect(201);
+      await request(app.getHttpServer())
+        .get(`/api/qr-validation/attempts/${attemptId}`)
+        .set('Authorization', `Bearer ${adminAToken}`)
+        .expect(200);
+
+      const [event] = await dataSource.query('SELECT company_group_id FROM access_events ORDER BY id DESC LIMIT 1');
+      expect(event.company_group_id).toBe(groupA.id);
     });
   });
 
@@ -1279,10 +1331,10 @@ describe('Segurança (integration)', () => {
     await http().get('/api/work-permits').set(auth(await login(email('pwd'), 'outra-senha-9'))).expect(200);
   });
 
-  it('bloqueia o login da conta depois de muitas senhas erradas', async () => {
+  it('faz esperar quem erra a senha várias vezes seguidas', async () => {
     const group = await createGroup('Lock');
     await createUser('lock', 'tecnico', group);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < LOGIN_FREE_FAILURES; i++) {
       await http().post('/api/auth/login').send({ email: email('lock'), password: 'errada-00' }).expect(401);
     }
     await http().post('/api/auth/login').send({ email: email('lock'), password: 'senha123' }).expect(429);

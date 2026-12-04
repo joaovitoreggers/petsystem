@@ -1,5 +1,13 @@
+import sharp from 'sharp';
+
 /** Tamanho máximo da foto do local aceito pelo back-end. */
 export const MAX_SITE_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/** Acima disso a imagem é recusada antes de ser decodificada por inteiro. */
+export const MAX_SITE_PHOTO_INPUT_PIXELS = 40_000_000;
+
+/** Maior lado da foto guardada, em pixels; imagens maiores são reduzidas. */
+export const MAX_SITE_PHOTO_SIDE = 2048;
 
 export const SITE_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
@@ -26,6 +34,36 @@ export function detectImageMime(data: Buffer): (typeof SITE_PHOTO_MIME_TYPES)[nu
     return 'image/webp';
   }
   return null;
+}
+
+/**
+ * Regrava a imagem no servidor, no mesmo formato: sai sem EXIF (inclusive
+ * GPS), XMP e demais metadados, já na orientação certa e dentro do tamanho
+ * máximo. Não dá para confiar que o navegador fez isso, porque a rota aceita
+ * envio direto. Rejeita arquivo ilegível ou com pixels demais.
+ */
+export async function sanitizeSitePhoto(
+  data: Buffer,
+  mime: (typeof SITE_PHOTO_MIME_TYPES)[number],
+): Promise<Buffer> {
+  const image = sharp(data, { limitInputPixels: MAX_SITE_PHOTO_INPUT_PIXELS, failOn: 'error' })
+    // A orientação vem do EXIF, que será descartado: aplica antes.
+    .autoOrient()
+    .resize({
+      width: MAX_SITE_PHOTO_SIDE,
+      height: MAX_SITE_PHOTO_SIDE,
+      fit: 'inside',
+      withoutEnlargement: true,
+    });
+  // `sharp` não copia metadados para a saída, a menos que se peça.
+  switch (mime) {
+    case 'image/jpeg':
+      return image.jpeg({ quality: 85 }).toBuffer();
+    case 'image/png':
+      return image.png().toBuffer();
+    case 'image/webp':
+      return image.webp({ quality: 85 }).toBuffer();
+  }
 }
 
 /**

@@ -5,7 +5,7 @@ import { CompanyGroupsService } from './company-groups.service';
 import { TenancyReferenceGuardService } from './tenancy-reference-guard.service';
 
 function group(overrides: Partial<CompanyGroup>): CompanyGroup {
-  return { id: 'g1', name: 'Lar Cooperativa Agroindustrial', createdAt: new Date(), ...overrides };
+  return { id: 'g1', name: 'Cooperativa Agroindustrial Exemplo', createdAt: new Date(), ...overrides };
 }
 
 describe('CompanyGroupsService', () => {

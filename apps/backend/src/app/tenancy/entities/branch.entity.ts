@@ -2,7 +2,7 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm'
 
 /**
  * Filial/unidade dentro de um grupo de empresas (ex.: Matelândia, dentro do
- * grupo Lar Cooperativa Agroindustrial). Substitui, a nível relacional, o
+ * grupo Cooperativa Agroindustrial Exemplo). Substitui, a nível relacional, o
  * campo texto livre `unit` usado hoje em TeamMember/WorkPermit — o texto
  * continua existindo para não quebrar o front-end atual.
  */

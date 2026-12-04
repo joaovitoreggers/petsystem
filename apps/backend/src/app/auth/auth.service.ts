@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
-import { HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -21,10 +21,9 @@ import { UsersService } from '../users/users.service';
 import { EPHEMERAL_STORE, type EphemeralStore } from '../ephemeral-store/ephemeral-store';
 import { type IWebAuthnCredentialRepository, WEBAUTHN_CREDENTIAL_REPOSITORY } from './repositories/webauthn-credential-repository.interface';
 import { AuthenticatedUser, JwtPayload } from './jwt-payload.interface';
+import { reserveLoginAttempt } from './login-throttle';
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
-const LOGIN_MAX_FAILURES = 10;
-const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
 // Hash bcrypt válido de um valor aleatório que ninguém conhece.
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(randomUUID(), 10);
 
@@ -69,20 +68,13 @@ export class AuthService {
   async validateCredentials(
     email: string,
     password: string,
+    ip: string,
   ): Promise<AuthenticatedUser | null> {
     // O guard do Passport roda antes do ValidationPipe: o corpo ainda é cru.
     if (typeof email !== 'string' || typeof password !== 'string') {
       return null;
     }
-    // Limite por conta, além do limite por IP: tentativas espalhadas por
-    // vários endereços contra o mesmo e-mail também param.
-    const failKey = `login:fail:${createHash('sha256').update(email.trim().toLowerCase()).digest('hex')}`;
-    if ((await this.store.getCount(failKey)) >= LOGIN_MAX_FAILURES) {
-      throw new HttpException(
-        'Muitas tentativas de login — tente de novo em alguns minutos',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    const attempt = await reserveLoginAttempt(this.store, email, ip);
     const user = await this.usersService.findByEmail(email);
     // Compara sempre, exista ou não a conta: o tempo de resposta não revela
     // quais e-mails estão cadastrados.
@@ -91,10 +83,10 @@ export class AuthService {
       user?.password ?? DUMMY_PASSWORD_HASH,
     );
     if (!user || !passwordValid) {
-      await this.store.increment(failKey, LOGIN_LOCKOUT_MS);
+      await attempt.failed();
       return null;
     }
-    await this.store.delete(failKey);
+    await attempt.succeeded();
     return {
       id: user.id,
       email: user.email,

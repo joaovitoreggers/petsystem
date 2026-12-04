@@ -5,12 +5,15 @@ import { AccessResult } from './entities/access-event.entity';
 import { ACCESS_EVENT_REPOSITORY, type IAccessEventRepository } from './repositories/access-event-repository.interface';
 import { AccessAttemptStoreService } from './access-attempt-store.service';
 import { AccessAttempt } from './access-attempt';
-import { RecordedRead } from './access-attempt.types';
+import { AttemptOwner, RecordedRead } from './access-attempt.types';
 
 // O conteúdo do QR é o Employee.id (uuid) — checar o formato aqui evita bater
 // no Postgres com um literal inválido para a coluna uuid (o driver rejeitaria
 // com um erro de sintaxe em vez de simplesmente não encontrar ninguém).
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Sessão que está operando a leitura: identidade e recorte de tenant. */
+export type AttemptRequester = AttemptOwner & TenantScope;
 
 @Injectable()
 export class QrValidationService {
@@ -21,16 +24,16 @@ export class QrValidationService {
     private readonly attemptStore: AccessAttemptStoreService,
   ) {}
 
-  startAttempt(): AccessAttempt {
-    return this.attemptStore.create();
+  startAttempt(requester: AttemptRequester): AccessAttempt {
+    return this.attemptStore.create(requester);
   }
 
-  getAttempt(attemptId: string): AccessAttempt {
-    return this.attemptStore.get(attemptId);
+  getAttempt(attemptId: string, requester: AttemptRequester): AccessAttempt {
+    return this.attemptStore.get(attemptId, requester);
   }
 
-  startDetection(attemptId: string, personCount: number): AccessAttempt {
-    const attempt = this.attemptStore.get(attemptId);
+  startDetection(attemptId: string, personCount: number, requester: AttemptRequester): AccessAttempt {
+    const attempt = this.attemptStore.get(attemptId, requester);
     attempt.startDetection(personCount);
     return attempt;
   }
@@ -44,15 +47,16 @@ export class QrValidationService {
   async recordRead(
     attemptId: string,
     qrCode: string,
-    scope?: TenantScope,
+    requester: AttemptRequester,
   ): Promise<{ attempt: AccessAttempt; read: RecordedRead }> {
-    const attempt = this.attemptStore.get(attemptId);
+    const attempt = this.attemptStore.get(attemptId, requester);
 
     if (attempt.hasRead(qrCode)) {
       await this.accessEventRepository.record({
         employeeId: null,
         result: AccessResult.DUPLICATE,
         qrCodeRead: qrCode,
+        companyGroupId: attempt.owner.companyGroupId,
       });
       throw new ConflictException(
         'This QR code has already been used in this access attempt',
@@ -65,13 +69,16 @@ export class QrValidationService {
     // que "de outro lugar". `assertSameTenant` é quem decide isso, sem
     // lançar exceção.
     const found = UUID_SHAPE.test(qrCode) ? await this.employeesService.findById(qrCode) : null;
-    const employee = found && isSameTenant(found, scope) ? found : null;
+    const employee = found && isSameTenant(found, requester) ? found : null;
     const result = this.evaluateAuthorization(employee);
 
     await this.accessEventRepository.record({
       employeeId: employee?.id ?? null,
       result,
       qrCodeRead: qrCode,
+      // O evento é da empresa de quem leu; numa leitura do platform-admin,
+      // que não tem empresa, é da empresa do crachá reconhecido.
+      companyGroupId: attempt.owner.companyGroupId ?? employee?.companyGroupId ?? null,
     });
 
     const read: RecordedRead = {
@@ -97,14 +104,14 @@ export class QrValidationService {
   }
 }
 
-// platform-admin (ou nenhuma sessão) não restringe; caso contrário, o
+// platform-admin não restringe; caso contrário, o
 // crachá só é reconhecido se pertencer ao mesmo grupo (e, se a sessão for
 // restrita a uma filial, à mesma filial) de quem está validando.
 function isSameTenant(
   employee: { companyGroupId: string | null; branchId: string | null },
-  scope?: TenantScope,
+  scope: TenantScope,
 ): boolean {
-  if (!scope || scope.role === 'platform-admin') {
+  if (scope.role === 'platform-admin') {
     return true;
   }
   if (employee.companyGroupId !== scope.companyGroupId) {

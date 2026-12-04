@@ -24,7 +24,7 @@ import { WorkTeam } from './entities/work-team.entity';
 import { WorkTeamsService } from './work-teams.service';
 
 /**
- * Cadastro de empresas dos funcionários (ex.: Lar, DWM). Leitura para
+ * Cadastro de empresas dos funcionários (ex.: Alfa, Beta). Leitura para
  * qualquer sessão (o assistente e a tela de Funcionários precisam da
  * lista); escrita só admin/gestor, como o resto dos cadastros.
  */
@@ -63,7 +63,7 @@ export class CompaniesController {
   }
 }
 
-/** Equipes de cada empresa (ex.: Lar → Manutenção). Mesmas regras de acesso. */
+/** Equipes de cada empresa (ex.: Alfa → Manutenção). Mesmas regras de acesso. */
 @Controller('work-teams')
 @UseGuards(JwtAuthGuard)
 export class WorkTeamsController {

@@ -1,7 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
- * Empresa a que os funcionários pertencem (ex.: "Lar", "DWM"), cadastrada por
+ * Empresa a que os funcionários pertencem (ex.: "Alfa", "Beta"), cadastrada por
  * grupo de empresas (tenant) — não confundir com `CompanyGroup`, que é o
  * próprio cliente da plataforma. `isThirdParty` marca as empresas terceiras:
  * todo funcionário vinculado a elas é tratado como terceirizado.

@@ -64,6 +64,9 @@ export interface WorkPermitTeamMember {
   petRole: WorkPermitTeamRole;
 }
 
+/** Índice que garante uma única PET por rascunho assinado. */
+export const DRAFT_ID_CONSTRAINT = 'UQ_work_permits_draft_id';
+
 /**
  * PET (Permissão de Entrada e Trabalho): permissão emitida pelo técnico de
  * segurança para uma intervenção em área de risco. O id segue o formato
@@ -72,6 +75,7 @@ export interface WorkPermitTeamMember {
  */
 @Index(['companyGroupId', 'branchId'])
 @Index(['date'])
+@Index(DRAFT_ID_CONSTRAINT, ['draftId'], { unique: true })
 @Entity('work_permits')
 export class WorkPermit {
   @PrimaryColumn('varchar')
@@ -79,6 +83,12 @@ export class WorkPermit {
 
   @Column({ type: 'jsonb' })
   areas!: string[];
+
+  // Rascunho cujas assinaturas deram origem a esta PET. Único no banco: duas
+  // requisições simultâneas com o mesmo rascunho não geram duas PETs. Nulo
+  // em registros antigos e no seed.
+  @Column({ name: 'draft_id', type: 'varchar', nullable: true, select: false })
+  draftId?: string | null;
 
   @Column()
   location!: string;

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, Not, Repository } from 'typeorm';
 import { TenantScope, tenantWhere } from '../../auth/tenant-scope';
 import { WorkPermit } from '../entities/work-permit.entity';
 import { findGasViolations } from '../gas-limits';
 import {
   AddReadingData,
+  AfterInsert,
   CloseWorkPermitData,
   CreateWorkPermitData,
   IWorkPermitRepository,
@@ -29,7 +30,7 @@ export class WorkPermitRepository implements IWorkPermitRepository {
     return this.repository.findOneBy({ id });
   }
 
-  async create(data: CreateWorkPermitData): Promise<WorkPermit> {
+  async create(data: CreateWorkPermitData, afterInsert?: AfterInsert): Promise<WorkPermit> {
     return this.repository.manager.transaction(async (manager) => {
       let id = data.id;
       if (!id) {
@@ -40,13 +41,16 @@ export class WorkPermitRepository implements IWorkPermitRepository {
         await manager.query('SELECT pg_advisory_xact_lock($1)', [PET_ID_LOCK]);
         id = await this.nextId(manager);
       }
-      return this.insert(manager, data, id);
+      const permit = await this.insert(manager, data, id);
+      await afterInsert?.(permit, manager);
+      return permit;
     });
   }
 
   private async insert(manager: EntityManager, data: CreateWorkPermitData, id: string): Promise<WorkPermit> {
     const permit = manager.create(WorkPermit, {
       id,
+      draftId: data.draftId ?? null,
       areas: data.areas,
       location: data.location,
       unit: data.unit,
@@ -84,21 +88,22 @@ export class WorkPermitRepository implements IWorkPermitRepository {
   }
 
   async close(id: string, data: CloseWorkPermitData): Promise<WorkPermit | null> {
-    return this.repository.manager.transaction(async (manager) => {
-      const permit = await manager.findOne(WorkPermit, {
-        where: { id },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!permit) {
-        return null;
-      }
-      permit.status = 'fechada';
-      permit.end = data.end;
-      permit.durationMinutes = data.durationMinutes;
-      permit.closeReason = data.reason;
-      permit.closedBy = data.closedBy;
-      return manager.save(permit);
-    });
+    // Condição no próprio UPDATE: de dois encerramentos simultâneos, só um
+    // encontra a PET ainda não encerrada.
+    const result = await this.repository.update(
+      { id, status: Not('fechada') },
+      {
+        status: 'fechada',
+        end: data.end,
+        durationMinutes: data.durationMinutes,
+        closeReason: data.reason,
+        closedBy: data.closedBy,
+      },
+    );
+    if (!result.affected) {
+      return null;
+    }
+    return this.repository.findOneBy({ id });
   }
 
   async addReading(id: string, data: AddReadingData): Promise<WorkPermit | null> {

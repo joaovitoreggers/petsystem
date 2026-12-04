@@ -133,11 +133,11 @@ test.describe('Usuários — tenant no cadastro (platform-admin)', () => {
     await page.getByRole('button', { name: 'Cadastrar usuário' }).click();
 
     const dialog = page.locator('.dialog');
-    await dialog.getByPlaceholder('ex. Bárbara M. Garlini').fill('E2E Test User');
+    await dialog.getByPlaceholder('ex. Beatriz M. Exemplo').fill('E2E Test User');
     await dialog.getByPlaceholder('nome@petsystem.local').fill(userEmail);
     await dialog.getByPlaceholder('mínimo 8 caracteres').fill('senha123');
     // Selects na ordem em que aparecem no formulário: Papel, Grupo, Filial.
-    await dialog.locator('select').nth(1).selectOption({ label: 'Lar Cooperativa Agroindustrial' });
+    await dialog.locator('select').nth(1).selectOption({ label: 'Cooperativa Agroindustrial Exemplo' });
     await dialog.locator('select').nth(2).selectOption({ label: 'Matelândia' });
     await dialog.getByRole('button', { name: 'Cadastrar usuário' }).click();
 
@@ -164,7 +164,7 @@ test.describe('Sidebar mostra o tenant da sessão', () => {
     await loginAs(page, 'gestor@petsystem.local');
 
     await expect(page.locator('.shell__brand-unit').first()).toContainText(
-      'Lar Cooperativa Agroindustrial',
+      'Cooperativa Agroindustrial Exemplo',
     );
   });
 
@@ -199,7 +199,7 @@ test.describe('Filial real no formulário de funcionário (não mockada)', () =>
     await navButton(page, 'Usuários').click();
     await page.getByRole('button', { name: 'Cadastrar usuário' }).click();
     const userDialog = page.locator('.dialog');
-    await userDialog.getByPlaceholder('ex. Bárbara M. Garlini').fill('E2E Branch Dropdown User');
+    await userDialog.getByPlaceholder('ex. Beatriz M. Exemplo').fill('E2E Branch Dropdown User');
     await userDialog.getByPlaceholder('nome@petsystem.local').fill(userEmail);
     await userDialog.getByPlaceholder('mínimo 8 caracteres').fill('senha123');
     await userDialog.locator('select').nth(0).selectOption({ label: 'Administrador' });

@@ -103,13 +103,13 @@ describe('AuthService', () => {
     it('resolves the company group name for a group-wide session (no branch)', async () => {
       companyGroupsService.findById.mockResolvedValue({
         id: 'g1',
-        name: 'Lar Cooperativa Agroindustrial',
+        name: 'Cooperativa Agroindustrial Exemplo',
         createdAt: new Date(),
       });
 
       const result = await service.login(user({ companyGroupId: 'g1', branchId: null }));
 
-      expect(result.user.companyGroupName).toBe('Lar Cooperativa Agroindustrial');
+      expect(result.user.companyGroupName).toBe('Cooperativa Agroindustrial Exemplo');
       expect(result.user.branchName).toBeNull();
       expect(branchesService.findById).not.toHaveBeenCalled();
       expect(result.accessToken).toBe('signed-jwt');
@@ -118,7 +118,7 @@ describe('AuthService', () => {
     it('resolves both the company group and branch name for a branch-restricted session', async () => {
       companyGroupsService.findById.mockResolvedValue({
         id: 'g1',
-        name: 'Lar Cooperativa Agroindustrial',
+        name: 'Cooperativa Agroindustrial Exemplo',
         createdAt: new Date(),
       });
       branchesService.findById.mockResolvedValue({
@@ -130,7 +130,7 @@ describe('AuthService', () => {
 
       const result = await service.login(user({ companyGroupId: 'g1', branchId: 'b1' }));
 
-      expect(result.user.companyGroupName).toBe('Lar Cooperativa Agroindustrial');
+      expect(result.user.companyGroupName).toBe('Cooperativa Agroindustrial Exemplo');
       expect(result.user.branchName).toBe('Matelândia');
     });
 
@@ -147,7 +147,7 @@ describe('AuthService', () => {
     it('signs a JWT payload carrying only ids, never the resolved names', async () => {
       companyGroupsService.findById.mockResolvedValue({
         id: 'g1',
-        name: 'Lar Cooperativa Agroindustrial',
+        name: 'Cooperativa Agroindustrial Exemplo',
         createdAt: new Date(),
       });
 
@@ -159,11 +159,11 @@ describe('AuthService', () => {
     });
 
     it('resolves the display name from the current user record, not the JWT payload', async () => {
-      usersService.findById.mockResolvedValue(fullUser({ id: 'u1', name: 'Bárbara M. Garlini' }));
+      usersService.findById.mockResolvedValue(fullUser({ id: 'u1', name: 'Beatriz M. Exemplo' }));
 
       const result = await service.login(user({ id: 'u1' }));
 
-      expect(result.user.name).toBe('Bárbara M. Garlini');
+      expect(result.user.name).toBe('Beatriz M. Exemplo');
       expect(jwtService.sign).toHaveBeenCalledWith(expect.not.objectContaining({ name: expect.anything() }));
     });
 

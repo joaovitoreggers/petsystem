@@ -226,7 +226,7 @@ describe('PetStateService — multi-tenancy session gating', () => {
         user: authenticatedUser({
           role: 'gestor',
           companyGroupId: 'group-1',
-          companyGroupName: 'Lar Cooperativa Agroindustrial',
+          companyGroupName: 'Cooperativa Agroindustrial Exemplo',
           branchName: null,
         }),
       });
@@ -235,7 +235,7 @@ describe('PetStateService — multi-tenancy session gating', () => {
 
       await state.loginWithPassword();
 
-      expect(state.tenantLabel()).toBe('Lar Cooperativa Agroindustrial');
+      expect(state.tenantLabel()).toBe('Cooperativa Agroindustrial Exemplo');
     });
 
     it('is "group · branch" for a branch-restricted session', async () => {
@@ -245,7 +245,7 @@ describe('PetStateService — multi-tenancy session gating', () => {
           role: 'tecnico',
           companyGroupId: 'group-1',
           branchId: 'branch-1',
-          companyGroupName: 'Lar Cooperativa Agroindustrial',
+          companyGroupName: 'Cooperativa Agroindustrial Exemplo',
           branchName: 'Matelândia',
         }),
       });
@@ -254,7 +254,7 @@ describe('PetStateService — multi-tenancy session gating', () => {
 
       await state.loginWithPassword();
 
-      expect(state.tenantLabel()).toBe('Lar Cooperativa Agroindustrial · Matelândia');
+      expect(state.tenantLabel()).toBe('Cooperativa Agroindustrial Exemplo · Matelândia');
     });
 
     it('is null for platform-admin (no group of their own)', async () => {
@@ -280,7 +280,7 @@ describe('PetStateService — multi-tenancy session gating', () => {
         user: authenticatedUser({
           role: 'gestor',
           companyGroupId: 'group-1',
-          companyGroupName: 'Lar Cooperativa Agroindustrial',
+          companyGroupName: 'Cooperativa Agroindustrial Exemplo',
         }),
       });
       state.setLoginEmail('gestor@petsystem.local');
@@ -540,15 +540,15 @@ describe('PetStateService — etapa "Atividade e local" do assistente', () => {
   it('deduz a empresa executante das empresas dos funcionários da equipe autorizada', () => {
     const state = onAtividade();
     state.teamMembers.set([
-      { name: 'A', registration: '1', role: 'r', company: 'Lar', unit: 'u', documents: {} },
-      { name: 'B', registration: '2', role: 'r', company: 'DWM', unit: 'u', documents: {} },
+      { name: 'A', registration: '1', role: 'r', company: 'Exemplo', unit: 'u', documents: {} },
+      { name: 'B', registration: '2', role: 'r', company: 'Alfa', unit: 'u', documents: {} },
       { name: 'C', registration: '3', role: 'r', company: 'Outra', unit: 'u', documents: {} },
     ]);
     state.authorizedTeam.set([
-      { name: 'A', registration: '1', role: 'r', company: 'Lar', items: [] },
-      { name: 'B', registration: '2', role: 'r', company: 'DWM', items: [] },
+      { name: 'A', registration: '1', role: 'r', company: 'Exemplo', items: [] },
+      { name: 'B', registration: '2', role: 'r', company: 'Alfa', items: [] },
     ]);
-    expect(state.executingCompanies()).toBe('DWM, Lar');
+    expect(state.executingCompanies()).toBe('Alfa, Exemplo');
   });
 
   const FIT = { ASO: '2999-01-01', 'NR-33': '2999-01-01' };
