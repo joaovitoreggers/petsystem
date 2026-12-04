@@ -1,5 +1,4 @@
 import { Component, Input, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { PetSitePhotoComponent } from './pet-site-photo.component';
 import { PetStateService } from './pet-state.service';
 import {
@@ -14,6 +13,7 @@ import {
   petStatusView,
   riskAreaNames,
   riskAreaNrs,
+  requiresGasMonitoring,
 } from './pet-mock-data';
 import {
   SignatureLifecycleEvent,
@@ -25,6 +25,8 @@ import {
 interface FieldRow {
   label: string;
   value: string;
+  /** Ocupa a linha inteira da grade. */
+  wide?: boolean;
 }
 
 interface GasRow {
@@ -36,7 +38,7 @@ interface GasRow {
 
 interface ChecklistRowGroup {
   title: string;
-  items: { key: string; label: string; answer: ChecklistAnswer }[];
+  items: { key: string; number: number; label: string; answer: ChecklistAnswer }[];
 }
 
 interface EventRow {
@@ -58,12 +60,13 @@ interface SignatureRow {
   event: string;
   method: string;
   signedAt: string;
+  location: string;
 }
 
 const SIGNATURE_ROLE_LABEL: Record<SignaturePetRole, string> = {
-  emitente: 'Emitente',
-  executante: 'Executante',
-  encerrante: 'Encerramento',
+  emitente: 'Emitente (libera)',
+  executante: 'Executante responsável',
+  encerrante: 'Encerrante',
 };
 
 const SIGNATURE_METHOD_LABEL: Record<SignatureMethod, string> = {
@@ -77,21 +80,26 @@ const SIGNATURE_LIFECYCLE_LABEL: Record<SignatureLifecycleEvent, string> = {
   encerramento: 'Encerramento',
 };
 
+const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).replace(',', '');
+
+// Os textos do histórico são gravados com ponto decimal; no papel, vírgula.
+const decimalComma = (text: string) => text.replace(/(\d)\.(\d)/g, '$1,$2');
+
 /**
- * Documento de impressão de uma PET — tabulado, formatado, sem o card/ícone
- * decorativo das telas de detalhe (técnico e painel de gestão usam este
- * mesmo componente, cada um alimentando com sua própria `pet`/`signatures`
- * já carregadas). Fica sempre no DOM, escondido por `:host` (ver
- * pet-print-document.component.scss) — só visível durante a impressão, via
- * a classe `pet-detail-printing` no body (ver styles.scss e o `printPet()`
- * de PetTechnicianComponent/PetManagerComponent).
+ * Documento formal de uma PET, em folha A4. Segue sempre o mesmo padrão: as
+ * oito seções aparecem em toda via, na mesma ordem e com a mesma numeração;
+ * o que não se aplica ou não foi registrado é dito por escrito.
+ *
+ * Fica no DOM escondido (ver o SCSS); a impressão é feita por uma cópia solta
+ * no body (ver printPetDocument).
  */
 @Component({
   selector: 'app-pet-print-document',
   standalone: true,
-  imports: [DatePipe, PetSitePhotoComponent],
+  imports: [PetSitePhotoComponent],
   templateUrl: './pet-print-document.component.html',
-  styleUrls: ['./pet-print-document.component.scss', './manager/pet-report.scss'],
+  styleUrl: './pet-print-document.component.scss',
 })
 export class PetPrintDocumentComponent {
   protected readonly state = inject(PetStateService);
@@ -99,53 +107,49 @@ export class PetPrintDocumentComponent {
   @Input({ required: true }) pet!: Pet;
   @Input({ required: true }) signatures!: WorkPermitSignature[];
 
-  get statusView(): { label: string; fg: string; bg: string } {
-    return petStatusView(this.pet);
+  get companyName(): string {
+    return this.state.session()?.user?.companyGroupName ?? 'Empresa não informada';
   }
 
-  get areaLabel(): string {
-    return riskAreaNames(this.pet.areas);
+  get issuer(): string {
+    return this.state.session()?.user?.name ?? '—';
   }
 
-  get nr(): string {
-    return riskAreaNrs(this.pet.areas);
+  get statusLabel(): string {
+    return petStatusView(this.pet).label.toUpperCase();
   }
 
-  // Campos discretos, um por linha — inclui o que hoje só aparece na
-  // interpolação do cabeçalho ou preso em texto corrido na timeline
-  // (motivo/responsável do encerramento), porque um documento tabulado não
-  // deve guardar fato nenhum só em prosa.
+  get openedAt(): string {
+    return `${dateToBr(this.pet.date)} ${this.pet.start}`;
+  }
+
+  get validUntilLabel(): string {
+    return this.pet.validUntil ? dateTime(this.pet.validUntil) : 'Não registrada';
+  }
+
   get fieldRows(): FieldRow[] {
     const p = this.pet;
-    const rows: FieldRow[] = [
-      { label: 'Local', value: p.location },
-      { label: 'Unidade', value: p.unit },
-      { label: 'Data de abertura', value: dateToBr(p.date) },
-      { label: 'Horário de abertura', value: p.start },
-      { label: 'Horário de encerramento', value: p.end || 'em andamento' },
-      { label: 'Técnico responsável', value: p.technician },
-      { label: 'Tamanho da equipe', value: String(p.teamSize) },
+    const text = (value: string | null | undefined) => value?.trim() || 'Não informado';
+    return [
+      { label: 'Unidade', value: text(p.unit) },
+      { label: 'Local do serviço', value: text(p.location) },
+      { label: 'Áreas de risco', value: riskAreaNames(p.areas), wide: true },
+      { label: 'Normas aplicáveis', value: riskAreaNrs(p.areas) },
+      { label: 'Tipo de intervenção', value: text(p.serviceType) },
+      { label: 'Descrição do serviço', value: text(p.description), wide: true },
+      { label: 'Empresa executante', value: text(p.executingCompany) },
+      { label: 'Técnico emitente', value: text(p.technician) },
+      { label: 'Abertura', value: this.openedAt },
+      { label: 'Válida até', value: this.validUntilLabel },
+      { label: 'Início previsto', value: text(p.plannedStart) },
+      { label: 'Término previsto', value: text(p.plannedEnd) },
+      { label: 'Coordenadas da abertura', value: p.coordinates?.trim() || 'Não registradas' },
+      { label: 'Pessoas na equipe', value: String(p.teamSize) },
     ];
-    if (p.coordinates) rows.push({ label: 'Coordenadas GPS de abertura', value: p.coordinates });
-    if (p.serviceType) rows.push({ label: 'Tipo de intervenção', value: p.serviceType });
-    if (p.executingCompany) rows.push({ label: 'Empresa executante', value: p.executingCompany });
-    if (p.plannedStart) rows.push({ label: 'Início previsto', value: p.plannedStart });
-    if (p.plannedEnd) rows.push({ label: 'Término previsto', value: p.plannedEnd });
-    if (p.validUntil) {
-      rows.push({
-        label: 'Válida até',
-        value: new Date(p.validUntil).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
-      });
-    }
-    if (p.companyPhone) rows.push({ label: 'Telefone', value: p.companyPhone });
-    if (p.description) rows.push({ label: 'Descrição do serviço', value: p.description });
-    if (p.closeReason) rows.push({ label: 'Motivo do encerramento', value: p.closeReason });
-    if (p.closedBy) rows.push({ label: 'Responsável pelo encerramento', value: p.closedBy });
-    return rows;
   }
 
-  get hasGas(): boolean {
-    return !!this.pet.gas;
+  get gasRequired(): boolean {
+    return requiresGasMonitoring(this.pet.areas);
   }
 
   get gasRows(): GasRow[] {
@@ -154,18 +158,17 @@ export class PetPrintDocumentComponent {
     const keys: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
     return keys.map((key) => {
       const limit = GAS_LIMITS[key];
-      const value = gas[key];
       return {
-        label: limit.label,
-        value: `${value.toFixed(limit.decimals)} ${limit.unit}`,
+        label: limit.plain,
+        value: `${gas[key].toFixed(limit.decimals).replace('.', ',')} ${limit.unit}`,
         limit: limit.limitText,
-        ok: isGasWithinLimit(key, value),
+        ok: isGasWithinLimit(key, gas[key]),
       };
     });
   }
 
   get readingRows(): { time: string; text: string }[] {
-    return this.pet.readings ?? [];
+    return (this.pet.readings ?? []).map((r) => ({ time: r.time, text: decimalComma(r.text) }));
   }
 
   get teamRows(): TeamRow[] {
@@ -177,36 +180,51 @@ export class PetPrintDocumentComponent {
     }));
   }
 
-  // Mesma reconstituição de detailChecklistGroups (PetTechnicianComponent):
-  // reconstrói os grupos a partir das áreas da PET e mantém só os itens que
-  // de fato têm resposta salva.
+  // Todas as respostas salvas, com o texto oficial do item, inclusive os
+  // itens adicionais da empresa; numeração corrida.
   get checklistGroups(): ChecklistRowGroup[] {
-    const checklist = this.pet.checklist;
-    if (!checklist) return [];
-    return buildChecklistGroups(this.pet.areas)
+    const checklist = this.pet.checklist ?? {};
+    const groups = buildChecklistGroups(this.pet.areas, this.state.customChecklistItems()).map((group) => ({
+      title: group.title,
+      items: group.items.filter((item) => checklist[item.key] !== undefined),
+    }));
+    const listed = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
+    const orphans = Object.keys(checklist).filter((key) => !listed.has(key));
+    if (orphans.length > 0) {
+      groups.push({
+        title: 'Itens adicionais que não estão mais no cadastro',
+        items: orphans.map((key) => ({ key, label: 'Texto do item indisponível' })),
+      });
+    }
+    let number = 0;
+    return groups
+      .filter((group) => group.items.length > 0)
       .map((group) => ({
         title: group.title,
-        items: group.items
-          .filter((item) => checklist[item.key] !== undefined)
-          .map((item) => ({ ...item, answer: checklist[item.key] })),
-      }))
-      .filter((group) => group.items.length > 0);
+        items: group.items.map((item) => ({ ...item, number: ++number, answer: checklist[item.key] })),
+      }));
   }
 
-  // Só os eventos de fato excepcionais (liberação com ressalva, atmosfera
-  // fora do limite) — o registro de medições de rotina já tem sua própria
-  // tabela na seção de medição atmosférica, não duplicado aqui. Mesma ordem
-  // fixa por grupo que a timeline da tela já usa (não é uma junção
-  // cronológica de verdade).
+  // Fatos excepcionais do histórico: atmosfera fora do limite, liberações com
+  // ressalva de PETs antigas e rondas de vigia preenchidas.
   get eventRows(): EventRow[] {
-    const rows: EventRow[] = [];
-    for (const alert of this.pet.criticalAlerts ?? []) {
-      rows.push({ time: alert.timestamp, type: 'Liberação com ressalva', text: alert.message });
-    }
-    for (const alert of this.pet.atmosphereAlerts ?? []) {
-      rows.push({ time: alert.timestamp, type: 'Atmosfera fora do limite', text: alert.message });
-    }
-    return rows;
+    return [
+      ...(this.pet.atmosphereAlerts ?? []).map((a) => ({ time: a.timestamp, type: 'Atmosfera fora do limite', text: decimalComma(a.message) })),
+      ...(this.pet.criticalAlerts ?? []).map((a) => ({ time: a.timestamp, type: 'Liberação com ressalva', text: a.message })),
+      ...(this.pet.fireWatchRounds ?? [])
+        .filter((r) => r.hora && r.nome)
+        .map((r) => ({ time: r.hora, type: 'Ronda de vigia', text: r.nome })),
+    ];
+  }
+
+  get closingRows(): FieldRow[] {
+    const p = this.pet;
+    if (p.status !== 'fechada') return [];
+    return [
+      { label: 'Horário de encerramento', value: p.end || 'Não registrado' },
+      { label: 'Responsável', value: p.closedBy || 'Não registrado' },
+      { label: 'Motivo', value: p.closeReason || 'Não registrado', wide: true },
+    ];
   }
 
   get signatureRows(): SignatureRow[] {
@@ -215,26 +233,10 @@ export class PetPrintDocumentComponent {
       role: SIGNATURE_ROLE_LABEL[sig.petRole],
       event: SIGNATURE_LIFECYCLE_LABEL[sig.lifecycleEvent],
       method: SIGNATURE_METHOD_LABEL[sig.method],
-      signedAt: sig.signedAt,
+      signedAt: dateTime(sig.signedAt),
+      location: sig.geolocation
+        ? `${sig.geolocation.lat.toFixed(6)}, ${sig.geolocation.lng.toFixed(6)}`
+        : 'não registrado',
     }));
-  }
-
-  // Numeração de seção dinâmica — seções condicionais (medição, checklist,
-  // eventos) somem quando não há dado; numerar 1/2/3 fixo no template
-  // deixaria buracos (ex. "3. Checklist" seguido de "6. Assinaturas") que
-  // parecem documento incompleto pra quem audita.
-  private get visibleSectionIds(): string[] {
-    const ids = ['fields'];
-    if (this.hasGas) ids.push('gas');
-    ids.push('team');
-    if (this.checklistGroups.length > 0) ids.push('checklist');
-    if (this.pet.photoMime) ids.push('photo');
-    if (this.eventRows.length > 0) ids.push('events');
-    ids.push('signatures');
-    return ids;
-  }
-
-  sectionNumber(id: string): number {
-    return this.visibleSectionIds.indexOf(id) + 1;
   }
 }

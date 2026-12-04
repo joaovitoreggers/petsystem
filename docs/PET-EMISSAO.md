@@ -29,6 +29,15 @@ a tela (`apps/frontend/src/app/pet/emission-rules.ts`) e o sandbox as repetem.
 
 As frases simples ainda precisam da aprovação do SESMT.
 
+## Documento impresso
+
+Folha A4 com cabeçalho repetido, número de página e sempre as mesmas oito
+seções: identificação, medição atmosférica, equipe, lista de verificação (texto
+oficial), foto, ocorrências, encerramento e assinaturas. O que não se aplica ou
+não foi registrado aparece por escrito. A impressão usa uma cópia do documento
+solta no `<body>` (`pet/print-pet.ts`); imprimir dentro do aplicativo não
+pagina.
+
 ## Antes de publicar
 
 Quem não tiver ASO ou o treinamento da área no cadastro deixa de entrar em

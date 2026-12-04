@@ -1270,43 +1270,36 @@ input[type='checkbox'] {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   Impressão da PET individual: mesmo truque do relatório de IA acima —
-   isola <app-pet-print-document> (ver pet-print-document.component.ts),
-   que fica sempre no DOM escondida por `:host { display: none; }` e só
-   aparece aqui. Vale tanto pro detalhe do técnico (.screen--detalhe, tela
-   cheia) quanto pro diálogo do painel de gestão (.dialog-backdrop) — os
-   dois escondem tudo que não for o documento de impressão.
+   Impressão da PET individual: o documento é copiado para um filho direto
+   do <body> (ver pet/print-pet.ts) e todo o resto sai do fluxo, para o
+   navegador paginar o documento como um texto comum.
    ═══════════════════════════════════════════════════════════════════════ */
+@page petDocument {
+  size: A4 portrait;
+  margin: 12mm 12mm 16mm;
+
+  @bottom-right {
+    content: 'Página ' counter(page) ' de ' counter(pages);
+    font: 7.5pt Arial, sans-serif;
+  }
+}
+
 @media print {
+  html:has(> body.pet-detail-printing),
   body.pet-detail-printing {
-    visibility: hidden;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
-  body.pet-detail-printing app-pet-print-document,
-  body.pet-detail-printing app-pet-print-document * {
-    visibility: visible;
-  }
-  body.pet-detail-printing app-pet-print-document {
-    display: block;
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    max-width: none;
-    max-height: none;
-    overflow: visible;
-    box-shadow: none;
-    border: none;
-    padding: 14mm 12mm;
-    animation: none;
-  }
-  body.pet-detail-printing .dialog-backdrop {
-    position: static;
-    background: none;
-    backdrop-filter: none;
-    padding: 0;
-    animation: none;
-  }
-  body.pet-detail-printing .no-print {
+  body.pet-detail-printing > *:not(.pet-print-root) {
     display: none !important;
+  }
+  body > app-pet-print-document.pet-print-root {
+    display: block !important;
+    page: petDocument;
   }
 }
 
