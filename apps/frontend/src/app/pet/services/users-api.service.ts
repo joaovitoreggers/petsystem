@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { segment } from '../url-params';
 
 export interface SystemUser {
   id: string;
@@ -49,10 +50,10 @@ export class UsersApiService {
   }
 
   update(id: string, payload: UpdateUserPayload): Observable<SystemUser> {
-    return this.http.patch<SystemUser>(`${this.baseUrl}/${id}`, payload);
+    return this.http.patch<SystemUser>(`${this.baseUrl}/${segment(id)}`, payload);
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(id)}`);
   }
 }

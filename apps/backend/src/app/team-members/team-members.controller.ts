@@ -25,6 +25,7 @@ import { TeamMember } from './entities/team-member.entity';
 import { isFit } from './fitness';
 import { TeamMemberPinService } from './team-member-pin.service';
 import { TeamMembersService } from './team-members.service';
+import { RegistrationParam } from '../common/url-params';
 
 type PublicTeamMember = Omit<TeamMember, 'pinHash' | 'pinSetAt' | 'pinSetBy' | 'pinSetMethod' | 'pinSetReason'>;
 
@@ -87,7 +88,7 @@ export class TeamMembersController {
   @Can('funcionario.alterar')
   @Patch(':registration')
   async update(
-    @Param('registration') registration: string,
+    @Param('registration', RegistrationParam) registration: string,
     @Body() dto: UpdateTeamMemberDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<PublicTeamMember> {
@@ -101,7 +102,7 @@ export class TeamMembersController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   sendPinCode(
-    @Param('registration') registration: string,
+    @Param('registration', RegistrationParam) registration: string,
     @Body() dto: SendTeamMemberPinCodeDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<{ delivery: DeliveryStatus; devCode?: string }> {
@@ -117,7 +118,7 @@ export class TeamMembersController {
   @Patch(':registration/pin')
   @HttpCode(HttpStatus.NO_CONTENT)
   async setPin(
-    @Param('registration') registration: string,
+    @Param('registration', RegistrationParam) registration: string,
     @Body() dto: SetTeamMemberPinDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
@@ -131,7 +132,7 @@ export class TeamMembersController {
   @Delete(':registration')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @Param('registration') registration: string,
+    @Param('registration', RegistrationParam) registration: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
     return this.teamMembersService.delete(registration, scopeFromUser(currentUser));

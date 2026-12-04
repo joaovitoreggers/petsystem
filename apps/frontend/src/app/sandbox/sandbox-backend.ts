@@ -1,6 +1,7 @@
 import { checklistProblem, computeValidUntil, documentProblems, isExpired, teamCompositionProblem } from '../pet/emission-rules';
 import { buildChecklistGroups, GasKey, GasReading, Pet } from '../pet/pet-mock-data';
 import { WorkPermitSignature } from '../pet/services/work-permit-signatures-api.service';
+import { REGISTRATION_FORMAT } from '../pet/url-params';
 import { SANDBOX_BASE } from './sandbox-flag';
 import { newId } from './sandbox-seed';
 import { canonicalContent, closingContent, openingContent } from './sandbox-signature-rules';
@@ -111,6 +112,21 @@ function copy<T>(value: T): T {
   return value === undefined || value === null ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
+// O que chega pela URL: um valor malformado é recusado, como na API.
+function decodeSegment(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return fail(400, 'Endereço inválido');
+  }
+}
+
+// 32 bytes aleatórios em base64url, como o token do link de evacuação real.
+function publicToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 const sixDigits = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
 
 function publicSignature({ content: _content, signerRegistration: _registration, ...rest }: SandboxSignature) {
@@ -145,7 +161,7 @@ export class SandboxBackend {
   handle(method: string, path: string, input: Body = {}): SandboxResult {
     // Como pela rede: o que entra e o que sai são cópias, em JSON.
     const body = copy(input);
-    const segments = path.replace(/^\/+|\/+$/g, '').split('/');
+    const segments = path.replace(/^\/+|\/+$/g, '').split('/').map(decodeSegment);
     const [resource, ...rest] = segments;
     const result = this.route(method.toUpperCase(), resource, rest, body);
     if (method.toUpperCase() !== 'GET') this.persist();
@@ -419,6 +435,9 @@ export class SandboxBackend {
     if (method === 'POST' && !registration) {
       if (!this.requireRole('admin', 'gestor').companyGroupId) {
         fail(400, 'Não foi possível determinar o grupo de empresas deste cadastro');
+      }
+      if (!REGISTRATION_FORMAT.test(String(body['registration'] ?? ''))) {
+        fail(400, 'Matrícula: até 40 caracteres, começando por letra ou número (aceita espaço, ponto, _ e -)');
       }
       if (this.data.teamMembers.some((m) => m.registration === body['registration'])) {
         fail(409, 'Já existe um funcionário cadastrado com essa matrícula');
@@ -975,6 +994,7 @@ export class SandboxBackend {
       if (!me.companyGroupId) fail(400, 'Acione a evacuação com um usuário vinculado a um grupo de empresas');
       const alert = {
         id: newId(),
+        publicToken: publicToken(),
         workPermitId: null as string | null,
         triggeredAt: new Date().toISOString(),
         resolvedAt: null as string | null,
@@ -988,7 +1008,7 @@ export class SandboxBackend {
       return ok(
         {
           alertId: alert.id,
-          statusUrl: `${this.origin}${SANDBOX_BASE}/status/${alert.id}`,
+          statusUrl: `${this.origin}${SANDBOX_BASE}/status/${alert.publicToken}`,
           contactsNotified: this.data.contacts.length,
           // Nada é enviado: a tela diz isso, em vez de fingir que a brigada foi avisada.
           deliveries: this.data.contacts.map((c) => ({ contactId: c.id, sms: 'not_configured', whatsapp: 'not_configured' })),
@@ -1005,15 +1025,15 @@ export class SandboxBackend {
     return fail(404, 'Rota não encontrada');
   }
 
-  private publicStatus(alertId: string): SandboxResult {
-    const alert = this.data.alerts.find((a) => a.id === alertId);
+  private publicStatus(token: string): SandboxResult {
+    const alert = this.data.alerts.find((a) => a.publicToken === token);
     const expired =
       alert &&
       (alert.resolvedAt
         ? Date.now() - Date.parse(alert.resolvedAt) > LINK_TTL_AFTER_RESOLVED_MS
         : Date.now() - Date.parse(alert.triggeredAt) > LINK_TTL_UNRESOLVED_MS);
     if (!alert || expired) return fail(404, 'Alerta de evacuação não encontrado');
-    const base = { alertId: alert.id, triggeredAt: alert.triggeredAt, resolvedAt: alert.resolvedAt };
+    const base = { triggeredAt: alert.triggeredAt, resolvedAt: alert.resolvedAt };
     if (alert.workPermitId) {
       const p = this.data.pets.find((x) => x.id === alert.workPermitId);
       return ok({

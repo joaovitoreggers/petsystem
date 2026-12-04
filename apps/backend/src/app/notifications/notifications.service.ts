@@ -38,8 +38,8 @@ export class NotificationsService {
     this.publicAppUrl = configService.get<string>('PUBLIC_APP_URL', 'http://localhost:58080');
   }
 
-  buildStatusLink(alertId: string): string {
-    return `${this.publicAppUrl}/status/${alertId}`;
+  buildStatusLink(token: string): string {
+    return `${this.publicAppUrl}/status/${token}`;
   }
 
   async notifyContacts(contacts: EmergencyContact[], message: string): Promise<ContactDelivery[]> {

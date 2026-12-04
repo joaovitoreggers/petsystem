@@ -24,7 +24,6 @@ export interface PublicOpenPetsSummary {
 }
 
 export interface PublicEvacuationStatus {
-  alertId: string;
   triggeredAt: string;
   resolvedAt: string | null;
   workPermit: PublicWorkPermitStatus | null;

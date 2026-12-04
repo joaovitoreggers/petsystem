@@ -142,11 +142,9 @@ test('PIN, evacuação, troca de perfil e saída funcionam dentro de /sandbox', 
   await page.getByRole('button', { name: 'Cancelar' }).click();
 
   await page.getByRole('button', { name: /Evacua/i }).first().click();
-  const picker = page.locator('.evac-picker__empty, [class*="evac-picker"]').first();
-  if (await picker.isVisible()) {
-    await page.locator('[class*="evac-picker"] input').first().check();
-    await page.getByRole('button', { name: 'Confirmar e acionar evacuação' }).click();
-  }
+  // O seed sempre tem PET aberta: o seletor de "qual PET" aparece.
+  await page.locator('[class*="evac-picker"] input').first().check();
+  await page.getByRole('button', { name: 'Confirmar e acionar evacuação' }).click();
   const alert = page.getByRole('alertdialog', { name: 'Evacuação acionada' });
   await expect(alert).toContainText('Por ser um sandbox, não é possível enviar SMS ou WhatsApp');
   const link = (await alert.locator('.evac__link-text').innerText()).trim();

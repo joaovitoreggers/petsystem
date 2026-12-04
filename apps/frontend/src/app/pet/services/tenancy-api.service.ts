@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { segment } from '../url-params';
 
 export interface CompanyGroup {
   id: string;
@@ -40,26 +41,26 @@ export class TenancyApiService {
   }
 
   renameGroup(groupId: string, name: string): Observable<CompanyGroup> {
-    return this.http.patch<CompanyGroup>(`${this.baseUrl}/${groupId}`, { name });
+    return this.http.patch<CompanyGroup>(`${this.baseUrl}/${segment(groupId)}`, { name });
   }
 
   deleteGroup(groupId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${groupId}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(groupId)}`);
   }
 
   findBranches(groupId: string): Observable<Branch[]> {
-    return this.http.get<Branch[]>(`${this.baseUrl}/${groupId}/branches`);
+    return this.http.get<Branch[]>(`${this.baseUrl}/${segment(groupId)}/branches`);
   }
 
   createBranch(groupId: string, name: string): Observable<Branch> {
-    return this.http.post<Branch>(`${this.baseUrl}/${groupId}/branches`, { name });
+    return this.http.post<Branch>(`${this.baseUrl}/${segment(groupId)}/branches`, { name });
   }
 
   renameBranch(groupId: string, branchId: string, name: string): Observable<Branch> {
-    return this.http.patch<Branch>(`${this.baseUrl}/${groupId}/branches/${branchId}`, { name });
+    return this.http.patch<Branch>(`${this.baseUrl}/${segment(groupId)}/branches/${segment(branchId)}`, { name });
   }
 
   deleteBranch(groupId: string, branchId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${groupId}/branches/${branchId}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(groupId)}/branches/${segment(branchId)}`);
   }
 }

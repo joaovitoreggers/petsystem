@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -62,7 +63,7 @@ export class EmployeesController {
   @Can('risco.listar')
   @Get(':id')
   async findOne(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<EmployeeSummaryDto> {
     const employee = await this.employeesService.findById(id, scopeFromUser(currentUser));
@@ -86,7 +87,7 @@ export class EmployeesController {
   @Can('risco.alterar')
   @Patch(':id')
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateEmployeeDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<EmployeeSummaryDto> {
@@ -98,7 +99,7 @@ export class EmployeesController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
     await this.employeesService.delete(id, scopeFromUser(currentUser));

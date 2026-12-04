@@ -17,7 +17,7 @@ const requireSandboxSession: CanActivateFn = () => {
 /** Rotas relativas a `/sandbox` (ver APP_BASE_HREF em app.config.ts). */
 export const sandboxRoutes: Route[] = [
   { path: '', component: SandboxEntryComponent },
-  { path: 'status/:id', component: PetEvacuationStatusComponent },
+  { path: 'status/:token', component: PetEvacuationStatusComponent },
   {
     path: 'privacidade',
     loadComponent: () => import('../privacy/privacy.component').then((m) => m.PrivacyComponent),

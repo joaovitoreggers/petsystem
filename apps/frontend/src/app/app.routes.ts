@@ -8,7 +8,7 @@ export const appRoutes: Route[] = [
   // Pública de propósito (sem o guard/shell de /pet) — é o link enviado
   // por SMS/WhatsApp na evacuação, aberto por quem pode nunca ter feito
   // login. Ver EvacuationController.publicStatus.
-  { path: 'status/:id', component: PetEvacuationStatusComponent },
+  { path: 'status/:token', component: PetEvacuationStatusComponent },
   {
     path: 'privacidade',
     loadComponent: () => import('./privacy/privacy.component').then((m) => m.PrivacyComponent),

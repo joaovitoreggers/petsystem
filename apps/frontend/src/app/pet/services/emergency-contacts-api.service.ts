@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { EmergencyContact } from '../pet-mock-data';
+import { segment } from '../url-params';
 
 export type CreateEmergencyContactPayload = Omit<EmergencyContact, 'id'>;
 export type UpdateEmergencyContactPayload = Partial<Pick<EmergencyContact, 'name' | 'phone'>>;
@@ -22,10 +23,10 @@ export class EmergencyContactsApiService {
   }
 
   update(id: string, payload: UpdateEmergencyContactPayload): Observable<EmergencyContact> {
-    return this.http.patch<EmergencyContact>(`${this.baseUrl}/${id}`, payload);
+    return this.http.patch<EmergencyContact>(`${this.baseUrl}/${segment(id)}`, payload);
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(id)}`);
   }
 }

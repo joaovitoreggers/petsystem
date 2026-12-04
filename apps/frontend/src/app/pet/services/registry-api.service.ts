@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Company, WorkTeam } from '../pet-mock-data';
+import { segment } from '../url-params';
 
 export interface CompanyPayload {
   name?: string;
@@ -24,11 +25,11 @@ export class CompaniesApiService {
   }
 
   update(id: string, payload: CompanyPayload): Observable<Company> {
-    return this.http.patch<Company>(`${this.baseUrl}/${id}`, payload);
+    return this.http.patch<Company>(`${this.baseUrl}/${segment(id)}`, payload);
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(id)}`);
   }
 }
 
@@ -47,10 +48,10 @@ export class WorkTeamsApiService {
   }
 
   update(id: string, payload: { name: string }): Observable<WorkTeam> {
-    return this.http.patch<WorkTeam>(`${this.baseUrl}/${id}`, payload);
+    return this.http.patch<WorkTeam>(`${this.baseUrl}/${segment(id)}`, payload);
   }
 
   remove(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(id)}`);
   }
 }

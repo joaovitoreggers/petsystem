@@ -200,16 +200,18 @@ describe('SandboxBackend', () => {
     const { call, backend } = setup();
     const result = call('POST', '/evacuation/trigger', {});
     expect(result.contactsNotified).toBe(3);
-    expect(result.statusUrl).toBe(`http://localhost/sandbox/status/${result.alertId}`);
+    const token = result.statusUrl.replace('http://localhost/sandbox/status/', '');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(token).not.toBe(result.alertId);
     // Nada é enviado, e a resposta não finge o contrário.
     expect(result.deliveries.every((d: { sms: string }) => d.sms === 'not_configured')).toBe(true);
-    const status = backend.handle('GET', `/evacuation/public/${result.alertId}`).body as {
+    const status = backend.handle('GET', `/evacuation/public/${token}`).body as {
       summary: { openPets: number };
       resolvedAt: string | null;
     };
     expect(status.summary.openPets).toBeGreaterThan(0);
     call('POST', `/evacuation/${result.alertId}/resolve`);
-    expect((backend.handle('GET', `/evacuation/public/${result.alertId}`).body as { resolvedAt: string }).resolvedAt).toBeTruthy();
+    expect((backend.handle('GET', `/evacuation/public/${token}`).body as { resolvedAt: string }).resolvedAt).toBeTruthy();
   });
 
   it('generates the four-section analysis report locally', () => {

@@ -41,6 +41,8 @@ export interface SandboxTeamMember extends TeamMember {
 
 export interface SandboxAlert {
   id: string;
+  /** Vai no link público; não é o id do alerta. */
+  publicToken: string;
   workPermitId: string | null;
   triggeredAt: string;
   resolvedAt: string | null;

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { NotFoundException } from '@nestjs/common';
 import { EmergencyContact } from '../emergency-contacts/entities/emergency-contact.entity';
 import { EmergencyContactsService } from '../emergency-contacts/emergency-contacts.service';
@@ -67,7 +68,7 @@ describe('EvacuationService', () => {
     repository = {
       findById: jest.fn(),
       create: jest.fn(),
-      markResolved: jest.fn(), findUnresolved: jest.fn(),
+      markResolved: jest.fn(), findUnresolved: jest.fn(), findByPublicTokenHash: jest.fn(),
     };
     workPermitsService = { findById: jest.fn(), findAll: jest.fn() };
     emergencyContactsService = { findAll: jest.fn().mockResolvedValue([]) };
@@ -93,7 +94,10 @@ describe('EvacuationService', () => {
         expect.objectContaining({ workPermitId: null, companyGroupId: GROUP_ID }),
       );
       expect(result.alertId).toBe('alert-1');
-      expect(result.statusUrl).toBe('http://app/status/alert-1');
+      // O link leva um token aleatório, não o id; o banco recebe só o hash.
+      const token = result.statusUrl.split('/status/')[1];
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(repository.create.mock.calls[0][0].publicTokenHash).toBe(createHash('sha256').update(token).digest('hex'));
     });
 
     it('looks up the work permit and notifies every contact in the caller tenant', async () => {
@@ -143,13 +147,13 @@ describe('EvacuationService', () => {
 
   describe('getPublicStatus', () => {
     it('returns null for an unknown token', async () => {
-      repository.findById.mockResolvedValue(null);
+      repository.findByPublicTokenHash.mockResolvedValue(null);
 
       await expect(service.getPublicStatus('nope')).resolves.toBeNull();
     });
 
     it('returns the work permit snapshot when the alert targets one', async () => {
-      repository.findById.mockResolvedValue(alert({ workPermitId: 'PET-2026-0001' }));
+      repository.findByPublicTokenHash.mockResolvedValue(alert({ workPermitId: 'PET-2026-0001' }));
       workPermitsService.findById.mockResolvedValue(permit({ id: 'PET-2026-0001' }));
 
       const status = await service.getPublicStatus('alert-1');
@@ -159,7 +163,7 @@ describe('EvacuationService', () => {
     });
 
     it('returns an open-permits summary when the alert has no specific work permit', async () => {
-      repository.findById.mockResolvedValue(alert({ workPermitId: null }));
+      repository.findByPublicTokenHash.mockResolvedValue(alert({ workPermitId: null }));
       workPermitsService.findAll.mockResolvedValue([
         permit({ id: 'PET-2026-0001', status: 'aberta', teamSize: 2, unit: 'Matelândia' }),
         permit({ id: 'PET-2026-0002', status: 'fechada', teamSize: 5, unit: 'Medianeira' }),
@@ -172,7 +176,7 @@ describe('EvacuationService', () => {
     });
 
     it('summarizes only the alert tenant, never with platform-wide privileges', async () => {
-      repository.findById.mockResolvedValue(alert({ workPermitId: null }));
+      repository.findByPublicTokenHash.mockResolvedValue(alert({ workPermitId: null }));
       workPermitsService.findAll.mockResolvedValue([]);
 
       await service.getPublicStatus('alert-1');
@@ -184,10 +188,10 @@ describe('EvacuationService', () => {
 
     it('expires the public link a day after the evacuation is resolved, or a week if never resolved', async () => {
       const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
-      repository.findById.mockResolvedValue(alert({ resolvedAt: daysAgo(2) }));
+      repository.findByPublicTokenHash.mockResolvedValue(alert({ resolvedAt: daysAgo(2) }));
       await expect(service.getPublicStatus('alert-1')).resolves.toBeNull();
 
-      repository.findById.mockResolvedValue(alert({ triggeredAt: daysAgo(8) }));
+      repository.findByPublicTokenHash.mockResolvedValue(alert({ triggeredAt: daysAgo(8) }));
       await expect(service.getPublicStatus('alert-1')).resolves.toBeNull();
     });
   });

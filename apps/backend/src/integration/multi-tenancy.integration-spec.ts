@@ -1244,7 +1244,12 @@ describe('Segurança (integration)', () => {
       .expect(201);
 
     const alert = await http().post('/api/evacuation/trigger').set(auth(tokenA)).send({}).expect(200);
-    const status = await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(200);
+    const token = String(alert.body.statusUrl).split('/status/')[1];
+    const status = await http().get(`/api/evacuation/public/${token}`).expect(200);
+    // O id interno do alerta não abre a página pública, e ela não o revela.
+    await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(400);
+    await http().get(`/api/evacuation/public/${'a'.repeat(43)}`).expect(404);
+    expect(status.body.alertId).toBeUndefined();
 
     expect(status.body.summary).toEqual({ openPets: 1, peopleInField: 2, units: 1 });
     await http().get('/api/evacuation/public/nao-e-uuid').expect(400);
