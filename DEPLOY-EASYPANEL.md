@@ -93,3 +93,11 @@ sistema, logado como esse administrador.
   vez, apague ou troque a senha de todas as contas `@petsystem.local`.
 - **Atualizar:** novo commit na branch de produção → **Deploy** nos serviços
   que mudaram (ou ligue o deploy automático por webhook do GitHub).
+
+## PIN de assinatura
+
+Definir ou trocar o PIN exige um código enviado ao telefone do funcionário
+(Twilio). Sem o código, só admin ou gestor, com motivo registrado. Com
+`DB_SYNCHRONIZE=false`, crie antes as colunas `pin_set_at` (timestamptz),
+`pin_set_by` (uuid), `pin_set_method` e `pin_set_reason` (varchar) em
+`team_members`, todas nulas.

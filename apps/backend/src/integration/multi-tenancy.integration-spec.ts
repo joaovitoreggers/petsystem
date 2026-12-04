@@ -1179,6 +1179,38 @@ describe('Segurança (integration)', () => {
     await app.close();
   });
 
+  it('o técnico só define PIN com o código do funcionário; gestor, por exceção justificada', async () => {
+    const group = await createGroup('Grupo PIN');
+    await createUser('pin-gestor', 'gestor', group);
+    await createUser('pin-tecnico', 'tecnico', group);
+    const gestor = await login(email('pin-gestor'));
+    const tecnico = await login(email('pin-tecnico'));
+    const registration = `PIN-${suffix}`;
+    await http()
+      .post('/api/team-members')
+      .set(auth(gestor))
+      .send({ registration, name: 'Executante', role: 'Mecânico', company: 'X', unit: 'Y', documents: {}, phone: '+5545999990042' })
+      .expect(201);
+    const pinUrl = `/api/team-members/${registration}/pin`;
+
+    await http().patch(pinUrl).set(auth(tecnico)).send({ pin: '1234', reason: 'sem celular no momento' }).expect(403);
+    await http().patch(pinUrl).set(auth(gestor)).send({ pin: '1234' }).expect(400);
+
+    const sent = await http().post(`${pinUrl}/code`).set(auth(tecnico)).send({ channel: 'sms' }).expect(200);
+    await http().patch(pinUrl).set(auth(tecnico)).send({ pin: '1234', code: sent.body.devCode }).expect(204);
+
+    const stored = async () =>
+      (await dataSource.query('SELECT pin_set_method, pin_set_reason, pin_set_by, pin_set_at FROM team_members WHERE registration = $1', [registration]))[0];
+    expect(await stored()).toMatchObject({ pin_set_method: 'codigo', pin_set_reason: null });
+    expect((await stored()).pin_set_by).toBeTruthy();
+
+    await http().patch(pinUrl).set(auth(gestor)).send({ pin: '5678', reason: 'Funcionário sem celular' }).expect(204);
+    expect(await stored()).toMatchObject({ pin_set_method: 'excecao', pin_set_reason: 'Funcionário sem celular' });
+
+    const list = await http().get('/api/team-members').set(auth(tecnico)).expect(200);
+    expect(Object.keys(list.body[0]).filter((k) => k.startsWith('pin'))).toEqual([]);
+  });
+
   it('o link público de evacuação só soma as PETs do grupo que acionou', async () => {
     const groupA = await createGroup('EvacA');
     const groupB = await createGroup('EvacB');

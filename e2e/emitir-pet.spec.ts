@@ -39,7 +39,7 @@ test.beforeAll(async ({ request }) => {
   expect(porteiro).toBeTruthy();
   const phone = await request.patch(`/api/users/${porteiro!.id}`, { headers, data: { phone: '+5545999990001' } });
   expect(phone.ok()).toBeTruthy();
-  const pin = await request.patch('/api/team-members/04812/pin', { headers, data: { pin: EXECUTOR_PIN } });
+  const pin = await request.patch('/api/team-members/04812/pin', { headers, data: { pin: EXECUTOR_PIN, reason: 'Preparação do teste automatizado' } });
   expect(pin.ok()).toBeTruthy();
 });
 

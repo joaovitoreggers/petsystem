@@ -99,6 +99,9 @@ function userIdFromToken(token: string | null): string | null {
  * faz o sandbox cobrir o sistema inteiro sem tocar o banco de ninguém.
  */
 export class SandboxBackend {
+  // Códigos de PIN pendentes: curtos, não são persistidos.
+  private readonly pinCodes = new Map<string, string>();
+
   constructor(
     private readonly data: SandboxData,
     private readonly persist: () => void,
@@ -358,7 +361,7 @@ export class SandboxBackend {
       return pub;
     };
     if (method === 'GET') return ok(this.data.teamMembers.map(strip));
-    if (method === 'POST') {
+    if (method === 'POST' && !registration) {
       if (this.data.teamMembers.some((m) => m.registration === body['registration'])) {
         fail(409, 'Já existe um funcionário cadastrado com essa matrícula');
       }
@@ -367,11 +370,24 @@ export class SandboxBackend {
       this.data.teamMembers.push(member);
       return ok(strip(member), 201);
     }
-    this.requireRole('admin', 'gestor');
+    const me = sub === 'pin' ? this.requireRole('admin', 'gestor', 'tecnico') : this.requireRole('admin', 'gestor');
     const member = this.data.teamMembers.find((m) => m.registration === registration);
     if (!member) return fail(404, 'Funcionário não encontrado');
+    if (method === 'POST' && sub === 'pin' && rest[2] === 'code') {
+      if (!member.phone) fail(400, 'Este funcionário não tem telefone cadastrado');
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      this.pinCodes.set(member.registration, code);
+      return ok({ delivery: 'not_configured', devCode: code });
+    }
     if (method === 'PATCH' && sub === 'pin') {
       if (!/^\d{4,6}$/.test(String(body['pin']))) fail(400, 'O PIN deve ter de 4 a 6 dígitos numéricos');
+      if (body['code']) {
+        if (this.pinCodes.get(member.registration) !== String(body['code'])) fail(400, 'Código incorreto');
+        this.pinCodes.delete(member.registration);
+      } else {
+        if (me.role === 'tecnico') fail(403, 'Informe o código enviado ao telefone do funcionário');
+        if (String(body['reason'] ?? '').trim().length < 10) fail(400, 'Descreva o motivo (mínimo de 10 caracteres)');
+      }
       member.pin = String(body['pin']);
       return noContent();
     }

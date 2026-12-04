@@ -81,7 +81,7 @@
           <th>Próximo vencimento</th>
           <th>Situação</th>
           <th style="width: 60px">Crachá</th>
-          @if (state.canEditRoster()) {
+          @if (state.canSetTeamMemberPin()) {
             <th style="width: 90px">Ações</th>
           }
         </tr>
@@ -153,34 +153,36 @@
                 <app-icon name="qr" [size]="16" />
               </button>
             </td>
-            @if (state.canEditRoster()) {
+            @if (state.canSetTeamMemberPin()) {
               <td data-label="Ações" class="team__actions">
-                <button
-                  type="button"
-                  class="btn-icon-ghost"
-                  title="Editar funcionário"
-                  (click)="openEditModal(row.member)"
-                >
-                  <app-icon name="pencil" [size]="16" />
-                </button>
-                @if (state.canSetTeamMemberPin()) {
+                @if (state.canEditRoster()) {
                   <button
                     type="button"
                     class="btn-icon-ghost"
-                    title="Definir/alterar PIN de assinatura"
-                    (click)="openPinDialog(row.member)"
+                    title="Editar funcionário"
+                    (click)="openEditModal(row.member)"
                   >
-                    <app-icon name="shield" [size]="16" />
+                    <app-icon name="pencil" [size]="16" />
                   </button>
                 }
                 <button
                   type="button"
-                  class="btn-icon-ghost btn-icon-ghost--danger"
-                  title="Excluir funcionário"
-                  (click)="openDeleteDialog(row.member)"
+                  class="btn-icon-ghost"
+                  title="Definir/alterar PIN de assinatura"
+                  (click)="openPinDialog(row.member)"
                 >
-                  <app-icon name="trash" [size]="16" />
+                  <app-icon name="shield" [size]="16" />
                 </button>
+                @if (state.canEditRoster()) {
+                  <button
+                    type="button"
+                    class="btn-icon-ghost btn-icon-ghost--danger"
+                    title="Excluir funcionário"
+                    (click)="openDeleteDialog(row.member)"
+                  >
+                    <app-icon name="trash" [size]="16" />
+                  </button>
+                }
               </td>
             }
           </tr>
@@ -456,6 +458,62 @@
           (input)="pinValue.set($any($event.target).value)"
         />
       </div>
+      @if (!pinException()) {
+        @if (member.phone) {
+          <div class="dialog-body">
+            Envie um código ao celular do funcionário e digite aqui o que ele
+            informar.
+          </div>
+          <div class="team__pin-send">
+            <button type="button" class="btn btn-secondary" [disabled]="pinSending()" (click)="sendPinCode('sms')">
+              {{ pinCodeSent() ? 'Reenviar por SMS' : 'Enviar por SMS' }}
+            </button>
+            <button type="button" class="btn btn-secondary" [disabled]="pinSending()" (click)="sendPinCode('whatsapp')">
+              Enviar por WhatsApp
+            </button>
+          </div>
+          @if (pinDevCode(); as devCode) {
+            <div class="callout callout--warn">
+              <strong>Modo de teste</strong> — Twilio não configurado neste
+              ambiente. Código: <span class="mono">{{ devCode }}</span>
+            </div>
+          }
+          <div class="field">
+            <label>Código recebido pelo funcionário</label>
+            <input
+              class="input"
+              inputmode="numeric"
+              maxlength="6"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              [value]="pinCode()"
+              (input)="pinCode.set($any($event.target).value)"
+            />
+          </div>
+        } @else {
+          <div class="callout callout--warn">
+            Funcionário sem telefone cadastrado. Peça a um admin ou gestor para
+            cadastrar o telefone ou definir o PIN com justificativa.
+          </div>
+        }
+      } @else {
+        <div class="field">
+          <label>Motivo para dispensar o código (fica registrado)</label>
+          <input
+            class="input"
+            maxlength="200"
+            placeholder="Ex.: funcionário sem celular"
+            [value]="pinReason()"
+            (input)="pinReason.set($any($event.target).value)"
+          />
+        </div>
+      }
+      @if (state.canManageTeam() && member.phone) {
+        <label class="team__pin-exception">
+          <input type="checkbox" [checked]="pinException()" (change)="pinException.set($any($event.target).checked)" />
+          Definir sem o código do funcionário
+        </label>
+      }
       @if (pinError()) {
         <div class="team__form-error">{{ pinError() }}</div>
       }
