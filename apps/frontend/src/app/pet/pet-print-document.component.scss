@@ -1,9 +1,103 @@
-/* Escondido por padrão — só fica visível durante a impressão, quando o
-   body ganha a classe `pet-detail-printing` (ver styles.scss e
-   PetTechnicianComponent/PetManagerComponent.printPet()). O resto do
-   vocabulário visual (.report, .report__head, .report-table, h4...) vem
-   inteiro de pet-report.scss, listado junto em styleUrls — mesmo arquivo
-   físico, cada componente com sua própria cópia isolada pelo Angular. */
+/* Documento formal em A4: preto sobre branco, um único azul-marinho nos
+   títulos, linhas finas. Fica escondido na tela; a cópia que vai para a
+   impressora é revelada em styles.scss (ver printPetDocument). */
 :host {
   display: none;
+  --doc-navy: #14213d;
+  --doc-line: #7a808c;
+  --doc-shade: #eef0f3;
+  color: #000;
+  background: #fff;
+  font-family: var(--font-body, Arial, sans-serif);
+  font-size: 9pt;
+  line-height: 1.35;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
+
+table { width: 100%; border-collapse: collapse; }
+/* A folga lateral evita que a borda direita seja cortada na folha. */
+.doc > thead > tr > td,
+.doc > tbody > tr > td { padding: 0 0.5mm; }
+
+h1, h2, p, dl, dd { margin: 0; }
+
+/* ── Cabeçalho, repetido em toda folha ─────────────────────────────── */
+.doc-head {
+  display: grid;
+  grid-template-columns: 30mm 1fr 58mm;
+  border: 0.8pt solid var(--doc-navy);
+  margin-bottom: 4mm;
+}
+.doc-head__brand { display: flex; align-items: center; justify-content: center; padding: 2mm; }
+.doc-head__brand img { width: 24mm; height: auto; }
+.doc-head__title {
+  display: flex; flex-direction: column; justify-content: center; text-align: center;
+  padding: 2mm 3mm; border-left: 0.8pt solid var(--doc-navy); border-right: 0.8pt solid var(--doc-navy);
+}
+.doc-head__company { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.04em; }
+h1 {
+  font-family: var(--font-heading, Arial, sans-serif);
+  font-size: 13pt; line-height: 1.2; text-transform: uppercase; color: var(--doc-navy); margin-top: 1mm;
+}
+.doc-head__id { display: flex; flex-direction: column; }
+.doc-head__id > div { display: flex; flex: 1; align-items: center; gap: 2mm; padding: 0.6mm 2mm; }
+.doc-head__id > div + div { border-top: 0.5pt solid var(--doc-line); }
+.doc-head__id dt { width: 17mm; flex: none; font-size: 7pt; text-transform: uppercase; }
+.doc-head__id dd { font-weight: 700; font-size: 8pt; }
+
+/* ── Seções ────────────────────────────────────────────────────────── */
+section { margin-bottom: 4mm; }
+.keep { break-inside: avoid; }
+h2 {
+  font-family: var(--font-heading, Arial, sans-serif);
+  font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--doc-navy); background: var(--doc-shade); padding: 1.2mm 2mm;
+  border: 0.5pt solid var(--doc-line); border-top: 1.2pt solid var(--doc-navy);
+  break-after: avoid;
+}
+.none { border: 0.5pt solid var(--doc-line); border-top: 0; padding: 1.8mm 2mm; }
+
+.fields {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-left: 0.5pt solid var(--doc-line);
+}
+.fields__item {
+  padding: 1mm 2mm 1.4mm; break-inside: avoid; min-width: 0; overflow-wrap: anywhere;
+  border-right: 0.5pt solid var(--doc-line); border-bottom: 0.5pt solid var(--doc-line);
+}
+.fields__item--wide { grid-column: 1 / -1; }
+.fields dt { font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.04em; color: #333; }
+.fields dd { font-size: 9.2pt; }
+
+.grid th, .grid td {
+  border: 0.5pt solid var(--doc-line); padding: 1.1mm 2mm; text-align: left; vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.grid thead th { background: #fff; font-size: 7.2pt; text-transform: uppercase; letter-spacing: 0.03em; }
+.grid + .grid { margin-top: 2mm; }
+.grid tr { break-inside: avoid; }
+.grid .group th { background: #f6f7f9; font-size: 8pt; break-after: avoid; }
+.grid .col-num { width: 9mm; text-align: center; }
+.grid .col-mark { width: 11mm; text-align: center; font-weight: 700; }
+.grid .col-time { width: 20mm; }
+.grid .col-reg { width: 22mm; }
+.bad { font-weight: 700; color: #8a0f0f; }
+
+.photo { display: block; border: 0.5pt solid var(--doc-line); border-top: 0; padding: 2mm; }
+.photo ::ng-deep img { max-height: 80mm; width: auto; max-width: 100%; margin: 0 auto; background: none; border-radius: 0; }
+.photo ::ng-deep .site-photo__msg { color: #000; padding: 0; }
+
+.signatures {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-left: 0.5pt solid var(--doc-line);
+}
+.signature {
+  padding: 2mm; font-size: 8pt; break-inside: avoid;
+  border-right: 0.5pt solid var(--doc-line); border-bottom: 0.5pt solid var(--doc-line);
+}
+.signature__role { font-size: 6.8pt; text-transform: uppercase; letter-spacing: 0.04em; }
+.signature__name { font-size: 10pt; font-weight: 700; margin: 0.6mm 0; }
+
+.doc-foot { border-top: 0.8pt solid var(--doc-navy); padding-top: 2mm; font-size: 7.2pt; break-inside: avoid; }
+.doc-foot p + p { margin-top: 1mm; }

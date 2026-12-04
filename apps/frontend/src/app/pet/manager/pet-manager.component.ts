@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ElementRef, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PetStateService } from '../pet-state.service';
 import {
@@ -28,6 +28,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { IconComponent } from '../../shared/icon.component';
 import { IndustrialArtComponent } from '../../shared/industrial-art.component';
 import { PetPrintDocumentComponent } from '../pet-print-document.component';
+import { printPetDocument } from '../print-pet';
 
 type HistoryFilter = 'todas' | 'aberta' | 'fechada' | 'ocorrencia' | RiskAreaId;
 
@@ -54,6 +55,7 @@ const HISTORY_FILTERS: { id: HistoryFilter; label: string }[] = [
   styleUrls: ['./pet-manager.component.scss', './pet-report.scss'],
 })
 export class PetManagerComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly gasKeys: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
   readonly teamRoleLabel = PET_TEAM_ROLE_LABEL;
   readonly checklistAnswerLabel: Record<ChecklistAnswer, string> = {
@@ -115,19 +117,8 @@ export class PetManagerComponent {
     this.detailPetId.set(null);
   }
 
-  // Isola a impressão em <app-pet-print-document> (ver
-  // pet-print-document.component.ts): o detalhe é um diálogo, e a regra
-  // global de impressão esconde .dialog-backdrop por padrão — a classe no
-  // body revela só o documento de impressão em vez da tela toda por trás
-  // dele. Mesmo truque de printAiReport().
   printPet(): void {
-    const cleanup = () => {
-      document.body.classList.remove('pet-detail-printing');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    document.body.classList.add('pet-detail-printing');
-    window.print();
+    void printPetDocument(this.host.nativeElement.querySelector('app-pet-print-document'));
   }
 
   constructor(

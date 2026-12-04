@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ElementRef, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { platformAuthenticatorIsAvailable } from '@simplewebauthn/browser';
 import { PetStateService } from '../pet-state.service';
@@ -22,6 +22,7 @@ import {
 import { PetWizardComponent } from './pet-wizard.component';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
 import { PetPrintDocumentComponent } from '../pet-print-document.component';
+import { printPetDocument } from '../print-pet';
 import { PetSitePhotoComponent } from '../pet-site-photo.component';
 import { IconComponent } from '../../shared/icon.component';
 import { IndustrialArtComponent } from '../../shared/industrial-art.component';
@@ -61,6 +62,7 @@ interface MeasurementFieldView {
   styleUrls: ['./pet-technician.component.scss', './pet-login.scss'],
 })
 export class PetTechnicianComponent {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   // Se este aparelho tem um autenticador de plataforma disponível (Face
   // ID/Touch ID/Windows Hello/impressão digital) — sem isso, a aba de
   // biometria só ia mostrar um prompt que o navegador nunca conseguiria
@@ -305,19 +307,8 @@ export class PetTechnicianComponent {
     });
   });
 
-  // Isola a impressão em <app-pet-print-document> (ver
-  // pet-print-document.component.ts e body.pet-detail-printing em
-  // styles.scss) — mesmo truque de printAiReport(): sem isolar, a
-  // impressão sairia com a tela de detalhe inteira (cards, ícones), não o
-  // documento tabulado.
   printPet(): void {
-    const cleanup = () => {
-      document.body.classList.remove('pet-detail-printing');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    document.body.classList.add('pet-detail-printing');
-    window.print();
+    void printPetDocument(this.host.nativeElement.querySelector('app-pet-print-document'));
   }
 
   openMeasurement(): void {
