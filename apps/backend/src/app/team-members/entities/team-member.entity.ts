@@ -1,5 +1,7 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
+export type PinSetMethod = 'codigo' | 'excecao';
+
 /**
  * Funcionário cadastrado no registro de trabalhadores autorizados do SESMT
  * (tela "Funcionários" do PET Digital). A matrícula é única só dentro de um
@@ -65,10 +67,24 @@ export class TeamMember {
 
   // Hash bcrypt do PIN de assinatura (crachá + PIN) — nunca a entidade
   // crua sai do controller com este campo preenchido (ver toPublic() em
-  // TeamMembersController). Definido por um técnico/gestor, não pela
-  // própria pessoa (sem login próprio para autoatendimento).
+  // TeamMembersController). Definido com o código enviado ao telefone do
+  // titular (ver TeamMemberPinService).
   @Column({ name: 'pin_hash', type: 'varchar', nullable: true })
   pinHash!: string | null;
+
+  // Trilha da última definição do PIN: quando, qual usuário e se o titular
+  // confirmou por código ou foi uma exceção justificada. Não sai na API.
+  @Column({ name: 'pin_set_at', type: 'timestamptz', nullable: true })
+  pinSetAt!: Date | null;
+
+  @Column({ name: 'pin_set_by', type: 'uuid', nullable: true })
+  pinSetBy!: string | null;
+
+  @Column({ name: 'pin_set_method', type: 'varchar', nullable: true })
+  pinSetMethod!: PinSetMethod | null;
+
+  @Column({ name: 'pin_set_reason', type: 'varchar', nullable: true })
+  pinSetReason!: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt!: Date;

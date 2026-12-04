@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, effect, signal } from '@angular/core';
 import { PetStateService, PortalRole } from './pet-state.service';
 import { PetTechnicianComponent } from './technician/pet-technician.component';
@@ -28,7 +29,7 @@ interface NavItem {
 @Component({
   selector: 'app-pet-shell',
   standalone: true,
-  imports: [
+  imports: [DatePipe, 
     PetTechnicianComponent,
     PetManagerComponent,
     PetTeamComponent,

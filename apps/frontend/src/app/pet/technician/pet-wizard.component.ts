@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import jsQR from 'jsqr';
 import { PetStateService } from '../pet-state.service';
@@ -9,6 +9,7 @@ import {
   ChecklistAnswer,
   GAS_LIMITS,
   GasKey,
+  PLAIN_CHECKLIST,
   PetTeamRole,
   RISK_AREAS,
   RiskAreaId,
@@ -17,9 +18,12 @@ import {
   decodeBadgeQr,
   isGasWithinLimit,
   riskAreaNames,
+  riskAreaNr,
   riskAreaNrs,
+  riskAreaPlain,
 } from '../pet-mock-data';
 import { IconComponent } from '../../shared/icon.component';
+import { NOT_APPLICABLE_KEYS } from '../emission-rules';
 import { resizeSitePhoto } from '../site-photo';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
 
@@ -35,14 +39,29 @@ interface GaugeView {
 interface TeamRoleField {
   id: PetTeamRole;
   label: string;
+  noun: string;
   emptyLabel: string;
 }
 
-const TEAM_ROLE_FIELDS: TeamRoleField[] = [
-  { id: 'equipe', label: 'Técnico', emptyLabel: 'Nenhum técnico adicionado ainda.' },
-  { id: 'vigia', label: 'Vigia', emptyLabel: 'Nenhum vigia identificado ainda.' },
-  { id: 'resgate', label: 'Socorrista', emptyLabel: 'Nenhum socorrista identificado ainda.' },
-];
+function teamRoleFields(confined: boolean): TeamRoleField[] {
+  return [
+    {
+      id: 'equipe',
+      label: confined ? 'Quem vai entrar' : 'Quem vai fazer o serviço',
+      noun: 'executante',
+      emptyLabel: 'Ninguém adicionado ainda.',
+    },
+    {
+      id: 'vigia',
+      label: confined ? 'Quem fica fora vigiando' : 'Quem fica vigiando',
+      noun: 'vigia',
+      emptyLabel: 'Ninguém adicionado ainda.',
+    },
+    { id: 'resgate', label: 'Quem faz o resgate', noun: 'socorrista', emptyLabel: 'Ninguém adicionado ainda.' },
+  ];
+}
+
+const OTHER_LOCATION = '__outro__';
 
 type WizardFieldName =
   | 'descricao'
@@ -175,7 +194,7 @@ export class PetWizardComponent implements OnDestroy {
   readonly selectedAreaNames = computed(() =>
     this.state
       .selectedAreas()
-      .map((id) => RISK_AREAS.find((a) => a.id === id)?.name)
+      .map(riskAreaPlain)
       .join(' + '),
   );
   readonly selectedNrs = computed(() =>
@@ -201,7 +220,7 @@ export class PetWizardComponent implements OnDestroy {
           : 'var(--status-bad)';
       return {
         key,
-        label: limit.label,
+        label: limit.plain,
         unit: limit.unit,
         value: raw,
         color,
@@ -245,8 +264,13 @@ export class PetWizardComponent implements OnDestroy {
   readonly checklistOptions: { value: ChecklistAnswer; label: string }[] = [
     { value: 'sim', label: 'SIM' },
     { value: 'nao', label: 'NÃO' },
-    { value: 'na', label: 'NA' },
+    { value: 'na', label: 'NÃO SE APLICA' },
   ];
+
+  // "NA" só aparece nos itens "quando aplicável".
+  optionsFor(key: string) {
+    return this.checklistOptions.filter((o) => o.value !== 'na' || NOT_APPLICABLE_KEYS.has(key));
+  }
 
   checklistAnswer(key: string): ChecklistAnswer | undefined {
     return this.state.checklistAnswer(key);
@@ -276,6 +300,23 @@ export class PetWizardComponent implements OnDestroy {
   // Nomes dos locais cadastrados pela empresa (ver "Locais" no menu).
   readonly locationOptions = computed(() => this.state.companyLocations().map((l) => l.name));
 
+  // "Outro lugar": local que não está no cadastro, digitado só nesta PET.
+  private readonly otherLocationChosen = signal(false);
+
+  isOtherLocation(): boolean {
+    const local = this.fieldValue('local');
+    return this.otherLocationChosen() || (local !== '' && !this.locationOptions().includes(local));
+  }
+
+  onLocationSelect(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const other = value === OTHER_LOCATION;
+    this.otherLocationChosen.set(other);
+    this.state.setField('local', other ? '' : value);
+  }
+
+  readonly otherLocationValue = OTHER_LOCATION;
+
   readonly badgeStatusLabel = (status: 'ok' | 'prox' | 'venc') =>
     status === 'ok' ? '✓' : status === 'prox' ? '!' : '✕';
   readonly badgeStatusColor = (status: 'ok' | 'prox' | 'venc') =>
@@ -285,7 +326,7 @@ export class PetWizardComponent implements OnDestroy {
         ? 'var(--status-warn)'
         : 'var(--status-bad)';
 
-  readonly teamRoleFields = TEAM_ROLE_FIELDS;
+  readonly teamRoleFields = computed(() => teamRoleFields(this.state.selectedAreas().includes('confinado')));
 
   onEmployeeSearchChange(event: Event): void {
     this.state.setEmployeeSearchQuery((event.target as HTMLInputElement).value);
@@ -404,6 +445,21 @@ export class PetWizardComponent implements OnDestroy {
   // PetStateService.startFromCompanyLocation).
   readonly showLocationPicker = signal(false);
   readonly riskAreaNames = riskAreaNames;
+  readonly riskAreaNr = riskAreaNr;
+  readonly plainChecklist = PLAIN_CHECKLIST;
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Leva até o que falta na etapa e põe o cursor ali. */
+  showMissing(selector: string): void {
+    const found = this.host.nativeElement.querySelector(selector) as HTMLElement | null;
+    if (!found) return;
+    found.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const field = found.matches('input, select, textarea, button')
+      ? found
+      : found.querySelector<HTMLElement>('input, select, textarea, button');
+    field?.focus({ preventScroll: true });
+  }
 
   fieldValue(name: WizardFieldName): string {
     return this.state.fields()[name];

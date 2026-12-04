@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   BadRequestException,
   Body,
@@ -27,6 +28,7 @@ import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { WorkPermit } from './entities/work-permit.entity';
 import { WorkPermitsService } from './work-permits.service';
+import { WorkPermitIdParam } from '../common/url-params';
 
 /**
  * CRUD de PETs (Permissão de Entrada e Trabalho). Exige login de verdade
@@ -48,7 +50,7 @@ export class WorkPermitsController {
 
   @Get(':id')
   async findOne(
-    @Param('id') id: string,
+    @Param('id', WorkPermitIdParam) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
     const permit = await this.workPermitsService.findById(id, scopeFromUser(currentUser));
@@ -58,6 +60,7 @@ export class WorkPermitsController {
     return permit;
   }
 
+  @Can('pet.emitir')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   create(
@@ -72,9 +75,10 @@ export class WorkPermitsController {
     return this.workPermitsService.create(dto, scopeFromUser(currentUser));
   }
 
+  @Can('pet.encerrar')
   @Patch(':id/close')
   close(
-    @Param('id') id: string,
+    @Param('id', WorkPermitIdParam) id: string,
     @Body() dto: CloseWorkPermitDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
@@ -87,9 +91,10 @@ export class WorkPermitsController {
   // Foto do ponto de entrada: corpo binário (image/jpeg|png|webp), lido pelo
   // body parser `raw` configurado em main.ts. Tenant e papel seguem o resto
   // da PET.
+  @Can('pet.medir')
   @Put(':id/photo')
   setPhoto(
-    @Param('id') id: string,
+    @Param('id', WorkPermitIdParam) id: string,
     @Req() req: Request,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
@@ -102,7 +107,7 @@ export class WorkPermitsController {
 
   @Get(':id/photo')
   async getPhoto(
-    @Param('id') id: string,
+    @Param('id', WorkPermitIdParam) id: string,
     @Res({ passthrough: true }) res: Response,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<StreamableFile> {
@@ -111,9 +116,10 @@ export class WorkPermitsController {
     return new StreamableFile(photo.data);
   }
 
+  @Can('pet.medir')
   @Patch(':id/reading')
   addReading(
-    @Param('id') id: string,
+    @Param('id', WorkPermitIdParam) id: string,
     @Body() dto: AddReadingDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
@@ -124,7 +130,7 @@ export class WorkPermitsController {
   // usada pela tela de detalhe.
   @Get(':id/signatures')
   findSignatures(
-    @Param('id') id: string,
+    @Param('id', WorkPermitIdParam) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<PublicSignature[]> {
     return this.workPermitSignaturesService

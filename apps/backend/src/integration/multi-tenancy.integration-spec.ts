@@ -255,7 +255,8 @@ describe('Multi-tenancy (integration)', () => {
         .get('/api/team-members')
         .set('Authorization', `Bearer ${adminAToken}`)
         .expect(200);
-      expect(members.body).toHaveLength(2);
+      // Sem contar a equipe apta que signedOpening() grava para emitir a PET.
+      expect(members.body.filter((m: { company: string }) => m.company !== 'Teste')).toHaveLength(2);
 
       const permits = await request(app.getHttpServer())
         .get('/api/work-permits')
@@ -768,24 +769,40 @@ describe('Multi-tenancy (integration)', () => {
 
     it('hides the employee from a different tenant on every read/write route', async () => {
       await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Authorization', `Bearer ${platformAdminToken}`)
+        .send({
+          name: 'Admin Employees B',
+          email: email('employees-admin-b'),
+          password: 'senha123',
+          role: 'admin',
+          companyGroupId: groupB.id,
+        })
+        .expect(201);
+      const adminBToken = (await login(email('employees-admin-b'))).accessToken;
+
+      await request(app.getHttpServer())
         .get(`/api/employees/${employeeAId}`)
-        .set('Authorization', `Bearer ${userB_Token}`)
+        .set('Authorization', `Bearer ${adminBToken}`)
         .expect(404);
 
       await request(app.getHttpServer())
         .patch(`/api/employees/${employeeAId}`)
-        .set('Authorization', `Bearer ${userB_Token}`)
+        .set('Authorization', `Bearer ${adminBToken}`)
         .send({ name: 'Hackeado' })
-        // Este usuário (perfil 'porteiro') não tem permissão de escrita em
-        // funcionários: o RolesGuard barra com 403 antes de chegar na checagem
-        // de tenant. De qualquer forma, o registro de outro tenant não muda.
-        .expect(403);
+        .expect(404);
 
       const list = await request(app.getHttpServer())
         .get('/api/employees')
-        .set('Authorization', `Bearer ${userB_Token}`)
+        .set('Authorization', `Bearer ${adminBToken}`)
         .expect(200);
       expect(list.body.find((e: { id: string }) => e.id === employeeAId)).toBeUndefined();
+
+      // Porteiro não lista nem consulta a ficha: só valida o crachá.
+      await request(app.getHttpServer())
+        .get('/api/employees')
+        .set('Authorization', `Bearer ${userB_Token}`)
+        .expect(403);
     });
 
     it('treats a QR badge from a different tenant as invalid, without leaking that it exists', async () => {
@@ -1231,6 +1248,38 @@ describe('Segurança (integration)', () => {
     await app.close();
   });
 
+  it('o técnico só define PIN com o código do funcionário; gestor, por exceção justificada', async () => {
+    const group = await createGroup('Grupo PIN');
+    await createUser('pin-gestor', 'gestor', group);
+    await createUser('pin-tecnico', 'tecnico', group);
+    const gestor = await login(email('pin-gestor'));
+    const tecnico = await login(email('pin-tecnico'));
+    const registration = `PIN-${suffix}`;
+    await http()
+      .post('/api/team-members')
+      .set(auth(gestor))
+      .send({ registration, name: 'Executante', role: 'Mecânico', company: 'X', unit: 'Y', documents: {}, phone: '+5545999990042' })
+      .expect(201);
+    const pinUrl = `/api/team-members/${registration}/pin`;
+
+    await http().patch(pinUrl).set(auth(tecnico)).send({ pin: '1234', reason: 'sem celular no momento' }).expect(403);
+    await http().patch(pinUrl).set(auth(gestor)).send({ pin: '1234' }).expect(400);
+
+    const sent = await http().post(`${pinUrl}/code`).set(auth(tecnico)).send({ channel: 'sms' }).expect(200);
+    await http().patch(pinUrl).set(auth(tecnico)).send({ pin: '1234', code: sent.body.devCode }).expect(204);
+
+    const stored = async () =>
+      (await dataSource.query('SELECT pin_set_method, pin_set_reason, pin_set_by, pin_set_at FROM team_members WHERE registration = $1', [registration]))[0];
+    expect(await stored()).toMatchObject({ pin_set_method: 'codigo', pin_set_reason: null });
+    expect((await stored()).pin_set_by).toBeTruthy();
+
+    await http().patch(pinUrl).set(auth(gestor)).send({ pin: '5678', reason: 'Funcionário sem celular' }).expect(204);
+    expect(await stored()).toMatchObject({ pin_set_method: 'excecao', pin_set_reason: 'Funcionário sem celular' });
+
+    const list = await http().get('/api/team-members').set(auth(tecnico)).expect(200);
+    expect(Object.keys(list.body[0]).filter((k) => k.startsWith('pin'))).toEqual([]);
+  });
+
   it('o link público de evacuação só soma as PETs do grupo que acionou', async () => {
     const groupA = await createGroup('EvacA');
     const groupB = await createGroup('EvacB');
@@ -1247,7 +1296,12 @@ describe('Segurança (integration)', () => {
       .expect(201);
 
     const alert = await http().post('/api/evacuation/trigger').set(auth(tokenA)).send({}).expect(200);
-    const status = await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(200);
+    const token = String(alert.body.statusUrl).split('/status/')[1];
+    const status = await http().get(`/api/evacuation/public/${token}`).expect(200);
+    // O id interno do alerta não abre a página pública, e ela não o revela.
+    await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(400);
+    await http().get(`/api/evacuation/public/${'a'.repeat(43)}`).expect(404);
+    expect(status.body.alertId).toBeUndefined();
 
     expect(status.body.summary).toEqual({ openPets: 1, peopleInField: 2, units: 1 });
     await http().get('/api/evacuation/public/nao-e-uuid').expect(400);

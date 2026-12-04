@@ -5,17 +5,19 @@
     <div class="locations__head-row">
       <div class="locations__head-text">
         Cada local já sai com a área de risco e a unidade certas. No
-        assistente "Nova PET", escolher um local cadastrado preenche esses
+        assistente "Nova permissão de trabalho", escolher um local cadastrado preenche esses
         campos sozinho — o técnico ainda pode ajustar à mão depois.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary locations__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar local
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button
+          type="button"
+          class="btn btn-primary locations__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar local
+        </button>
+      }
     </div>
   </div>
 
@@ -88,13 +90,15 @@
       <app-industrial-art class="empty-state__art" scene="clipboard" />
       <div class="empty-state__title">Nenhum local cadastrado</div>
       <div class="empty-state__text">
-        Cadastre os locais mais usados para que o assistente "Nova PET"
+        Cadastre os locais mais usados para que o assistente "Nova permissão de trabalho"
         preencha área de risco, nome e unidade sozinho.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar local
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar local
+        </button>
+      }
     </div>
   }
 </div>
@@ -108,7 +112,7 @@
           Atualize o nome, a unidade ou as áreas de risco do local.
         } @else {
           Esse cadastro passa a aparecer como local pronto no assistente
-          "Nova PET".
+          "Nova permissão de trabalho".
         }
       </div>
 
@@ -183,7 +187,7 @@
       <div class="dialog-title">Excluir local</div>
       <div class="dialog-body">
         Tem certeza que quer excluir <strong>{{ target.name }}</strong>? Ele
-        deixa de aparecer como opção no assistente "Nova PET". Essa ação não
+        deixa de aparecer como opção no assistente "Nova permissão de trabalho". Essa ação não
         pode ser desfeita.
       </div>
       @if (deleteError()) {

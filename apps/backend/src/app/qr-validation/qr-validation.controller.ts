@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -51,13 +52,13 @@ export class QrValidationController {
   }
 
   @Get(':id')
-  get(@Param('id') id: string, @CurrentUser() currentUser: AuthenticatedUser): AttemptResponseDto {
+  get(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() currentUser: AuthenticatedUser): AttemptResponseDto {
     return toResponse(this.qrValidationService.getAttempt(id, requesterFrom(currentUser)));
   }
 
   @Post(':id/detection')
   startDetection(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: StartDetectionDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): AttemptResponseDto {
@@ -68,7 +69,7 @@ export class QrValidationController {
 
   @Post(':id/reads')
   async recordRead(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordReadDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<AttemptResponseDto> {

@@ -12,6 +12,7 @@ import {
   RiskAreaId,
 } from '../pet-mock-data';
 import { WorkPermitSignature } from './work-permit-signatures-api.service';
+import { segment } from '../url-params';
 
 export interface CreateWorkPermitPayload {
   areas: RiskAreaId[];
@@ -66,29 +67,29 @@ export class WorkPermitsApiService {
   }
 
   close(id: string, payload: CloseWorkPermitPayload): Observable<Pet> {
-    return this.http.patch<Pet>(`${this.baseUrl}/${id}/close`, payload);
+    return this.http.patch<Pet>(`${this.baseUrl}/${segment(id)}/close`, payload);
   }
 
   addReading(id: string, gas: GasReading): Observable<Pet> {
-    return this.http.patch<Pet>(`${this.baseUrl}/${id}/reading`, { gas });
+    return this.http.patch<Pet>(`${this.baseUrl}/${segment(id)}/reading`, { gas });
   }
 
   // Foto do ponto de entrada: corpo binário, não JSON. O tipo vem do próprio
   // Blob (o back-end confere pelo conteúdo de qualquer forma).
   uploadPhoto(id: string, photo: Blob): Observable<Pet> {
-    return this.http.put<Pet>(`${this.baseUrl}/${id}/photo`, photo, {
+    return this.http.put<Pet>(`${this.baseUrl}/${segment(id)}/photo`, photo, {
       headers: { 'Content-Type': photo.type || 'image/jpeg' },
     });
   }
 
   // Precisa passar pelo HttpClient (e não por <img src>) para levar o token.
   fetchPhoto(id: string): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/${id}/photo`, { responseType: 'blob' });
+    return this.http.get(`${this.baseUrl}/${segment(id)}/photo`, { responseType: 'blob' });
   }
 
   // Trilha de auditoria — quem assinou, quando, por qual método. Usada na
   // tela de detalhe.
   findSignatures(id: string): Observable<WorkPermitSignature[]> {
-    return this.http.get<WorkPermitSignature[]>(`${this.baseUrl}/${id}/signatures`);
+    return this.http.get<WorkPermitSignature[]>(`${this.baseUrl}/${segment(id)}/signatures`);
   }
 }

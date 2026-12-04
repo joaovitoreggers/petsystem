@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { isSandboxActive } from '../../sandbox/sandbox-flag';
 
 export interface BiometricEnrollment {
   // Guardado só para saber QUAL passkey pedir para "esquecer" depois — o
@@ -8,7 +9,9 @@ export interface BiometricEnrollment {
   userLabel: string;
 }
 
-const STORAGE_KEY = 'pet-digital.biometric-enrollment';
+const STORAGE_KEY = isSandboxActive()
+  ? 'pet-sandbox.biometric-enrollment'
+  : 'pet-digital.biometric-enrollment';
 
 /**
  * Lembra, só para fins de interface (qual aba abrir por padrão, qual

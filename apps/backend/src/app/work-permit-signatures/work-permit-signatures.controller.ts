@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
@@ -14,6 +15,7 @@ import { VerifyCrachaPinSignatureDto } from './dto/verify-cracha-pin-signature.d
 import { VerifyOtpSignatureDto } from './dto/verify-otp-signature.dto';
 import { PublicSignature, toPublicSignature } from './public-signature';
 import { WorkPermitSignaturesService } from './work-permit-signatures.service';
+import { DraftIdParam } from '../common/url-params';
 
 /**
  * Assinatura eletrônica de PET (abertura/encerramento) — os 3 métodos
@@ -25,6 +27,7 @@ import { WorkPermitSignaturesService } from './work-permit-signatures.service';
  * crachá+PIN ou OTP no mesmo aparelho.
  */
 @Controller('work-permit-signatures')
+@Can('pet.assinar')
 @UseGuards(JwtAuthGuard)
 export class WorkPermitSignaturesController {
   constructor(private readonly signaturesService: WorkPermitSignaturesService) {}
@@ -127,7 +130,7 @@ export class WorkPermitSignaturesController {
   // perder o que já foi assinado.
   @Get('draft/:draftId')
   findByDraftId(
-    @Param('draftId') draftId: string,
+    @Param('draftId', DraftIdParam) draftId: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<PublicSignature[]> {
     return this.signaturesService

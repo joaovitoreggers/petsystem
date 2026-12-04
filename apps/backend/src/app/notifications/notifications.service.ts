@@ -38,8 +38,8 @@ export class NotificationsService {
     this.publicAppUrl = configService.get<string>('PUBLIC_APP_URL', 'http://localhost:58080');
   }
 
-  buildStatusLink(alertId: string): string {
-    return `${this.publicAppUrl}/status/${alertId}`;
+  buildStatusLink(token: string): string {
+    return `${this.publicAppUrl}/status/${token}`;
   }
 
   async notifyContacts(contacts: EmergencyContact[], message: string): Promise<ContactDelivery[]> {
@@ -62,6 +62,27 @@ export class NotificationsService {
   ): Promise<DeliveryStatus> {
     const from = channel === 'whatsapp' ? this.whatsappFrom : this.smsFrom;
     return this.sendOne(from, phone, `PET Digital: seu codigo e ${code}. Valido por 5 minutos.`, channel === 'whatsapp');
+  }
+
+  sendPinCode(phone: string, code: string, channel: NotificationChannel): Promise<DeliveryStatus> {
+    return this.sendToMember(
+      phone,
+      `PET Digital: codigo para definir seu PIN de assinatura: ${code}. Informe somente se voce pediu. Valido por 5 minutos.`,
+      channel,
+    );
+  }
+
+  sendPinChangedNotice(phone: string, channel: NotificationChannel = 'sms'): Promise<DeliveryStatus> {
+    return this.sendToMember(
+      phone,
+      'PET Digital: seu PIN de assinatura foi alterado. Se voce nao pediu, avise o SESMT.',
+      channel,
+    );
+  }
+
+  private sendToMember(phone: string, body: string, channel: NotificationChannel): Promise<DeliveryStatus> {
+    const from = channel === 'whatsapp' ? this.whatsappFrom : this.smsFrom;
+    return this.sendOne(from, phone, body, channel === 'whatsapp');
   }
 
   private async sendOne(

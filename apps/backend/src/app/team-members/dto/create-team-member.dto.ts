@@ -1,8 +1,10 @@
 import { IsBoolean, IsObject, IsOptional, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import { REGISTRATION_FORMAT } from '../../common/url-params';
 
 export class CreateTeamMemberDto {
-  @IsString()
-  @MinLength(1)
+  @Matches(REGISTRATION_FORMAT, {
+    message: 'Matrícula: até 40 caracteres, começando por letra ou número (aceita espaço, ponto, _ e -)',
+  })
   registration!: string;
 
   @IsString()

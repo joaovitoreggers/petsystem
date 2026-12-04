@@ -25,10 +25,16 @@ function teamMember(overrides: Partial<TeamMember>): TeamMember {
     documents: { ASO: '2027-03-14' },
     phone: null,
     pinHash: null,
+    pinSetAt: null,
+    pinSetBy: null,
+    pinSetMethod: null,
+    pinSetReason: null,
     createdAt: new Date(),
     ...overrides,
   };
 }
+
+const AUDIT = { userId: 'user-1', method: 'codigo' as const };
 
 describe('TeamMembersService', () => {
   let service: TeamMembersService;
@@ -299,7 +305,7 @@ describe('TeamMembersService', () => {
       repository.findByRegistration.mockResolvedValue(teamMember({}));
       repository.update.mockResolvedValue(teamMember({}));
 
-      await service.setPin('04812', '1234', { role: 'gestor', companyGroupId: GROUP_ID, branchId: null });
+      await service.setPin('04812', '1234', AUDIT, { role: 'gestor', companyGroupId: GROUP_ID, branchId: null });
 
       expect(repository.update).toHaveBeenCalledTimes(1);
       const [id, data] = repository.update.mock.calls[0];
@@ -313,7 +319,7 @@ describe('TeamMembersService', () => {
       repository.findByRegistration.mockResolvedValue(teamMember({ companyGroupId: 'other-group' }));
 
       await expect(
-        service.setPin('04812', '1234', { role: 'gestor', companyGroupId: GROUP_ID, branchId: null }),
+        service.setPin('04812', '1234', AUDIT, { role: 'gestor', companyGroupId: GROUP_ID, branchId: null }),
       ).rejects.toThrow(NotFoundException);
       expect(repository.update).not.toHaveBeenCalled();
     });
@@ -322,7 +328,7 @@ describe('TeamMembersService', () => {
       repository.findByRegistration.mockResolvedValue(null);
 
       await expect(
-        service.setPin('nope', '1234', { role: 'gestor', companyGroupId: GROUP_ID, branchId: null }),
+        service.setPin('nope', '1234', AUDIT, { role: 'gestor', companyGroupId: GROUP_ID, branchId: null }),
       ).rejects.toThrow(NotFoundException);
     });
   });

@@ -20,18 +20,20 @@ export type RiskAreaId = 'confinado' | 'altura' | 'eletrico' | 'maquinas' | 'des
 export interface RiskArea {
   id: RiskAreaId;
   name: string;
+  /** Como a área aparece para quem preenche; `name` é o nome oficial. */
+  plain: string;
   nr: string;
   description: string;
 }
 
 export const RISK_AREAS: RiskArea[] = [
-  { id: 'confinado', name: 'Espaço confinado', nr: 'NR-33', description: 'Silos, moegas, tanques, elevatórias' },
-  { id: 'altura', name: 'Trabalho em altura', nr: 'NR-35', description: 'Acima de 2 m do nível inferior' },
-  { id: 'eletrico', name: 'Serviço elétrico', nr: 'NR-10', description: 'Painéis, CCM, alta tensão' },
-  { id: 'maquinas', name: 'Máquinas e bloqueio', nr: 'NR-12', description: 'Intervenção em equipamento motorizado' },
-  { id: 'descarga', name: 'Descarga de gases/líquidos', nr: 'NR-20', description: 'Caminhão-tanque, produtos inflamáveis' },
-  { id: 'naval', name: 'Indústria naval', nr: 'NR-34', description: 'Construção, reparo ou desmonte de embarcações — docas, estaleiros, tanques' },
-  { id: 'plataforma', name: 'Plataforma de petróleo', nr: 'NR-37', description: 'Operações em plataforma fixa ou flutuante — processo, embarque, offshore' },
+  { id: 'confinado', name: 'Espaço confinado', plain: 'Lugar fechado (silo, tanque, poço)', nr: 'NR-33', description: 'Silos, moegas, tanques, elevatórias' },
+  { id: 'altura', name: 'Trabalho em altura', plain: 'Trabalho no alto (risco de queda)', nr: 'NR-35', description: 'Acima de 2 m do nível inferior' },
+  { id: 'eletrico', name: 'Serviço elétrico', plain: 'Eletricidade', nr: 'NR-10', description: 'Painéis, CCM, alta tensão' },
+  { id: 'maquinas', name: 'Máquinas e bloqueio', plain: 'Máquina que pode ligar', nr: 'NR-12', description: 'Intervenção em equipamento motorizado' },
+  { id: 'descarga', name: 'Descarga de gases/líquidos', plain: 'Descarga de gás ou combustível', nr: 'NR-20', description: 'Caminhão-tanque, produtos inflamáveis' },
+  { id: 'naval', name: 'Indústria naval', plain: 'Navio ou estaleiro', nr: 'NR-34', description: 'Construção, reparo ou desmonte de embarcações — docas, estaleiros, tanques' },
+  { id: 'plataforma', name: 'Plataforma de petróleo', plain: 'Plataforma de petróleo', nr: 'NR-37', description: 'Operações em plataforma fixa ou flutuante — processo, embarque, offshore' },
 ];
 
 export function riskAreaName(id: RiskAreaId): string {
@@ -39,6 +41,9 @@ export function riskAreaName(id: RiskAreaId): string {
 }
 export function riskAreaNr(id: RiskAreaId): string {
   return RISK_AREAS.find((a) => a.id === id)?.nr ?? RISK_AREAS[0].nr;
+}
+export function riskAreaPlain(id: RiskAreaId): string {
+  return RISK_AREAS.find((a) => a.id === id)?.plain ?? RISK_AREAS[0].plain;
 }
 export function riskAreaNames(ids: RiskAreaId[]): string {
   return ids.map(riskAreaName).join(' + ');
@@ -61,6 +66,8 @@ export type GasKey = 'o2' | 'co' | 'h2s' | 'lel';
 
 export interface GasLimit {
   label: string;
+  /** Nome mostrado a quem digita a medição; `label` é a sigla dos registros. */
+  plain: string;
   unit: string;
   min?: number;
   max: number;
@@ -70,10 +77,10 @@ export interface GasLimit {
 }
 
 export const GAS_LIMITS: Record<GasKey, GasLimit> = {
-  o2: { label: 'O₂', unit: '%', min: 19.5, max: 23, limitText: '19,5 – 23,0 %', decimals: 1, scaleMax: 25 },
-  co: { label: 'CO', unit: 'ppm', max: 25, limitText: 'máx. 25 ppm', decimals: 0, scaleMax: 50 },
-  h2s: { label: 'H₂S', unit: 'ppm', max: 8, limitText: 'máx. 8 ppm', decimals: 1, scaleMax: 20 },
-  lel: { label: 'LEL', unit: '%', max: 10, limitText: 'máx. 10 %', decimals: 0, scaleMax: 30 },
+  o2: { label: 'O₂', plain: 'Oxigênio (O₂)', unit: '%', min: 19.5, max: 23, limitText: '19,5 – 23,0 %', decimals: 1, scaleMax: 25 },
+  co: { label: 'CO', plain: 'Gás de fumaça (CO)', unit: 'ppm', max: 25, limitText: 'máx. 25 ppm', decimals: 0, scaleMax: 50 },
+  h2s: { label: 'H₂S', plain: 'Gás de esgoto (H₂S)', unit: 'ppm', max: 8, limitText: 'máx. 8 ppm', decimals: 1, scaleMax: 20 },
+  lel: { label: 'LEL', plain: 'Risco de explosão (LEL)', unit: '%', max: 10, limitText: 'máx. 10 %', decimals: 0, scaleMax: 30 },
 };
 
 export function isGasWithinLimit(key: GasKey, value: number): boolean {
@@ -342,6 +349,15 @@ export function buildChecklistGroups(
   return [epiGroup, ...areaGroups];
 }
 
+// Frases simples para itens do checklist. O texto oficial continua nos
+// registros e na impressão, e fica a um toque na tela. Cada frase precisa da
+// aprovação do SESMT.
+export const PLAIN_CHECKLIST: Readonly<Record<string, string>> = {
+  'confinado:0:1': 'A energia está desligada, com cadeado e etiqueta?',
+  'confinado:0:2': 'O lugar foi limpo e os gases retirados?',
+  'confinado:1:1': 'Todos sabem como será o resgate?',
+};
+
 export const AREA_NOTE: Record<RiskAreaId, string> = {
   confinado: 'Espaço confinado (NR-33): o fluxo inclui medição atmosférica contínua, vigia externo e plano de resgate antes da liberação.',
   altura: 'Trabalho em altura (NR-35): o fluxo exige ancoragem certificada, linha de vida testada e plano de resgate — sem etapa de medição atmosférica.',
@@ -356,10 +372,10 @@ export type WizardStepId = 'metodo' | 'area' | 'atividade' | 'gases' | 'qr' | 'c
 
 export const STEP_NAME: Record<WizardStepId, string> = {
   metodo: 'Como cadastrar',
-  area: 'Área de risco',
+  area: 'Qual é o perigo?',
   atividade: 'Atividade e local',
-  gases: 'Medição atmosférica',
-  qr: 'Crachá e permissão',
+  gases: 'Medir o ar',
+  qr: 'Quem vai trabalhar',
   check: 'Checklist e foto',
   sig: 'Assinaturas',
 };
@@ -408,8 +424,13 @@ export const PET_STATUS: Record<PetStatus, { label: string; fg: string; bg: stri
  * durante um alarme continuava rotulada "em alarme" na lista, no histórico
  * e no relatório, como se ainda houvesse gente exposta na frente.
  */
-export function petStatusView(pet: Pick<Pet, 'alarm' | 'status'>): { label: string; fg: string; bg: string } {
+export function petStatusView(
+  pet: Pick<Pet, 'alarm' | 'status' | 'validUntil'>,
+  now = Date.now(),
+): { label: string; fg: string; bg: string } {
   const showAlarm = pet.alarm && pet.status !== 'fechada';
+  const expired = pet.status !== 'fechada' && !!pet.validUntil && Date.parse(pet.validUntil) <= now;
+  if (expired && !showAlarm) return { ...PET_STATUS.alarme, label: 'VENCIDA' };
   return PET_STATUS[showAlarm ? 'alarme' : pet.status];
 }
 
@@ -504,6 +525,8 @@ export interface Pet {
   // Tipo da foto do ponto de entrada, quando a PET tem uma (a imagem em si
   // vem de GET /work-permits/:id/photo).
   photoMime?: string | null;
+  // Até quando a permissão vale (ISO). Sem prorrogação.
+  validUntil?: string;
 }
 
 export interface DayReading {
@@ -528,6 +551,9 @@ export const DOCUMENT_TYPES: DocumentType[] = [
   { code: 'NR-10', description: 'Segurança em instalações elétricas' },
   { code: 'NR-12', description: 'Máquinas e equipamentos · bloqueio' },
   { code: 'NR-13', description: 'Caldeiras e vasos de pressão' },
+  { code: 'NR-20', description: 'Inflamáveis e combustíveis' },
+  { code: 'NR-34', description: 'Indústria naval' },
+  { code: 'NR-37', description: 'Plataforma de petróleo' },
 ];
 
 // Local cadastrado pela empresa, já com a área de risco padrão — permite
@@ -573,6 +599,10 @@ export interface TeamMember {
   unit: string;
   isThirdParty?: boolean;
   documents: Record<string, string>;
+  /** Tem PIN ou telefone cadastrado, ou seja, consegue assinar como executante. */
+  canSign?: boolean;
+  /** Só vem para porteiro e operador, que não recebem documentos nem telefone. */
+  fit?: boolean;
   // Usado para enviar o código de confirmação por SMS/WhatsApp na
   // assinatura eletrônica de PET. `pinHash` (crachá + PIN) nunca chega ao
   // front-end — ver toPublic() em TeamMembersController no back-end.

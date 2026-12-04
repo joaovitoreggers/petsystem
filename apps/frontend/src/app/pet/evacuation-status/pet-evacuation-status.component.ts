@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { EvacuationApiService, PublicEvacuationStatus } from '../services/evacuation-api.service';
+import { PUBLIC_TOKEN_FORMAT } from '../url-params';
 import { RiskAreaId, riskAreaNames, riskAreaNrs } from '../pet-mock-data';
 
 const POLL_INTERVAL_MS = 20000;
@@ -25,7 +26,7 @@ export class PetEvacuationStatusComponent implements OnInit, OnDestroy {
   readonly status = signal<PublicEvacuationStatus | null>(null);
 
   private pollId: ReturnType<typeof setInterval> | null = null;
-  private alertId = '';
+  private token = '';
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -33,7 +34,9 @@ export class PetEvacuationStatusComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
-    this.alertId = this.route.snapshot.paramMap.get('id') ?? '';
+    // Link malformado nem chega à API.
+    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    this.token = PUBLIC_TOKEN_FORMAT.test(token) ? token : '';
     this.refresh();
     this.pollId = setInterval(() => this.refresh(), POLL_INTERVAL_MS);
   }
@@ -43,13 +46,13 @@ export class PetEvacuationStatusComponent implements OnInit, OnDestroy {
   }
 
   private async refresh(): Promise<void> {
-    if (!this.alertId) {
+    if (!this.token) {
       this.loading.set(false);
       this.notFound.set(true);
       return;
     }
     try {
-      const status = await firstValueFrom(this.evacuationApi.publicStatus(this.alertId));
+      const status = await firstValueFrom(this.evacuationApi.publicStatus(this.token));
       this.status.set(status);
       this.notFound.set(false);
       if (status.resolvedAt && this.pollId !== null) {
