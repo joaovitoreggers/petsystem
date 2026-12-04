@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   BadRequestException,
   Body,
@@ -58,6 +59,7 @@ export class WorkPermitsController {
     return permit;
   }
 
+  @Can('pet.emitir')
   @Post()
   @HttpCode(HttpStatus.CREATED)
   create(
@@ -72,6 +74,7 @@ export class WorkPermitsController {
     return this.workPermitsService.create(dto, scopeFromUser(currentUser));
   }
 
+  @Can('pet.encerrar')
   @Patch(':id/close')
   close(
     @Param('id') id: string,
@@ -87,6 +90,7 @@ export class WorkPermitsController {
   // Foto do ponto de entrada: corpo binário (image/jpeg|png|webp), lido pelo
   // body parser `raw` configurado em main.ts. Tenant e papel seguem o resto
   // da PET.
+  @Can('pet.medir')
   @Put(':id/photo')
   setPhoto(
     @Param('id') id: string,
@@ -111,6 +115,7 @@ export class WorkPermitsController {
     return new StreamableFile(photo.data);
   }
 
+  @Can('pet.medir')
   @Patch(':id/reading')
   addReading(
     @Param('id') id: string,

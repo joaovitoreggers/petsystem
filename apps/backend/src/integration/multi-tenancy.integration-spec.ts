@@ -760,24 +760,40 @@ describe('Multi-tenancy (integration)', () => {
 
     it('hides the employee from a different tenant on every read/write route', async () => {
       await request(app.getHttpServer())
+        .post('/api/users')
+        .set('Authorization', `Bearer ${platformAdminToken}`)
+        .send({
+          name: 'Admin Employees B',
+          email: email('employees-admin-b'),
+          password: 'senha123',
+          role: 'admin',
+          companyGroupId: groupB.id,
+        })
+        .expect(201);
+      const adminBToken = (await login(email('employees-admin-b'))).accessToken;
+
+      await request(app.getHttpServer())
         .get(`/api/employees/${employeeAId}`)
-        .set('Authorization', `Bearer ${userB_Token}`)
+        .set('Authorization', `Bearer ${adminBToken}`)
         .expect(404);
 
       await request(app.getHttpServer())
         .patch(`/api/employees/${employeeAId}`)
-        .set('Authorization', `Bearer ${userB_Token}`)
+        .set('Authorization', `Bearer ${adminBToken}`)
         .send({ name: 'Hackeado' })
-        // Este usuário (perfil 'porteiro') não tem permissão de escrita em
-        // funcionários: o RolesGuard barra com 403 antes de chegar na checagem
-        // de tenant. De qualquer forma, o registro de outro tenant não muda.
-        .expect(403);
+        .expect(404);
 
       const list = await request(app.getHttpServer())
         .get('/api/employees')
-        .set('Authorization', `Bearer ${userB_Token}`)
+        .set('Authorization', `Bearer ${adminBToken}`)
         .expect(200);
       expect(list.body.find((e: { id: string }) => e.id === employeeAId)).toBeUndefined();
+
+      // Porteiro não lista nem consulta a ficha: só valida o crachá.
+      await request(app.getHttpServer())
+        .get('/api/employees')
+        .set('Authorization', `Bearer ${userB_Token}`)
+        .expect(403);
     });
 
     it('treats a QR badge from a different tenant as invalid, without leaking that it exists', async () => {

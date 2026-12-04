@@ -35,9 +35,9 @@ test.beforeAll(async ({ request }) => {
   });
   const headers = { Authorization: `Bearer ${(await login.json()).accessToken}` };
   const users: { id: string; email: string }[] = await (await request.get('/api/users', { headers })).json();
-  const porteiro = users.find((u) => u.email === 'porteiro@petsystem.local');
-  expect(porteiro).toBeTruthy();
-  const phone = await request.patch(`/api/users/${porteiro!.id}`, { headers, data: { phone: '+5545999990001' } });
+  const gestor = users.find((u) => u.email === 'gestor@petsystem.local');
+  expect(gestor).toBeTruthy();
+  const phone = await request.patch(`/api/users/${gestor!.id}`, { headers, data: { phone: '+5545999990001' } });
   expect(phone.ok()).toBeTruthy();
   const pin = await request.patch('/api/team-members/04812/pin', { headers, data: { pin: EXECUTOR_PIN, reason: 'Preparação do teste automatizado' } });
   expect(pin.ok()).toBeTruthy();
@@ -57,7 +57,7 @@ const PNG_1X1 = Buffer.from(
 );
 
 test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ page }) => {
-  await loginAs(page, 'porteiro@petsystem.local');
+  await loginAs(page, 'gestor@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
 
   await page.getByRole('button', { name: 'Nova PET' }).click();
@@ -126,7 +126,7 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
 });
 
 test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura', async ({ page }) => {
-  await loginAs(page, 'porteiro@petsystem.local');
+  await loginAs(page, 'gestor@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
 
   await page.getByRole('button', { name: 'Nova PET' }).click();

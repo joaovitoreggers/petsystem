@@ -11,14 +11,16 @@
         histórico da PET; vencimento em até 30 dias libera com aviso de
         renovação.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary team__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar funcionário
-      </button>
+      @if (state.canEditRoster()) {
+        <button
+          type="button"
+          class="btn btn-primary team__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar funcionário
+        </button>
+      }
     </div>
   </div>
 
@@ -35,6 +37,7 @@
   <div class="team__filters-row">
     <div class="team__filters">
       @for (f of filters; track f) {
+        @if (state.can('funcionario.dados') || f !== 'vencimento próximo') {
         <button
           type="button"
           class="tag team__filter"
@@ -43,6 +46,7 @@
         >
           {{ f }}
         </button>
+        }
       }
     </div>
     <div class="team__legend">
@@ -77,8 +81,12 @@
           <th style="width: 24%">Funcionário</th>
           <th>Vínculo</th>
           <th>Unidade</th>
-          <th style="width: 30%">Normas e vencimentos</th>
-          <th>Próximo vencimento</th>
+          @if (state.can('funcionario.dados')) {
+            <th style="width: 30%">Normas e vencimentos</th>
+          }
+          @if (state.can('funcionario.dados')) {
+            <th>Próximo vencimento</th>
+          }
           <th>Situação</th>
           <th style="width: 60px">Crachá</th>
           @if (state.canSetTeamMemberPin()) {
@@ -110,30 +118,34 @@
             <td data-label="Unidade" class="team__unit">
               {{ row.member.unit }}
             </td>
-            <td data-label="Normas">
-              <div class="team__docs">
-                @for (d of row.documents; track d.code) {
-                  <div class="team__doc">
-                    <span class="team__doc-icon" [style.color]="d.color">{{
-                      d.icon
-                    }}</span>
-                    <span class="team__doc-code mono">{{ d.code }}</span>
-                    <span class="team__doc-date mono">{{ d.dateLabel }}</span>
-                    <span class="team__doc-deadline" [style.color]="d.color">{{
-                      d.deadlineLabel
-                    }}</span>
-                  </div>
-                }
-              </div>
-            </td>
-            <td data-label="Próximo vencimento" class="team__next">
-              {{ row.nextDocLabel }}
-              <span
-                class="team__next-deadline"
-                [style.color]="row.nextDeadlineColor"
-                >{{ row.nextDeadlineLabel }}</span
-              >
-            </td>
+            @if (state.can('funcionario.dados')) {
+              <td data-label="Normas">
+                <div class="team__docs">
+                  @for (d of row.documents; track d.code) {
+                    <div class="team__doc">
+                      <span class="team__doc-icon" [style.color]="d.color">{{
+                        d.icon
+                      }}</span>
+                      <span class="team__doc-code mono">{{ d.code }}</span>
+                      <span class="team__doc-date mono">{{ d.dateLabel }}</span>
+                      <span class="team__doc-deadline" [style.color]="d.color">{{
+                        d.deadlineLabel
+                      }}</span>
+                    </div>
+                  }
+                </div>
+              </td>
+            }
+            @if (state.can('funcionario.dados')) {
+              <td data-label="Próximo vencimento" class="team__next">
+                {{ row.nextDocLabel }}
+                <span
+                  class="team__next-deadline"
+                  [style.color]="row.nextDeadlineColor"
+                  >{{ row.nextDeadlineLabel }}</span
+                >
+              </td>
+            }
             <td data-label="Situação">
               <span
                 class="status-pill"
@@ -199,10 +211,12 @@
         Troque o filtro acima ou cadastre um novo trabalhador para liberar a
         entrada dele em campo.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar funcionário
-      </button>
+      @if (state.canEditRoster()) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar funcionário
+        </button>
+      }
     </div>
   }
 </div>

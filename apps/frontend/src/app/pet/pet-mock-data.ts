@@ -575,6 +575,8 @@ export interface TeamMember {
   unit: string;
   isThirdParty?: boolean;
   documents: Record<string, string>;
+  /** Só vem para porteiro e operador, que não recebem documentos nem telefone. */
+  fit?: boolean;
   // Usado para enviar o código de confirmação por SMS/WhatsApp na
   // assinatura eletrônica de PET. `pinHash` (crachá + PIN) nunca chega ao
   // front-end — ver toPublic() em TeamMembersController no back-end.

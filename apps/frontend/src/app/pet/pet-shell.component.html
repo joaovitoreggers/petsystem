@@ -95,6 +95,19 @@
     </header>
 
     <main class="shell__content">
+      @for (alert of state.openEvacuations(); track alert.alertId) {
+        <div class="callout callout--bad shell__open-alert" role="alert">
+          <span>
+            Alerta de evacuação aberto desde {{ alert.triggeredAt | date: 'dd/MM HH:mm' }}
+            @if (alert.workPermitId) {
+              · {{ alert.workPermitId }}
+            }
+          </span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="state.resolveOpenEvacuation(alert.alertId)">
+            Encerrar alerta
+          </button>
+        </div>
+      }
       @switch (state.role()) {
         @case ('tecnico') {
           <app-pet-technician />
@@ -287,8 +300,11 @@
             class="btn btn-lg evac__btn evac__btn--outline"
             (click)="state.finishEvacuation()"
           >
-            Registrar evacuação concluída
+            {{ state.can('evacuacao.encerrar') ? 'Registrar evacuação concluída' : 'Fechar esta tela' }}
           </button>
+          @if (!state.can('evacuacao.encerrar')) {
+            <p class="evac__note">O encerramento do alerta é registrado por admin, gestor ou técnico.</p>
+          }
         </div>
       </div>
       <div class="evac__bar"></div>

@@ -10,14 +10,16 @@
         checklist do assistente "Nova PET" e bloqueia a emissão igual aos
         itens fixos.
       </div>
-      <button
-        type="button"
-        class="btn btn-primary checklist-items__new"
-        (click)="openModal()"
-      >
-        <app-icon name="plus" [size]="17" />
-        Cadastrar item
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button
+          type="button"
+          class="btn btn-primary checklist-items__new"
+          (click)="openModal()"
+        >
+          <app-icon name="plus" [size]="17" />
+          Cadastrar item
+        </button>
+      }
     </div>
   </div>
 
@@ -86,10 +88,12 @@
         O checklist fixo continua valendo — cadastre aqui só o que sua
         operação verifica além dele para esta norma.
       </div>
-      <button type="button" class="btn btn-secondary" (click)="openModal()">
-        <app-icon name="plus" [size]="17" />
-        Cadastrar item
-      </button>
+      @if (state.can('cadastro.alterar')) {
+        <button type="button" class="btn btn-secondary" (click)="openModal()">
+          <app-icon name="plus" [size]="17" />
+          Cadastrar item
+        </button>
+      }
     </div>
   }
 </div>

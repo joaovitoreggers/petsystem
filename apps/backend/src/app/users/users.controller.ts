@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   Body,
   ConflictException,
@@ -13,9 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -51,17 +50,15 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   // E-mail e telefone de colegas: só quem administra o cadastro.
+  @Can('usuario.gerir')
   @Get()
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   async findAll(@CurrentUser() currentUser: AuthenticatedUser): Promise<UserSummaryDto[]> {
     const users = await this.usersService.findAll(scopeFromUser(currentUser));
     return users.map(toSummary);
   }
 
+  @Can('usuario.gerir')
   @Get(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   async findOne(
     @Param('id') id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
@@ -73,9 +70,8 @@ export class UsersController {
     return toSummary(user);
   }
 
+  @Can('usuario.gerir')
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateUserDto,
@@ -85,21 +81,19 @@ export class UsersController {
     return toSummary(user);
   }
 
+  @Can('usuario.gerir')
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<UserSummaryDto> {
-    const user = await this.usersService.update(id, dto, scopeFromUser(currentUser));
+    const user = await this.usersService.update(id, dto, scopeFromUser(currentUser), currentUser.id);
     return toSummary(user);
   }
 
+  @Can('usuario.gerir')
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
     @Param('id') id: string,

@@ -132,6 +132,15 @@ export class SandboxBackend {
     return me;
   }
 
+  // Mesma regra do back-end para a gestão de usuários.
+  private assertCanManage(me: SandboxUser, targetRole: string, isSelf = false): void {
+    if (rank(targetRole) > rank(me.role)) fail(403, 'Você não pode gerenciar um usuário com papel superior ao seu');
+    const mayManagePeers = me.role === 'admin' || me.role === 'platform-admin';
+    if (rank(targetRole) === rank(me.role) && !mayManagePeers && !isSelf) {
+      fail(403, 'Só um papel acima do seu pode gerenciar um usuário com o mesmo papel');
+    }
+  }
+
   private route(method: string, resource: string, rest: string[], body: Body): SandboxResult {
     switch (resource) {
       case 'auth':
@@ -224,7 +233,7 @@ export class SandboxBackend {
     this.requireRole('admin', 'gestor');
     if (method === 'POST') {
       const role = String(body['role'] ?? '');
-      if (rank(role) > rank(me.role)) fail(403, 'Você não pode gerenciar um usuário com papel superior ao seu');
+      this.assertCanManage(me, role);
       if (this.data.users.some((u) => u.email.toLowerCase() === String(body['email']).toLowerCase())) {
         fail(409, 'Este email já está em uso');
       }
@@ -247,12 +256,10 @@ export class SandboxBackend {
 
     const current = this.data.users.find((u) => u.id === id && visible(u));
     if (!current) return fail(404, 'Usuário não encontrado');
-    if (rank(current.role) > rank(me.role)) fail(403, 'Você não pode gerenciar um usuário com papel superior ao seu');
+    this.assertCanManage(me, current.role, current.id === me.id);
 
     if (method === 'PATCH') {
-      if (body['role'] !== undefined && rank(body['role']) > rank(me.role)) {
-        fail(403, 'Você não pode gerenciar um usuário com papel superior ao seu');
-      }
+      if (body['role'] !== undefined) this.assertCanManage(me, String(body['role']), current.id === me.id);
       if (
         body['email'] !== undefined &&
         this.data.users.some((u) => u.id !== id && u.email.toLowerCase() === String(body['email']).toLowerCase())
@@ -360,8 +367,22 @@ export class SandboxBackend {
       const { pin: _pin, ...pub } = m;
       return pub;
     };
-    if (method === 'GET') return ok(this.data.teamMembers.map(strip));
+    if (method === 'GET') {
+      if (['admin', 'gestor', 'tecnico', 'platform-admin'].includes(this.me().role)) {
+        return ok(this.data.teamMembers.map(strip));
+      }
+      const today = new Date().toLocaleDateString('en-CA');
+      return ok(
+        this.data.teamMembers.map((m) => ({
+          ...strip(m),
+          fit: Object.values(m.documents ?? {}).every((date) => !date || String(date) >= today),
+          phone: null,
+          documents: {},
+        })),
+      );
+    }
     if (method === 'POST' && !registration) {
+      this.requireRole('admin', 'gestor');
       if (this.data.teamMembers.some((m) => m.registration === body['registration'])) {
         fail(409, 'Já existe um funcionário cadastrado com essa matrícula');
       }
@@ -522,6 +543,7 @@ export class SandboxBackend {
     label: string,
   ): SandboxResult {
     this.me();
+    if (method !== 'GET') this.requireRole('admin', 'gestor');
     const list = this.data[key] as { id: string }[];
     const id = rest[0];
     if (method === 'GET') return ok(list);
@@ -565,6 +587,7 @@ export class SandboxBackend {
   }
 
   private workPermits(method: string, rest: string[], body: Body): SandboxResult {
+    if (method !== 'GET') this.requireRole('admin', 'gestor', 'tecnico');
     this.me();
     const [id, sub] = rest;
     if (method === 'GET' && !id) {
@@ -691,6 +714,7 @@ export class SandboxBackend {
   private pendingBiometric = new Map<string, Body>();
 
   private signatures(method: string, rest: string[], body: Body): SandboxResult {
+    this.requireRole('admin', 'gestor', 'tecnico');
     const me = this.me();
     const [kind, action] = rest;
 
@@ -753,6 +777,15 @@ export class SandboxBackend {
   private evacuation(method: string, rest: string[], body: Body): SandboxResult {
     if (method === 'GET' && rest[0] === 'public') return this.publicStatus(rest[1]);
     this.me();
+    if (method === 'GET' && rest[0] === 'active') {
+      this.requireRole('admin', 'gestor', 'tecnico');
+      return ok(
+        this.data.alerts
+          .filter((a) => !a.resolvedAt)
+          .map((a) => ({ alertId: a.id, triggeredAt: a.triggeredAt, workPermitId: a.workPermitId })),
+      );
+    }
+    if (method === 'POST' && rest[1] === 'resolve') this.requireRole('admin', 'gestor', 'tecnico');
     if (method === 'POST' && rest[0] === 'trigger') {
       const alert = {
         id: newId(),
@@ -814,7 +847,7 @@ export class SandboxBackend {
 
   // ── análise de causas (no lugar da IA) ────────────────────────────────
   private petAnalysis(): SandboxResult {
-    this.me();
+    this.requireRole('admin', 'gestor');
     const permits = this.data.pets;
     const byArea = AREA_INFO.map((info) => {
       const list = permits.filter((p) => p.areas.includes(info.id as never));

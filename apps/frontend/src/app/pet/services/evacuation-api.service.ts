@@ -42,6 +42,12 @@ export interface PublicEvacuationStatus {
   summary: PublicOpenPetsSummary | null;
 }
 
+export interface ActiveEvacuation {
+  alertId: string;
+  triggeredAt: string;
+  workPermitId: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class EvacuationApiService {
   private readonly baseUrl = `${environment.apiUrl}/evacuation`;
@@ -52,6 +58,10 @@ export class EvacuationApiService {
     return this.http.post<TriggerEvacuationResult>(`${this.baseUrl}/trigger`, {
       workPermitId: workPermitId ?? undefined,
     });
+  }
+
+  active(): Observable<ActiveEvacuation[]> {
+    return this.http.get<ActiveEvacuation[]>(`${this.baseUrl}/active`);
   }
 
   resolve(alertId: string): Observable<void> {

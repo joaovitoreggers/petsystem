@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import {
   Body,
   Controller,
@@ -11,9 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
 import { ChecklistItemsService } from './checklist-items.service';
@@ -38,9 +37,8 @@ export class ChecklistItemsController {
     return this.checklistItemsService.findAll(scopeFromUser(currentUser));
   }
 
+  @Can('cadastro.alterar')
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor', 'tecnico')
   @HttpCode(HttpStatus.CREATED)
   create(
     @Body() dto: CreateChecklistItemDto,
@@ -49,9 +47,8 @@ export class ChecklistItemsController {
     return this.checklistItemsService.create(dto, scopeFromUser(currentUser));
   }
 
+  @Can('cadastro.alterar')
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   update(
     @Param('id') id: string,
     @Body() dto: UpdateChecklistItemDto,
@@ -60,9 +57,8 @@ export class ChecklistItemsController {
     return this.checklistItemsService.update(id, dto, scopeFromUser(currentUser));
   }
 
+  @Can('cadastro.alterar')
   @Delete(':id')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
     @Param('id') id: string,

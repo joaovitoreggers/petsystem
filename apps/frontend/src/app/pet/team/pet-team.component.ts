@@ -168,14 +168,17 @@ export class PetTeamComponent {
       })
       .sort((a, b) => a.days - b.days);
 
-    const status: BadgeItemStatus = documents.some((d) => d.status === 'venc')
+    // Perfil sem acesso aos documentos recebe do servidor só apto / não apto.
+    const status: BadgeItemStatus = member.fit === false || documents.some((d) => d.status === 'venc')
       ? 'venc'
       : documents.some((d) => d.status === 'prox')
         ? 'prox'
         : 'ok';
     const next = documents[0];
     const situationLabel =
-      status === 'venc'
+      member.fit === false
+        ? 'não apto'
+        : status === 'venc'
         ? 'acesso crítico'
         : status === 'prox'
           ? 'renovação próxima'
@@ -232,6 +235,13 @@ export class PetTeamComponent {
 
   readonly kpis = computed(() => {
     const s = this.stats();
+    if (!this.state.can('funcionario.dados')) {
+      return [
+        { label: 'Cadastrados', value: String(s.total), note: `${s.thirdParty} de empresas terceiras`, color: 'var(--color-text)' },
+        { label: 'Aptos', value: String(s.ok), note: 'sem documento vencido', color: 'var(--color-text)' },
+        { label: 'Não aptos', value: String(s.venc), note: 'procure o SESMT', color: 'var(--status-bad)' },
+      ];
+    }
     return [
       {
         label: 'Cadastrados',

@@ -1,3 +1,4 @@
+import { Can } from '../auth/permissions';
 import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
@@ -25,6 +26,7 @@ import { WorkPermitSignaturesService } from './work-permit-signatures.service';
  * crachá+PIN ou OTP no mesmo aparelho.
  */
 @Controller('work-permit-signatures')
+@Can('pet.assinar')
 @UseGuards(JwtAuthGuard)
 export class WorkPermitSignaturesController {
   constructor(private readonly signaturesService: WorkPermitSignaturesService) {}
