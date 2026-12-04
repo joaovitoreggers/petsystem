@@ -774,12 +774,58 @@ describe('PetStateService — modo guiado', () => {
     expect(state.guidedPage()).toBe(3);
   });
 
+  it('mostra os perigos de uma área por tela e só avança com a medida confirmada', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('riscos'));
+    expect(state.guidedPageList().map((p) => p.kind)).toEqual(['cuidados']);
+    expect(state.guidedProblem()?.text).toContain('Marque');
+
+    state.toggleHazard('confinado:ar');
+    expect(state.guidedProblem()?.text).toContain('Confirme');
+    state.updateHazard('confinado:ar', { confirmed: true });
+    expect(state.guidedProblem()).toBeNull();
+    expect(state.openingContentSnapshot()['hazards']).toHaveLength(1);
+  });
+
+  it('pede o motivo quando o oxigênio se afasta de 20,9%', () => {
+    const state = onGases();
+    state.setGasInput('o2', '20.2');
+    expect(state.guidedProblem()?.text).toContain('motivo');
+    state.o2Cause.set('Ar úmido, ventilação ligada');
+    expect(state.guidedProblem()).toBeNull();
+    expect(state.openingContentSnapshot()['o2Cause']).toBe('Ar úmido, ventilação ligada');
+
+    state.setGasInput('o2', '20.9');
+    expect(state.openingContentSnapshot()['o2Cause']).toBeNull();
+  });
+
+  it('em espaço confinado o vigia também assina', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.stepIndex.set(state.steps().indexOf('sig'));
+    expect(state.guidedPageList()).toHaveLength(3);
+    state.setTechnicianSigned(true);
+    state.setExecutorSigned(true);
+    expect(state.advanceProblem()?.text).toContain('vigiando');
+    state.watchSigned.set(true);
+    expect(state.advanceProblem()).toBeNull();
+  });
+
+  it('sem capacitação de supervisor não passa das assinaturas em espaço confinado', () => {
+    const state = guided();
+    state.selectCompanyLocation(location);
+    state.emitterStatus.set({ supervisor: false, validUntil: null, problem: 'NR-33 Supervisor vencido' });
+    state.stepIndex.set(state.steps().indexOf('sig'));
+    expect(state.guidedProblem()?.text).toContain('Supervisor');
+  });
+
   it('guarda a escolha do modo no aparelho', () => {
     guided();
     expect(createState(login).state.guided()).toBe(true);
   });
 
-  it('retoma o rascunho sem medição nem checklist, parando na medição do ar', async () => {
+  it('retoma o rascunho sem perigos, medição nem checklist, parando nos perigos', async () => {
     const state = guided();
     state.teamMembers.set([{ name: 'Jonas', registration: '1', role: 'r', company: 'X', unit: 'u', documents: FIT }]);
     state.selectCompanyLocation(location);
@@ -794,7 +840,8 @@ describe('PetStateService — modo guiado', () => {
     expect(JSON.stringify(state.draft())).not.toContain('20.9');
 
     await state.resumeDraft();
-    expect(state.currentStep()).toBe('gases');
+    expect(state.currentStep()).toBe('riscos');
+    expect(state.hazards()).toEqual([]);
     expect(state.fields().descricao).toBe('Limpar');
     expect(state.authorizedTeam().map((b) => b.registration)).toEqual(['1']);
     expect(state.gasInputs().o2).toBe('');

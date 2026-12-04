@@ -32,6 +32,19 @@ export const NOT_APPLICABLE_KEYS: ReadonlySet<string> = new Set(['confinado:0:1'
 
 const GAS_AREAS = new Set(['confinado', 'naval', 'plataforma']);
 
+/** Documento que habilita quem libera uma entrada em espaço confinado (NR-33). */
+export const SUPERVISOR_DOCUMENT = 'NR-33 Supervisor';
+
+// NR-33 33.5.15.2: a referência do oxigênio é 20,9%; fora dela só se entra com
+// causa conhecida e controlada. A folga cobre a oscilação do medidor.
+export const O2_REFERENCE = 20.9;
+export const O2_TOLERANCE = 0.2;
+
+export function needsO2Cause(o2: number): boolean {
+  // Em centésimos, para 21,1 - 20,9 não virar 0,20000000000000284.
+  return Math.abs(Math.round(o2 * 100) - Math.round(O2_REFERENCE * 100)) > Math.round(O2_TOLERANCE * 100);
+}
+
 export const DEFAULT_VALIDITY_MINUTES = 8 * 60;
 export const MAX_VALIDITY_MINUTES = 12 * 60;
 
@@ -47,17 +60,22 @@ export function documentProblems(
   areas: string[],
   now = new Date(),
 ): string[] {
+  return requiredDocuments(areas).flatMap((code) => {
+    const date = documents?.[code];
+    if (!date) return [`${code} não cadastrado`];
+    return isPastDate(date, now) ? [`${code} vencido`] : [];
+  });
+}
+
+/** Validade já passada; o que vence hoje ainda vale. */
+export function isPastDate(date: string, now = new Date()): boolean {
   const today = new Intl.DateTimeFormat('en-CA', {
     timeZone: timeZone(),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
   }).format(now);
-  return requiredDocuments(areas).flatMap((code) => {
-    const date = documents?.[code];
-    if (!date) return [`${code} não cadastrado`];
-    return String(date).slice(0, 10) < today ? [`${code} vencido`] : [];
-  });
+  return String(date).slice(0, 10) < today;
 }
 
 export function requiresGas(areas: string[]): boolean {

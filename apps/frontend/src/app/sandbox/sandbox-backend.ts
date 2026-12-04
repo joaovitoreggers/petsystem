@@ -1,5 +1,14 @@
-import { checklistProblem, computeValidUntil, documentProblems, isExpired, teamCompositionProblem } from '../pet/emission-rules';
-import { buildChecklistGroups, GasKey, GasReading, Pet } from '../pet/pet-mock-data';
+import {
+  SUPERVISOR_DOCUMENT,
+  checklistProblem,
+  computeValidUntil,
+  documentProblems,
+  isExpired,
+  needsO2Cause,
+  teamCompositionProblem,
+} from '../pet/emission-rules';
+import { HAZARD_CATALOG, customHazardId } from '../pet/hazards';
+import { buildChecklistGroups, GasKey, GasReading, Pet, PetHazard, RiskAreaId, requiresGasMonitoring } from '../pet/pet-mock-data';
 import { WorkPermitSignature } from '../pet/services/work-permit-signatures-api.service';
 import { REGISTRATION_FORMAT } from '../pet/url-params';
 import { SANDBOX_BASE } from './sandbox-flag';
@@ -107,6 +116,30 @@ const PIN_LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const LINK_TTL_AFTER_RESOLVED_MS = 24 * 60 * 60 * 1000;
 const LINK_TTL_UNRESOLVED_MS = 7 * 24 * 60 * 60 * 1000;
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Mesma regra do back-end (work-permits/hazards.ts).
+function hazardProblem(areas: RiskAreaId[], hazards: PetHazard[] | undefined): string | null {
+  const list = hazards ?? [];
+  if (new Set(list.map((h) => h.id)).size !== list.length) return 'Perigo repetido';
+  for (const item of list) {
+    const area = item.id.split(':')[0] as RiskAreaId;
+    if (!areas.includes(area)) return 'Perigo de uma área que não está na PET';
+    if (item.id === customHazardId(area)) {
+      if (!item.hazard.trim() || !item.control.trim()) return 'Descreva o perigo e a medida de controle';
+      continue;
+    }
+    const known = HAZARD_CATALOG[area].find((h) => h.id === item.id);
+    if (!known || known.hazard !== item.hazard || known.control !== item.control) return 'Perigo fora do catálogo';
+  }
+  return areas.some((area) => !list.some((h) => h.id.startsWith(`${area}:`)))
+    ? 'Informe os perigos e as medidas de controle de cada área marcada'
+    : null;
+}
 
 function copy<T>(value: T): T {
   return value === undefined || value === null ? value : (JSON.parse(JSON.stringify(value)) as T);
@@ -218,6 +251,9 @@ export class SandboxBackend {
         return this.signatures(method, rest, body);
       case 'evacuation':
         return this.evacuation(method, rest, body);
+      case 'watch':
+        if (rest[1] === 'alarm') return this.watchAlarm(method, rest[0]);
+        return method === 'GET' && !rest[1] ? this.watchView(rest[0]) : fail(404, 'Rota não encontrada');
       case 'pet-analysis':
         return this.petAnalysis();
       default:
@@ -300,6 +336,7 @@ export class SandboxBackend {
         phone: body['phone'] ?? null,
         companyGroupId,
         branchId,
+        teamMemberRegistration: this.freeRegistration(body['teamMemberRegistration'], companyGroupId, null),
       };
       this.data.users.push(created);
       return ok(this.publicUser(created), 201);
@@ -317,6 +354,9 @@ export class SandboxBackend {
       ) {
         fail(409, 'Este email já está em uso');
       }
+      if (body['teamMemberRegistration'] !== undefined) {
+        current.teamMemberRegistration = this.freeRegistration(body['teamMemberRegistration'], current.companyGroupId, current.id);
+      }
       for (const key of ['name', 'email', 'role', 'phone', 'branchId'] as const) {
         if (body[key] !== undefined) (current as unknown as Body)[key] = body[key];
       }
@@ -333,6 +373,20 @@ export class SandboxBackend {
       return noContent();
     }
     return fail(404, 'Rota não encontrada');
+  }
+
+  // Um cadastro de funcionário é de uma pessoa só, como na API.
+  private freeRegistration(value: unknown, companyGroupId: string | null, userId: string | null): string | null {
+    const registration = typeof value === 'string' && value ? value : null;
+    if (
+      registration &&
+      this.data.users.some(
+        (u) => u.id !== userId && u.companyGroupId === companyGroupId && u.teamMemberRegistration === registration,
+      )
+    ) {
+      fail(409, 'Este cadastro de funcionário já está ligado a outro usuário');
+    }
+    return registration;
   }
 
   // ── grupos e filiais ──────────────────────────────────────────────────
@@ -669,10 +723,12 @@ export class SandboxBackend {
       (s) => s.draftId === draftId && s.lifecycleEvent === 'abertura' && !s.workPermitId,
     );
     const content = openingContent(body);
-    const [emitente, executante] = (
+    const confined = (body['areas'] ?? []).includes('confinado');
+    const [emitente, executante, watch] = (
       [
         ['emitente', 'técnico emitente'],
         ['executante', 'executante responsável'],
+        ...(confined ? ([['vigia', 'vigia']] as const) : []),
       ] as const
     ).map(([role, label]) => {
       const signature = signatures.find((s) => s.petRole === role);
@@ -685,6 +741,13 @@ export class SandboxBackend {
     const team: NonNullable<Pet['team']> = body['team'] ?? [];
     if (!team.some((m) => m.petRole === 'equipe' && m.registration === executante.signerRegistration)) {
       fail(400, 'Quem assina como executante precisa estar entre os executantes da PET');
+    }
+    if (confined) {
+      if (!team.some((m) => m.petRole === 'vigia' && m.registration === watch.signerRegistration)) {
+        fail(400, 'Quem assina como vigia precisa ser um vigia desta PET');
+      }
+      const problem = this.supervisorStatus(me).problem;
+      if (problem) fail(400, problem);
     }
 
     const petId = this.nextPetId();
@@ -719,6 +782,8 @@ export class SandboxBackend {
       checklist: body['checklist'],
       fireWatchRounds: body['fireWatchRounds'],
       validUntil: validUntil!.toISOString(),
+      hazards: body['hazards'] ?? [],
+      o2Cause: body['o2Cause'] ?? null,
     };
     this.data.pets.push(pet);
     return ok(pet, 201);
@@ -740,8 +805,79 @@ export class SandboxBackend {
       const problems = documentProblems(member!.documents, areas);
       if (problems.length > 0) fail(400, `Entrada bloqueada. ${person.name}: ${problems.join(', ')}`);
     }
+    const hazards = hazardProblem(areas, body['hazards']);
+    if (hazards) fail(400, hazards);
+    if (body['gas'] && requiresGasMonitoring(areas)) this.assertO2Cause((body['gas'] as GasReading).o2, body['o2Cause']);
     const checklist = checklistProblem(buildChecklistGroups(areas, this.data.checklistItems), body['checklist']);
     if (checklist) fail(400, checklist);
+  }
+
+  private assertO2Cause(o2: number, cause: unknown): void {
+    if (needsO2Cause(o2) && !String(cause ?? '').trim()) {
+      fail(400, 'Oxigênio diferente de 20,9%: informe a causa conhecida e controlada (NR-33)');
+    }
+  }
+
+  private supervisorStatus(me: SandboxUser) {
+    const refuse = (problem: string) => ({ supervisor: false, validUntil: null, problem });
+    const member = this.data.teamMembers.find((m) => m.registration === me.teamMemberRegistration);
+    if (!member) {
+      return refuse(`Para liberar espaço confinado, ligue o usuário ao cadastro de funcionário com "${SUPERVISOR_DOCUMENT}"`);
+    }
+    const date = member.documents?.[SUPERVISOR_DOCUMENT];
+    if (!date || String(date).slice(0, 10) < today()) {
+      return refuse(`${member.name}: "${SUPERVISOR_DOCUMENT}" ${date ? 'vencido' : 'não cadastrado'}`);
+    }
+    return { supervisor: true, validUntil: String(date).slice(0, 10), problem: null };
+  }
+
+  // Link do vigia: público, só de leitura, vale enquanto a PET vale.
+  private watchedPet(token: string) {
+    const petId = Object.entries(this.data.watchTokens ?? {}).find(([, value]) => value === token)?.[0];
+    const pet = this.data.pets.find((p) => p.id === petId);
+    if (!pet || pet.status === 'fechada' || isExpired(pet)) return fail(404, 'Este link não vale mais');
+    return pet;
+  }
+
+  // Alarme do vigia: um em aberto por PET; no sandbox nada é enviado.
+  private watchAlarm(method: string, token: string): SandboxResult {
+    const pet = this.watchedPet(token);
+    const open = () => this.data.alerts.filter((a) => !a.resolvedAt);
+    if (method === 'POST' && !open().some((a) => a.workPermitId === pet.id)) {
+      this.data.alerts.push({
+        id: newId(),
+        publicToken: publicToken(),
+        workPermitId: pet.id,
+        triggeredAt: new Date().toISOString(),
+        resolvedAt: null,
+      });
+    } else if (method !== 'GET' && method !== 'POST') {
+      return fail(404, 'Rota não encontrada');
+    }
+    const own = open().find((a) => a.workPermitId === pet.id);
+    return ok({
+      active: !!own,
+      triggeredAt: own?.triggeredAt ?? null,
+      brigadeNotified: false,
+      generalSince: open().find((a) => !a.workPermitId)?.triggeredAt ?? null,
+    });
+  }
+
+  private watchView(token: string): SandboxResult {
+    const pet = this.watchedPet(token);
+    return ok({
+      id: pet.id,
+      location: pet.location,
+      unit: pet.unit,
+      areas: pet.areas,
+      status: pet.status,
+      validUntil: pet.validUntil ?? null,
+      technician: pet.technician,
+      alarm: !!pet.alarm,
+      readings: (pet.readings ?? []).slice(-10),
+      team: (pet.team ?? []).map((m) => ({ name: m.name, petRole: m.petRole })),
+      hazards: pet.hazards ?? [],
+    });
   }
 
   private workPermits(method: string, rest: string[], body: Body): SandboxResult {
@@ -752,7 +888,8 @@ export class SandboxBackend {
       const sorted = [...this.data.pets].sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
       return ok(sorted);
     }
-    if (method === 'POST') return this.issuePet(body);
+    if (method === 'GET' && id === 'emitter-status') return ok(this.supervisorStatus(this.me()));
+    if (method === 'POST' && !id) return this.issuePet(body);
 
     const pet = this.data.pets.find((p) => p.id === id);
     if (!pet) return fail(404, 'PET não encontrada');
@@ -771,6 +908,12 @@ export class SandboxBackend {
         pet.photoMime = mime;
         return ok(pet);
       }
+    }
+    if (method === 'POST' && sub === 'watch-link') {
+      if (pet.status === 'fechada' || isExpired(pet)) fail(409, 'A PET não está em vigor: não há o que o vigia acompanhar');
+      const token = publicToken();
+      (this.data.watchTokens ??= {})[pet.id] = token;
+      return ok({ token, validUntil: pet.validUntil ?? null }, 201);
     }
     if (method === 'GET' && sub === 'signatures') {
       return ok(this.data.signatures.filter((s) => s.workPermitId === pet.id).map(publicSignature));
@@ -801,8 +944,11 @@ export class SandboxBackend {
       if (isExpired(pet)) fail(409, 'A PET venceu: encerre-a e emita uma nova');
       const gas = body['gas'] as GasReading;
       const time = hhmm();
-      const text = readingText(gas);
       const violations = gasViolations(gas, time);
+      const cause = String(body['o2Cause'] ?? '').trim();
+      if (violations.length === 0 && requiresGasMonitoring(pet.areas)) this.assertO2Cause(gas.o2, cause);
+      const text = readingText(gas) + (cause ? ` · causa do O₂: ${cause}` : '');
+      pet.o2Cause = cause || null;
       pet.gas = gas;
       pet.readings = [...(pet.readings ?? []), { time, text }];
       pet.atmosphereAlerts = [...violations, ...(pet.atmosphereAlerts ?? [])];
@@ -839,7 +985,7 @@ export class SandboxBackend {
   private signatureRequest(body: Body) {
     const petRole = body['petRole'] as WorkPermitSignature['petRole'];
     const lifecycleEvent = body['lifecycleEvent'] as WorkPermitSignature['lifecycleEvent'];
-    if (!['emitente', 'executante', 'encerrante'].includes(petRole) || !['abertura', 'encerramento'].includes(lifecycleEvent)) {
+    if (!['emitente', 'executante', 'vigia', 'encerrante'].includes(petRole) || !['abertura', 'encerramento'].includes(lifecycleEvent)) {
       fail(400, 'Informe o papel e a etapa da assinatura');
     }
     if ((petRole === 'encerrante') !== (lifecycleEvent === 'encerramento')) {
@@ -906,7 +1052,7 @@ export class SandboxBackend {
       return ok(this.addSignature(pending, 'biometria', body['geolocation']), 201);
     }
     if (kind === 'cracha-pin' && action === 'verify') {
-      if (body['petRole'] !== 'executante') fail(400, 'Crachá + PIN só assina como executante');
+      if (!['executante', 'vigia'].includes(body['petRole'])) fail(400, 'Crachá + PIN só assina como executante ou vigia');
       const request = this.signatureRequest(body);
       const member = this.teamMemberSigner(body['registration'], 'Funcionário não encontrado para este crachá');
       if (!member.pin) {
@@ -925,7 +1071,7 @@ export class SandboxBackend {
     if (kind === 'otp' && action === 'send') {
       const request = this.signatureRequest(body);
       let signer: { name: string; phone: string | null; registration: string | null };
-      if (request.petRole === 'executante') {
+      if (request.petRole === 'executante' || request.petRole === 'vigia') {
         if (!body['registration']) fail(400, 'Informe a matrícula do funcionário que está assinando');
         const member = this.teamMemberSigner(body['registration'], 'Funcionário não encontrado para esta matrícula');
         signer = { name: member.name, phone: member.phone ?? null, registration: member.registration };

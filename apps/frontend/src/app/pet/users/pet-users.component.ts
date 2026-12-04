@@ -1,6 +1,8 @@
 import { Component, OnInit, computed, effect, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PetStateService } from '../pet-state.service';
+import { SUPERVISOR_DOCUMENT } from '../emission-rules';
+import { dateToBr } from '../pet-mock-data';
 import {
   CreateUserPayload,
   SystemUser,
@@ -87,6 +89,16 @@ export class PetUsersComponent implements OnInit {
   readonly formPhone = signal('');
   // '' = sem filial (enxerga todas as filiais do grupo).
   readonly formBranchId = signal('');
+  // Matrícula do cadastro de funcionário desta pessoa ('' = sem vínculo).
+  readonly formRegistration = signal('');
+  readonly supervisorNote = computed(() => {
+    const member = this.state.teamMembers().find((m) => m.registration === this.formRegistration());
+    if (!member) return 'Sem vínculo, esta conta não libera PET de espaço confinado.';
+    const date = member.documents?.[SUPERVISOR_DOCUMENT];
+    return date
+      ? `${SUPERVISOR_DOCUMENT} válido até ${dateToBr(String(date).slice(0, 10))}.`
+      : `Falta o documento "${SUPERVISOR_DOCUMENT}" no cadastro deste funcionário.`;
+  });
   // Só usado quando quem está logado é platform-admin (sem grupo próprio) —
   // admin/gestor sempre cadastram dentro do próprio grupo, sem escolher.
   readonly formCompanyGroupId = signal('');
@@ -212,6 +224,7 @@ export class PetUsersComponent implements OnInit {
     this.formRole.set('tecnico');
     this.formPhone.set('');
     this.formBranchId.set('');
+    this.formRegistration.set('');
     this.formCompanyGroupId.set('');
     this.modalOpen.set(true);
   }
@@ -226,6 +239,7 @@ export class PetUsersComponent implements OnInit {
     this.formRole.set(user.role);
     this.formPhone.set(user.phone ?? '');
     this.formBranchId.set(user.branchId ?? '');
+    this.formRegistration.set(user.teamMemberRegistration ?? '');
     this.formCompanyGroupId.set(user.companyGroupId ?? '');
     this.modalOpen.set(true);
   }
@@ -253,6 +267,7 @@ export class PetUsersComponent implements OnInit {
           // Sempre explícito na edição: '' precisa virar `null` (limpar a
           // filial) e não `undefined` (que o back-end lê como "não mexer").
           branchId: this.formBranchId() || null,
+          teamMemberRegistration: this.formRegistration() || null,
           companyGroupId,
         };
         if (this.formPassword().trim()) patch.password = this.formPassword().trim();
@@ -268,6 +283,7 @@ export class PetUsersComponent implements OnInit {
           role: this.formRole(),
           phone: this.formPhone().trim() || undefined,
           branchId: this.formBranchId() || undefined,
+          teamMemberRegistration: this.formRegistration() || undefined,
           companyGroupId,
         };
         const created = await firstValueFrom(this.usersApi.create(payload));

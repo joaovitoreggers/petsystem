@@ -45,6 +45,10 @@ test('emite uma PET no sandbox, com o código na tela e sem chamar a API', async
   await wizard.getByPlaceholder(/caixa d'água/).fill('Poço de teste');
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
+  await wizard.locator('.hazard__toggle').first().click();
+  await wizard.getByRole('button', { name: 'Confirmar que foi feito' }).click();
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
   const gauges = wizard.locator('.gauge__input');
   for (const [i, value] of ['20.9', '0', '0', '0'].entries()) await gauges.nth(i).fill(value);
   await wizard.getByRole('button', { name: 'Avançar' }).click();
@@ -68,6 +72,7 @@ test('emite uma PET no sandbox, com o código na tela e sem chamar a API', async
   const panels = wizard.locator('app-pet-signature-panel');
   await signWithOtp(panels.nth(0));
   await signWithOtp(panels.nth(1));
+  await signWithOtp(panels.nth(2));
   await wizard.getByRole('button', { name: 'Emitir PET' }).click();
   await expect(page.getByText(/PET-\d{4}-\d{4}/).first()).toBeVisible();
 

@@ -41,7 +41,8 @@ export type IconName =
   | 'truck'
   | 'anchor'
   | 'platform'
-  | 'volume';
+  | 'volume'
+  | 'flame';
 
 @Component({
   selector: 'app-icon',
@@ -202,6 +203,9 @@ export type IconName =
         }
         @case ('platform') {
           <path d="M3 11h18M6 11V5h8v6M17 11V3M8 11l-2 10M16 11l2 10M7.2 16h9.6" />
+        }
+        @case ('flame') {
+          <path d="M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5.2.2 2 1.3 3 2.5 3.2-1-3.5-.2-7 1-9.5Z" />
         }
         @case ('volume') {
           <path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4Z" /><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />

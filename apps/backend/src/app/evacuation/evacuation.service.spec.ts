@@ -5,6 +5,7 @@ import { EmergencyContactsService } from '../emergency-contacts/emergency-contac
 import { WorkPermit } from '../work-permits/entities/work-permit.entity';
 import { WorkPermitsService } from '../work-permits/work-permits.service';
 import { EvacuationService } from './evacuation.service';
+import { InMemoryEphemeralStore } from '../ephemeral-store/in-memory-ephemeral-store';
 import { EvacuationAlert } from './entities/evacuation-alert.entity';
 import { NotificationsService } from '../notifications/notifications.service';
 import { IEvacuationAlertRepository } from './repositories/evacuation-alert-repository.interface';
@@ -19,6 +20,8 @@ function alert(overrides: Partial<EvacuationAlert>): EvacuationAlert {
     branchId: null,
     triggeredAt: new Date(),
     resolvedAt: null,
+    brigadeNotified: null,
+    publicTokenHash: null,
     ...overrides,
   };
 }
@@ -60,7 +63,7 @@ function contact(overrides: Partial<EmergencyContact>): EmergencyContact {
 describe('EvacuationService', () => {
   let service: EvacuationService;
   let repository: jest.Mocked<IEvacuationAlertRepository>;
-  let workPermitsService: jest.Mocked<Pick<WorkPermitsService, 'findById' | 'findAll'>>;
+  let workPermitsService: jest.Mocked<Pick<WorkPermitsService, 'findById' | 'findAll' | 'findByWatchToken'>>;
   let emergencyContactsService: jest.Mocked<Pick<EmergencyContactsService, 'findAll'>>;
   let notificationsService: jest.Mocked<Pick<NotificationsService, 'buildStatusLink' | 'notifyContacts'>>;
 
@@ -68,9 +71,11 @@ describe('EvacuationService', () => {
     repository = {
       findById: jest.fn(),
       create: jest.fn(),
-      markResolved: jest.fn(), findUnresolved: jest.fn(), findByPublicTokenHash: jest.fn(),
+      markResolved: jest.fn(), findUnresolved: jest.fn().mockResolvedValue([]), findByPublicTokenHash: jest.fn(),
+      setBrigadeNotified: jest.fn(), setPublicTokenHash: jest.fn(),
+      findUnresolvedByWorkPermit: jest.fn().mockResolvedValue([]),
     };
-    workPermitsService = { findById: jest.fn(), findAll: jest.fn() };
+    workPermitsService = { findById: jest.fn(), findAll: jest.fn(), findByWatchToken: jest.fn() };
     emergencyContactsService = { findAll: jest.fn().mockResolvedValue([]) };
     notificationsService = {
       buildStatusLink: jest.fn((id: string) => `http://app/status/${id}`),
@@ -81,6 +86,7 @@ describe('EvacuationService', () => {
       workPermitsService as unknown as WorkPermitsService,
       emergencyContactsService as unknown as EmergencyContactsService,
       notificationsService as unknown as NotificationsService,
+      new InMemoryEphemeralStore(),
     );
   });
 
@@ -193,6 +199,72 @@ describe('EvacuationService', () => {
 
       repository.findByPublicTokenHash.mockResolvedValue(alert({ triggeredAt: daysAgo(8) }));
       await expect(service.getPublicStatus('alert-1')).resolves.toBeNull();
+    });
+  });
+
+  describe('alarme do vigia', () => {
+    const delivered = [{ contactId: 'contact-1', sms: 'sent' as const, whatsapp: 'failed' as const }];
+    // Repositório de mentira com memória: o alarme criado passa a estar aberto.
+    function remember() {
+      const stored: EvacuationAlert[] = [];
+      repository.create.mockImplementation(async (data) => {
+        const created = alert({ ...data, id: `alert-${stored.length + 1}` });
+        stored.push(created);
+        return created;
+      });
+      repository.setBrigadeNotified.mockImplementation(async (id, notified) => {
+        const found = stored.find((a) => a.id === id);
+        if (found) found.brigadeNotified = notified;
+      });
+      repository.findUnresolvedByWorkPermit.mockImplementation(async (id) => stored.filter((a) => a.workPermitId === id));
+      return stored;
+    }
+
+    beforeEach(() => {
+      workPermitsService.findByWatchToken.mockResolvedValue(permit({}));
+      emergencyContactsService.findAll.mockResolvedValue([contact({})]);
+    });
+
+    it('avisa a brigada uma vez só, por mais que o vigia toque', async () => {
+      const stored = remember();
+      notificationsService.notifyContacts.mockResolvedValue(delivered);
+
+      const first = await service.triggerFromWatch('token');
+      const second = await service.triggerFromWatch('token');
+
+      expect(first).toMatchObject({ active: true, brigadeNotified: true });
+      expect(second.active).toBe(true);
+      expect(stored).toHaveLength(1);
+      expect(notificationsService.notifyContacts).toHaveBeenCalledTimes(1);
+      expect(notificationsService.notifyContacts.mock.calls[0][1]).toContain('PELO VIGIA - Silo 04');
+    });
+
+    it('se nenhuma mensagem saiu, o toque seguinte reenvia o mesmo alarme', async () => {
+      const stored = remember();
+
+      await expect(service.triggerFromWatch('token')).resolves.toMatchObject({ brigadeNotified: false });
+      notificationsService.notifyContacts.mockResolvedValue(delivered);
+      await expect(service.triggerFromWatch('token')).resolves.toMatchObject({ brigadeNotified: true });
+
+      expect(stored).toHaveLength(1);
+      expect(repository.setPublicTokenHash).toHaveBeenCalledTimes(1);
+    });
+
+    it('link que não vale mais não aciona nada', async () => {
+      workPermitsService.findByWatchToken.mockResolvedValue(null);
+
+      await expect(service.triggerFromWatch('token')).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(notificationsService.notifyContacts).not.toHaveBeenCalled();
+    });
+
+    it('mostra a retirada geral sem confundi-la com o alarme da PET', async () => {
+      repository.findUnresolved.mockResolvedValue([alert({ workPermitId: null })]);
+
+      await expect(service.watchAlarmStatus('token')).resolves.toMatchObject({
+        active: false,
+        generalSince: expect.any(String),
+      });
     });
   });
 });

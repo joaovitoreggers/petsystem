@@ -1,6 +1,7 @@
 import { SandboxBackend, SandboxHttpError } from './sandbox-backend';
 import { buildChecklistGroups } from '../pet/pet-mock-data';
 import { buildSeed } from './sandbox-seed';
+import { HAZARD_CATALOG } from '../pet/hazards';
 import { SandboxData } from './sandbox-types';
 
 function setup(email = 'admin@demo.pitantech') {
@@ -63,6 +64,7 @@ describe('SandboxBackend', () => {
     checklist: Object.fromEntries(
       buildChecklistGroups(['confinado'], data.checklistItems).flatMap((g) => g.items.map((i) => [i.key, 'sim'])),
     ),
+    hazards: [HAZARD_CATALOG.confinado[0]],
   });
   const opening = (payload: object, petRole = 'emitente') => ({
     petRole,
@@ -74,6 +76,7 @@ describe('SandboxBackend', () => {
   const openingSnapshot = (payload: object) => {
     const { draftId: _draftId, ...content } = payload as { draftId?: string };
     return {
+      o2Cause: null,
       ...content,
       criticalAlerts: [],
       companyPhone: null,
@@ -91,7 +94,9 @@ describe('SandboxBackend', () => {
     pin: value,
   });
 
-  it('issues a PET only with emitente and executante signatures, then closes it with a closing signature', () => {
+  const watcher = (payload: object) => ({ ...pin(payload, '5678', '10305'), petRole: 'vigia' });
+
+  it('issues a PET only with emitente, executante and vigia signatures, then closes it with a closing signature', () => {
     const { data, call, status, sign } = setup();
     const payload = confinedPayload(data);
     expect(status('POST', '/work-permits', payload)).toBe(400);
@@ -104,6 +109,8 @@ describe('SandboxBackend', () => {
     expect(status('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload, '0000'))).toBe(401);
     const executor = call('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload));
     expect(executor.content).toBeUndefined();
+    expect(status('POST', '/work-permits', payload)).toBe(400);
+    call('POST', '/work-permit-signatures/cracha-pin/verify', watcher(payload));
 
     // Conteúdo diferente do assinado, ou atmosfera fora do limite: não emite.
     expect(status('POST', '/work-permits', { ...payload, location: 'Outro silo' })).toBe(409);
@@ -112,7 +119,7 @@ describe('SandboxBackend', () => {
     expect(pet.id).toMatch(/^PET-\d{4}-\d{4}$/);
     expect(pet.technician).toBe('Rafael Almeida');
     expect(pet.readings).toHaveLength(1);
-    expect(call('GET', `/work-permits/${pet.id}/signatures`)).toHaveLength(2);
+    expect(call('GET', `/work-permits/${pet.id}/signatures`)).toHaveLength(3);
     // Assinatura usada não emite uma segunda PET.
     expect(status('POST', '/work-permits', payload)).toBe(400);
 
@@ -139,6 +146,51 @@ describe('SandboxBackend', () => {
     sign(opening(payload));
     call('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload, '4321', '10244'));
     expect(status('POST', '/work-permits', payload)).toBe(400);
+  });
+
+  it('asks for a supervisor, the hazards and the cause of an unusual oxygen reading', () => {
+    const { data, call, status, sign } = setup();
+    const emit = (extra: object) => {
+      const payload = { ...confinedPayload(data), ...extra };
+      data.signatures = data.signatures.filter((s) => s.draftId !== 'draft-1');
+      sign(opening(payload));
+      call('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload));
+      call('POST', '/work-permit-signatures/cracha-pin/verify', watcher(payload));
+      return status('POST', '/work-permits', payload);
+    };
+    const admin = data.users.find((u) => u.email === 'admin@demo.pitantech')!;
+
+    expect(emit({ hazards: [] })).toBe(400);
+    expect(emit({ gas: { o2: 20.2, co: 0, h2s: 0, lel: 0 } })).toBe(400);
+    admin.teamMemberRegistration = null;
+    expect(call('GET', '/work-permits/emitter-status').supervisor).toBe(false);
+    expect(emit({})).toBe(400);
+    admin.teamMemberRegistration = '10346';
+    expect(emit({ gas: { o2: 20.2, co: 0, h2s: 0, lel: 0 }, o2Cause: 'Ar úmido' })).toBe(201);
+  });
+
+  it('o vigia aciona o alarme sem sessão, um só por PET, e nada é enviado', () => {
+    const { data, call } = setup();
+    const open = data.pets.find((p) => p.status === 'aberta' && p.team)!;
+    const { token } = call('POST', `/work-permits/${open.id}/watch-link`);
+    const anonymous = new SandboxBackend(data, () => undefined, () => null, 'http://localhost');
+    anonymous.handle('POST', `/watch/${token}/alarm`);
+    const status = anonymous.handle('POST', `/watch/${token}/alarm`).body;
+    expect(status).toMatchObject({ active: true, brigadeNotified: false });
+    expect(data.alerts.filter((a) => a.workPermitId === open.id)).toHaveLength(1);
+  });
+
+  it('serves the watch link without a session until the PET closes', () => {
+    const { data, call, status } = setup();
+    const open = data.pets.find((p) => p.status === 'aberta' && p.team)!;
+    const { token } = call('POST', `/work-permits/${open.id}/watch-link`);
+    const anonymous = new SandboxBackend(data, jest.fn(), () => null, 'http://localhost');
+
+    const view = anonymous.handle('GET', `/watch/${token}`).body as { team: object[] };
+    expect(JSON.stringify(view.team)).not.toContain('registration');
+    open.status = 'fechada';
+    expect(() => anonymous.handle('GET', `/watch/${token}`)).toThrow(SandboxHttpError);
+    expect(status('POST', `/work-permits/${open.id}/watch-link`)).toBe(409);
   });
 
   it('locks the PIN after five wrong attempts, even for the right one', () => {

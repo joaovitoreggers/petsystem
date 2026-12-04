@@ -35,3 +35,14 @@ export interface ActiveEvacuation {
   triggeredAt: string;
   workPermitId: string | null;
 }
+
+// O que a tela do vigia sabe sobre alarmes: nada de ids, contatos ou links.
+export interface WatchAlarmStatus {
+  // Alarme em aberto desta PET.
+  active: boolean;
+  triggeredAt: string | null;
+  // `false`: nenhuma mensagem saiu para a brigada (avisar por rádio/telefone).
+  brigadeNotified: boolean;
+  // Retirada geral em aberto na empresa, sem PET específica.
+  generalSince: string | null;
+}

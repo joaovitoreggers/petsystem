@@ -39,8 +39,23 @@ test.beforeAll(async ({ request }) => {
   expect(gestor).toBeTruthy();
   const phone = await request.patch(`/api/users/${gestor!.id}`, { headers, data: { phone: '+5545999990001' } });
   expect(phone.ok()).toBeTruthy();
-  const pin = await request.patch('/api/team-members/04812/pin', { headers, data: { pin: EXECUTOR_PIN, reason: 'Preparação do teste automatizado' } });
-  expect(pin.ok()).toBeTruthy();
+  for (const registration of ['04812', '05221']) {
+    const pin = await request.patch(`/api/team-members/${registration}/pin`, { headers, data: { pin: EXECUTOR_PIN, reason: 'Preparação do teste automatizado' } });
+    expect(pin.ok()).toBeTruthy();
+  }
+  // Quem libera espaço confinado precisa estar ligado a um cadastro com a
+  // capacitação de supervisor em dia.
+  const supervisor = await request.patch('/api/team-members/02988', {
+    headers,
+    data: { documents: { ASO: '2999-01-01', 'NR-33': '2999-01-01', 'NR-33 Supervisor': '2999-01-01' } },
+  });
+  expect(supervisor.ok()).toBeTruthy();
+  const accounts: { id: string; email: string }[] = await (await request.get('/api/users', { headers })).json();
+  const linked = await request.patch(`/api/users/${accounts.find((u) => u.email === 'gestor@petsystem.local')!.id}`, {
+    headers,
+    data: { teamMemberRegistration: '02988' },
+  });
+  expect(linked.ok()).toBeTruthy();
   // As datas do seed são fixas e vencem com o tempo; sem documento em dia
   // ninguém entra na PET.
   for (const registration of ['04812', '05221']) {
@@ -49,6 +64,14 @@ test.beforeAll(async ({ request }) => {
     expect(updated.ok()).toBeTruthy();
   }
 });
+
+// Perigos e cuidados: marca o primeiro de cada área e confirma a medida.
+async function confirmHazards(wizard: ReturnType<Page['locator']>): Promise<void> {
+  for (const area of await wizard.locator('.hazards').all()) {
+    await area.locator('.hazard__toggle').first().click();
+    await area.getByRole('button', { name: 'Confirmar que foi feito' }).click();
+  }
+}
 
 async function signWithPin(panel: ReturnType<Page['locator']>): Promise<void> {
   await panel.getByRole('button', { name: 'Crachá + PIN' }).click();
@@ -63,7 +86,7 @@ const PNG_1X1 = Buffer.from(
   'base64',
 );
 
-test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ page }) => {
+test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ page, browser }) => {
   await loginAs(page, 'gestor@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
 
@@ -74,6 +97,11 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   // Atividade e local: sem os campos o botão fica travado.
   await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
   await wizard.locator('textarea').fill('Limpeza interna do silo (e2e)');
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+
+  // Perigos e cuidados: sem confirmar nenhum não avança.
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+  await confirmHazards(wizard);
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   // Medição atmosférica: fora do limite bloqueia, dentro libera.
@@ -121,6 +149,9 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   const panels = wizard.locator('app-pet-signature-panel');
   await signWithOtp(panels.nth(0));
   await signWithPin(panels.nth(1));
+  // Em espaço confinado o vigia também assina.
+  await expect(wizard.getByRole('button', { name: 'Emitir PET' })).toBeDisabled();
+  await signWithPin(panels.nth(2));
   await wizard.getByRole('button', { name: 'Emitir PET' }).click();
 
   await expect(page.getByText(/PET-\d{4}-\d{4}/).first()).toBeVisible();
@@ -136,6 +167,32 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   const photo = detail.locator('app-pet-site-photo img').first();
   await expect(photo).toBeVisible();
   await expect.poll(() => photo.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+
+  // Tela do vigia: abre sem login pelo link do QR e some com um link novo.
+  const openLink = async () => {
+    await detail.getByRole('button', { name: 'Tela do vigia (QR)' }).click();
+    const url = await detail.locator('.watch-link__url').getAttribute('href');
+    await detail.getByRole('button', { name: 'Fechar', exact: true }).click();
+    return url!;
+  };
+  const first = await openLink();
+  const visitor = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+  await visitor.goto(first);
+  await expect(visitor.getByRole('heading', { name: 'Permissão em vigor' })).toBeVisible();
+  await expect(visitor.getByText('Marcos D. Wolff')).toBeVisible();
+  await expect(visitor.getByText('05221')).toHaveCount(0);
+  // Alarme em dois toques; sem Twilio no teste, a tela manda avisar por rádio.
+  await visitor.getByRole('button', { name: 'ALARME', exact: true }).click();
+  await visitor.getByRole('button', { name: 'Não', exact: true }).click();
+  await visitor.getByRole('button', { name: 'ALARME', exact: true }).click();
+  await visitor.getByRole('button', { name: 'SIM, ACIONAR' }).click();
+  await expect(visitor.getByRole('heading', { name: 'ALARME ACIONADO. Todos devem sair.' })).toBeVisible();
+  await expect(visitor.getByText('Nenhuma mensagem saiu para a brigada.')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'ENVIAR O ALARME DE NOVO' })).toBeVisible();
+  await openLink();
+  await visitor.reload();
+  await expect(visitor.getByRole('heading', { name: 'Este link não vale mais' })).toBeVisible();
+  await visitor.context().close();
 });
 
 test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura', async ({ page }) => {
@@ -146,6 +203,8 @@ test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura'
   await wizard.getByRole('button', { name: /Cadastrar por lugar de risco/ }).click();
   await wizard.getByRole('button', { name: /Silo de soja 09/ }).click();
   await wizard.locator('textarea').fill('Inspeção (e2e)');
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+  await confirmHazards(wizard);
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   const gauges = wizard.locator('.gauge__input');

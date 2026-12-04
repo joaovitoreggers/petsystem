@@ -362,6 +362,9 @@
               </div>
             }
           }
+          @if (emittedPet(); as emitted) {
+            <app-pet-watch-link [petId]="emitted.id" />
+          }
           <div class="emitida__actions">
             <button
               type="button"
@@ -417,6 +420,9 @@
                 </div>
               } @else if (pet.status !== 'fechada' && pet.validUntil) {
                 <div class="callout">Válida até {{ pet.validUntil | date: 'dd/MM HH:mm' }}</div>
+              }
+              @if (pet.status !== 'fechada' && !state.isPetExpired(pet) && state.can('pet.assinar')) {
+                <app-pet-watch-link class="no-print" [petId]="pet.id" />
               }
               @if (pet.description || pet.serviceType || pet.executingCompany || pet.plannedStart || pet.plannedEnd) {
                 <div>
@@ -513,6 +519,25 @@
                       <span class="tag tag-neutral">{{ m.name }} · {{ teamRoleLabel[m.petRole] }}</span>
                     }
                   </div>
+                </div>
+              }
+
+              @if (pet.hazards?.length) {
+                <div>
+                  <div class="section-kicker">Perigos e cuidados confirmados</div>
+                  @for (h of pet.hazards; track h.id) {
+                    <div class="detalhe__field detalhe__field--wide">
+                      <span class="detalhe__field-label">{{ h.hazard }}</span>
+                      <span>{{ h.control }}</span>
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (pet.o2Cause) {
+                <div class="callout callout--warn">
+                  <div class="callout__title">Oxigênio diferente de 20,9%</div>
+                  <div>Motivo informado: {{ pet.o2Cause }}</div>
                 </div>
               }
 
@@ -755,6 +780,9 @@
             </div>
           }
         </div>
+        @if (state.measurementO2CauseNeeded()) {
+          <app-pet-o2-cause [value]="state.measurementO2Cause()" (valueChange)="state.measurementO2Cause.set($event)" />
+        }
         <div class="dialog-actions">
           <button
             type="button"
@@ -766,7 +794,7 @@
           <button
             type="button"
             class="btn btn-primary"
-            [disabled]="!state.measurementGasReadingComplete()"
+            [disabled]="!state.measurementReady()"
             (click)="confirmMeasurement()"
           >
             Registrar medição

@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsBoolean,
@@ -9,6 +10,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   MinLength,
   ValidateNested,
@@ -73,6 +75,22 @@ export class WorkPermitFireWatchRoundDto {
 
   @IsString()
   nome!: string;
+}
+
+export class WorkPermitHazardDto {
+  @IsString()
+  @MaxLength(60)
+  id!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  hazard!: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  control!: string;
 }
 
 export class CreateWorkPermitDto {
@@ -173,4 +191,16 @@ export class CreateWorkPermitDto {
   @ValidateNested({ each: true })
   @Type(() => WorkPermitFireWatchRoundDto)
   fireWatchRounds?: WorkPermitFireWatchRoundDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => WorkPermitHazardDto)
+  hazards?: WorkPermitHazardDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  o2Cause?: string;
 }

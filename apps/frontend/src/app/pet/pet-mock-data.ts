@@ -368,12 +368,13 @@ export const AREA_NOTE: Record<RiskAreaId, string> = {
   plataforma: 'Plataforma de petróleo (NR-37): o fluxo exige treinamento de sobrevivência (HUET) válido e detecção de gás antes de liberar a frente de trabalho.',
 };
 
-export type WizardStepId = 'metodo' | 'area' | 'atividade' | 'gases' | 'qr' | 'check' | 'sig';
+export type WizardStepId = 'metodo' | 'area' | 'atividade' | 'riscos' | 'gases' | 'qr' | 'check' | 'sig';
 
 export const STEP_NAME: Record<WizardStepId, string> = {
   metodo: 'Como cadastrar',
   area: 'Qual é o perigo?',
   atividade: 'Atividade e local',
+  riscos: 'Perigos e cuidados',
   gases: 'Medir o ar',
   qr: 'Quem vai trabalhar',
   check: 'Checklist e foto',
@@ -381,7 +382,7 @@ export const STEP_NAME: Record<WizardStepId, string> = {
 };
 
 export function stepsFor(ids: RiskAreaId[]): WizardStepId[] {
-  return ['metodo', 'area', 'atividade', ...(requiresGasMonitoring(ids) ? (['gases'] as const) : []), 'qr', 'check', 'sig'];
+  return ['metodo', 'area', 'atividade', 'riscos', ...(requiresGasMonitoring(ids) ? (['gases'] as const) : []), 'qr', 'check', 'sig'];
 }
 
 export type BadgeItemStatus = 'ok' | 'prox' | 'venc';
@@ -472,6 +473,12 @@ export interface AtmosphereAlert {
 
 export type PetTeamRole = 'equipe' | 'vigia' | 'resgate';
 
+export interface PetHazard {
+  id: string;
+  hazard: string;
+  control: string;
+}
+
 export const PET_TEAM_ROLE_LABEL: Record<PetTeamRole, string> = {
   equipe: 'Equipe autorizada',
   vigia: 'Vigia',
@@ -527,6 +534,10 @@ export interface Pet {
   photoMime?: string | null;
   // Até quando a permissão vale (ISO). Sem prorrogação.
   validUntil?: string;
+  // Perigos e medidas de controle confirmados na emissão.
+  hazards?: PetHazard[] | null;
+  // Causa informada quando o oxigênio se afasta de 20,9%.
+  o2Cause?: string | null;
 }
 
 export interface DayReading {
@@ -546,6 +557,7 @@ export interface DocumentType {
 export const DOCUMENT_TYPES: DocumentType[] = [
   { code: 'ASO', description: 'Atestado de saúde ocupacional' },
   { code: 'NR-33', description: 'Espaço confinado · trabalhador autorizado' },
+  { code: 'NR-33 Supervisor', description: 'Espaço confinado · supervisor de entrada' },
   { code: 'NR-18', description: 'Trabalho a quente' },
   { code: 'NR-35', description: 'Trabalho em altura' },
   { code: 'NR-10', description: 'Segurança em instalações elétricas' },

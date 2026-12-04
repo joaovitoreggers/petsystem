@@ -1,3 +1,4 @@
+import { HAZARD_CATALOG } from '../pet/hazards';
 import { Pet, RiskAreaId } from '../pet/pet-mock-data';
 import { WorkPermitSignature } from '../pet/services/work-permit-signatures-api.service';
 import { SandboxData, SandboxTeamMember, SandboxUser } from './sandbox-types';
@@ -51,9 +52,9 @@ export function buildSeed(): SandboxData {
   });
   const users: SandboxUser[] = [
     user('Carla Mendes', 'plataforma@demo.pitantech', 'platform-admin', null, null, '+5545999990011'),
-    user('Rafael Almeida', 'admin@demo.pitantech', 'admin', groupId, null, '+5545999990012'),
-    user('Juliana Prado', 'gestor@demo.pitantech', 'gestor', groupId, null, '+5545999990013'),
-    user('Marcos Oliveira', 'tecnico@demo.pitantech', 'tecnico', groupId, matelandia.id, '+5545999990014'),
+    { ...user('Rafael Almeida', 'admin@demo.pitantech', 'admin', groupId, null, '+5545999990012'), teamMemberRegistration: '10346' },
+    { ...user('Juliana Prado', 'gestor@demo.pitantech', 'gestor', groupId, null, '+5545999990013'), teamMemberRegistration: '10350' },
+    { ...user('Marcos Oliveira', 'tecnico@demo.pitantech', 'tecnico', groupId, matelandia.id, '+5545999990014'), teamMemberRegistration: '10362' },
     user('Paulo Ribeiro', 'portaria@demo.pitantech', 'porteiro', groupId, matelandia.id, '+5545999990015'),
   ];
 
@@ -103,9 +104,13 @@ export function buildSeed(): SandboxData {
     member('10258', 'Carlos Nogueira', 'Eletricista', coop, 'Medianeira', { ASO: 25, 'NR-10': 18, 'NR-35': 260 }, { pin: '2468', ...link(coop, 'Manutenção') }),
     member('10277', 'Daniela Souza', 'Mecânica industrial', coop, 'Medianeira', { ASO: 120, 'NR-12': 200, 'NR-35': -12 }, link(coop, 'Manutenção')),
     member('10291', 'Eduardo Martins', 'Soldador', metal, 'Matelândia', { ASO: 90, 'NR-18': 150, 'NR-33': 28 }, { isThirdParty: true, pin: '1357', ...link(metal, 'Terceirizados') }),
-    member('10305', 'Fernanda Rocha', 'Vigia de espaço confinado', coop, 'Cascavel', { ASO: 300, 'NR-33': 310 }, { phone: '+5545999990003', ...link(coop, 'Operação') }),
+    member('10305', 'Fernanda Rocha', 'Vigia de espaço confinado', coop, 'Cascavel', { ASO: 300, 'NR-33': 310 }, { pin: '5678', phone: '+5545999990003', ...link(coop, 'Operação') }),
     member('10319', 'Gustavo Teixeira', 'Resgatista', brigada, 'Matelândia', { ASO: 80, 'NR-33': 60, 'NR-35': 55 }, { isThirdParty: true, ...link(brigada, 'Resgate') }),
     member('10333', 'Helena Duarte', 'Operadora de caldeira', coop, 'Medianeira', { ASO: -5, 'NR-13': 120 }, link(coop, 'Operação')),
+    // Cadastros dos usuários da demonstração: é o que permite liberar espaço confinado.
+    member('10346', 'Rafael Almeida', 'Supervisor de entrada', coop, 'Matelândia', { ASO: 200, 'NR-33': 300, 'NR-33 Supervisor': 300 }, link(coop, 'SESMT')),
+    member('10350', 'Juliana Prado', 'Supervisora de entrada', coop, 'Matelândia', { ASO: 200, 'NR-33': 300, 'NR-33 Supervisor': 300 }, link(coop, 'SESMT')),
+    member('10362', 'Marcos Oliveira', 'Supervisor de entrada', coop, 'Matelândia', { ASO: 200, 'NR-33': 300, 'NR-33 Supervisor': 300 }, link(coop, 'SESMT')),
   ];
 
   const locations = [
@@ -175,6 +180,7 @@ export function buildSeed(): SandboxData {
       description: 'Inspeção e limpeza programada',
       serviceType: 'Manutenção preventiva',
       executingCompany: 'Cooperativa Demo',
+      hazards: areas.map((area) => ({ ...HAZARD_CATALOG[area][0] })),
       validUntil: closed ? undefined : new Date(Date.now() + 8 * 3_600_000).toISOString(),
       ...extra,
     };

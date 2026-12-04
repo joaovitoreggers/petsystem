@@ -1,0 +1,139 @@
+<main class="watch">
+  @if (state() === 'carregando') {
+    <p role="status">Carregando…</p>
+  } @else if (state() === 'encerrada') {
+    <div class="watch__banner watch__banner--bad" role="alert">
+      <app-icon name="alert" [size]="40" />
+      <div>
+        <h1>Este link não vale mais</h1>
+        <p>A permissão foi encerrada, venceu ou ganhou um link novo. Ninguém deve entrar: fale com quem liberou o serviço.</p>
+        <p>Em emergência, chame a brigada por rádio ou telefone.</p>
+      </div>
+    </div>
+  } @else {
+    @if (alarm()?.active) {
+      <div class="watch__banner watch__banner--bad" role="alert">
+        <app-icon name="alert" [size]="40" />
+        <div>
+          <h1>ALARME ACIONADO. Todos devem sair.</h1>
+          <p>Às {{ alarm()?.triggeredAt | date: 'HH:mm' }}.
+            @if (alarm()?.brigadeNotified) { A brigada recebeu a mensagem. }
+          </p>
+        </div>
+      </div>
+      @if (!alarm()?.brigadeNotified) {
+        <div class="watch__banner watch__banner--warn" role="alert">
+          <app-icon name="alert" [size]="32" />
+          <p>
+            @if (sandbox) { Sandbox: nenhuma mensagem é enviada de verdade. No sistema real, se o envio falhar, }
+            @else { <strong>Nenhuma mensagem saiu para a brigada.</strong> }
+            chame por rádio ou telefone.
+          </p>
+        </div>
+      }
+    } @else if (alarm()?.generalSince) {
+      <div class="watch__banner watch__banner--bad" role="alert">
+        <app-icon name="alert" [size]="40" />
+        <h1>RETIRADA GERAL ACIONADA. Todos devem sair.</h1>
+      </div>
+    }
+    @if (state() === 'sem-conexao') {
+      <div class="watch__banner watch__banner--warn" role="alert">
+        <app-icon name="alert" [size]="32" />
+        <p>
+          Sem conexão. @if (updatedAt()) { Dados de {{ updatedAt() | date: 'HH:mm' }}. } @else { Ainda não foi possível carregar. }
+        </p>
+      </div>
+    }
+    @if (view(); as permit) {
+      @if (expired()) {
+        <div class="watch__banner watch__banner--bad" role="alert">
+          <app-icon name="alert" [size]="40" />
+          <h1>PERMISSÃO VENCIDA. Todos devem sair.</h1>
+        </div>
+      } @else if (permit.alarm) {
+        <div class="watch__banner watch__banner--bad" role="alert">
+          <app-icon name="alert" [size]="40" />
+          <h1>AR PERIGOSO. Mande todos saírem.</h1>
+        </div>
+      } @else if (!alarm()?.active && !alarm()?.generalSince) {
+        <div class="watch__banner watch__banner--ok" role="status">
+          <app-icon name="check" [size]="40" />
+          <h1>Permissão em vigor</h1>
+        </div>
+      }
+
+      <section>
+        <h2>{{ permit.location }}</h2>
+        <p>{{ permit.unit }} · {{ areaNames() }}</p>
+        <p>{{ permit.id }} · liberada por {{ permit.technician }}</p>
+        @if (permit.validUntil) {
+          <p class="watch__until">Vale até <strong>{{ permit.validUntil | date: 'dd/MM HH:mm' }}</strong></p>
+        }
+      </section>
+
+      <section>
+        <h2>Pessoas</h2>
+        <ul>
+          @for (m of permit.team; track $index) {
+            <li><strong>{{ m.name }}</strong> · {{ roleLabel[m.petRole] }}</li>
+          }
+        </ul>
+      </section>
+
+      @if (permit.hazards.length > 0) {
+        <section>
+          <h2>Perigos e cuidados</h2>
+          <ul>
+            @for (h of permit.hazards; track h.id) {
+              <li class="watch__hazard">
+                <app-icon [name]="icon(h.id)" [size]="26" />
+                <span><strong>{{ h.hazard }}</strong><br />{{ h.control }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (lastReadings().length > 0) {
+        <section>
+          <h2>Medições do ar</h2>
+          <ul>
+            @for (r of lastReadings(); track $index) {
+              <li><strong>{{ r.time }}</strong> · {{ r.text }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <p class="watch__note">
+        Em emergência, não entre: acione o alarme e chame o resgate pelo canal combinado. A tela se atualiza
+        sozinha a cada 30 segundos@if (updatedAt()) {; última atualização às {{ updatedAt() | date: 'HH:mm:ss' }}}.
+      </p>
+    }
+  }
+
+  @if (state() === 'ativa' || state() === 'sem-conexao') {
+    @if (!alarm()?.active || !alarm()?.brigadeNotified) {
+      <div class="watch__alarm">
+        @if (alarmError()) {
+          <p class="watch__alarm-error" role="alert">{{ alarmError() }}</p>
+        }
+        @if (confirming()) {
+          <p class="watch__alarm-question" role="alert">Acionar o alarme? A brigada será avisada.</p>
+          <button type="button" class="watch__button watch__button--alarm" [disabled]="sending()" (click)="sendAlarm()">
+            <app-icon name="alert" [size]="32" />
+            {{ sending() ? 'Enviando…' : 'SIM, ACIONAR' }}
+          </button>
+          <!-- "Não" fica onde estava o primeiro botão: toque duplo sem querer não dispara. -->
+          <button type="button" class="watch__button" [disabled]="sending()" (click)="cancelAlarm()">Não</button>
+        } @else {
+          <button type="button" class="watch__button watch__button--alarm" (click)="askAlarm()">
+            <app-icon name="alert" [size]="32" />
+            {{ alarm()?.active ? 'ENVIAR O ALARME DE NOVO' : 'ALARME' }}
+          </button>
+        }
+      </div>
+    }
+  }
+</main>

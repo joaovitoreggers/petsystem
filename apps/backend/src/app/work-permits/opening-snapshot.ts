@@ -31,5 +31,7 @@ export function buildOpeningSnapshot(dto: CreateWorkPermitDto): Record<string, u
     plannedEnd: dto.plannedEnd ?? null,
     checklist: dto.checklist ?? {},
     fireWatchRounds: dto.fireWatchRounds ?? [],
+    hazards: dto.hazards ?? [],
+    o2Cause: dto.o2Cause ?? null,
   };
 }

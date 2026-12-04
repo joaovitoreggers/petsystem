@@ -54,6 +54,12 @@
       }
 
       @case ('perigo') {
+        @if (state.emitterProblem(); as emitter) {
+          <div class="guided__signal guided__signal--bad" role="alert" data-emitter>
+            <app-icon name="alert" [size]="36" />
+            <span>Você ainda não pode liberar este serviço. Chame o supervisor de entrada. <small>{{ emitter }}</small></span>
+          </div>
+        }
         <div class="guided__list">
           @for (area of areas; track area.id) {
             <button type="button" class="guided-card" [attr.aria-pressed]="state.selectedAreas().includes(area.id)" (click)="state.toggleArea(area.id)">
@@ -68,6 +74,12 @@
             </button>
           }
         </div>
+      }
+
+      @case ('cuidados') {
+        @for (area of [page.areaId]; track area) {
+          <app-pet-hazards [areaId]="area" />
+        }
       }
 
       @case ('servico') {
@@ -132,6 +144,9 @@
             <app-icon name="alert" [size]="36" />
             <span>PARE. Não entre. O ar está perigoso. Ligue a ventilação, espere e meça de novo.</span>
           </div>
+        }
+        @if (page.gas === 'o2' && state.o2CauseNeeded()) {
+          <app-pet-o2-cause [value]="state.o2Cause()" (valueChange)="state.o2Cause.set($event)" />
         }
         <button type="button" class="btn btn-secondary btn-block guided__vent" [attr.aria-pressed]="state.ventilationOn()" (click)="state.toggleVentilation()">
           {{ state.ventilationOn() ? 'Ventilação ligada · desligar' : 'Ligar ventilação forçada' }}

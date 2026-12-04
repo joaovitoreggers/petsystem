@@ -20,6 +20,8 @@ export interface SandboxUser {
   phone: string | null;
   companyGroupId: string | null;
   branchId: string | null;
+  /** Cadastro de funcionário desta pessoa (de onde vem a capacitação de supervisor). */
+  teamMemberRegistration?: string | null;
 }
 
 export interface SandboxGroup {
@@ -51,7 +53,7 @@ export interface SandboxAlert {
 export interface SandboxSignature extends WorkPermitSignature {
   /** O que foi assinado, em forma estável. As assinaturas dos dados de partida não têm. */
   content?: string;
-  /** Matrícula de quem assinou como membro da escala (executante). */
+  /** Matrícula de quem assinou como membro da escala (executante ou vigia). */
   signerRegistration?: string | null;
 }
 
@@ -91,4 +93,6 @@ export interface SandboxData {
   pendingOtps: SandboxPendingOtp[];
   /** Fotos do local por id da PET, como data URL (sandbox antigo salvo não tem o campo). */
   photos?: Record<string, string>;
+  /** Segredo do link do vigia por id da PET; vale só neste navegador. */
+  watchTokens?: Record<string, string>;
 }

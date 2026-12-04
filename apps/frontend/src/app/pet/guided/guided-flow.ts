@@ -9,6 +9,7 @@ import {
   PetTeamRole,
   RiskAreaId,
   WizardStepId,
+  riskAreaPlain,
 } from '../pet-mock-data';
 import type { IconName } from '../../shared/icon.component';
 
@@ -17,16 +18,23 @@ export type GuidedPage =
   | { step: 'area'; kind: 'perigo' }
   | { step: 'atividade'; kind: 'servico' }
   | { step: 'atividade'; kind: 'horario' }
+  | { step: 'riscos'; kind: 'cuidados'; areaId: RiskAreaId }
   | { step: 'gases'; kind: 'ar'; gas: GasKey }
   | { step: 'qr'; kind: 'equipe'; role: PetTeamRole }
   | { step: 'check'; kind: 'pergunta'; key: string; label: string; title: string; areaId: RiskAreaId | null }
   | { step: 'check'; kind: 'foto' }
   | { step: 'check'; kind: 'conferir' }
-  | { step: 'sig'; kind: 'assinar'; signer: 'emitente' | 'executante' };
+  | { step: 'sig'; kind: 'assinar'; signer: GuidedSigner };
+
+export type GuidedSigner = 'emitente' | 'executante' | 'vigia';
 
 const GASES: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
 
-export function guidedPages(step: WizardStepId | undefined, checklist: ChecklistGroupView[]): GuidedPage[] {
+export function guidedPages(
+  step: WizardStepId | undefined,
+  checklist: ChecklistGroupView[],
+  areas: RiskAreaId[] = [],
+): GuidedPage[] {
   switch (step) {
     case 'metodo':
       return [{ step, kind: 'onde' }];
@@ -34,6 +42,8 @@ export function guidedPages(step: WizardStepId | undefined, checklist: Checklist
       return [{ step, kind: 'perigo' }];
     case 'atividade':
       return [{ step, kind: 'servico' }, { step, kind: 'horario' }];
+    case 'riscos':
+      return areas.map((areaId) => ({ step, kind: 'cuidados', areaId }));
     case 'gases':
       return GASES.map((gas) => ({ step, kind: 'ar', gas }));
     case 'qr':
@@ -55,11 +65,12 @@ export function guidedPages(step: WizardStepId | undefined, checklist: Checklist
         { step, kind: 'foto' },
         { step, kind: 'conferir' },
       ];
-    case 'sig':
-      return [
-        { step, kind: 'assinar', signer: 'emitente' },
-        { step, kind: 'assinar', signer: 'executante' },
-      ];
+    case 'sig': {
+      const signers: GuidedSigner[] = areas.includes('confinado')
+        ? ['emitente', 'executante', 'vigia']
+        : ['emitente', 'executante'];
+      return signers.map((signer) => ({ step, kind: 'assinar', signer }));
+    }
     default:
       return [];
   }
@@ -94,6 +105,7 @@ export const AREA_ICON: Record<RiskAreaId, IconName> = {
 export const SIGNER_QUESTION = {
   emitente: 'Quem libera o serviço, assine.',
   executante: 'Quem responde pelo serviço, assine.',
+  vigia: 'Quem fica fora vigiando, assine.',
 } as const;
 
 export function roleQuestion(role: PetTeamRole, confined: boolean): string {
@@ -113,6 +125,8 @@ export function pageQuestion(page: GuidedPage, confined: boolean): string {
       return 'O que vai ser feito?';
     case 'horario':
       return 'Até que horas vai o serviço?';
+    case 'cuidados':
+      return `${riskAreaPlain(page.areaId)}: o que pode machucar aqui?`;
     case 'ar':
       return `Meça o ar. ${GAS_LIMITS[page.gas].plain}: que número o medidor mostra?`;
     case 'equipe':

@@ -10,6 +10,7 @@ grupo de empresas e, se tiverem filial, à própria filial.
 |---|:-:|:-:|:-:|:-:|:-:|
 | Ver PETs, fotos e trilha de assinaturas | sim | sim | sim | sim | sim |
 | Emitir PET e coletar assinaturas | sim | sim | sim | | |
+| Gerar o link do vigia | sim | sim | sim | | |
 | Encerrar PET | sim | sim | sim | | |
 | Registrar medição e foto | sim | sim | sim | | |
 | Disparar evacuação | sim | sim | sim | sim | sim |
@@ -30,7 +31,18 @@ grupo de empresas e, se tiverem filial, à própria filial.
 | Criar, editar e excluir filiais | sim | | | | |
 | Gerir grupos de empresas | só `platform-admin` | | | | |
 
+Além do papel, **liberar PET de espaço confinado** exige que a conta esteja ligada
+a um cadastro de funcionário com o documento "NR-33 Supervisor" em dia (vale
+também para admin). O vínculo é feito em Usuários; um cadastro serve a uma conta
+só. O link do vigia é a única visão de PET sem login (ver `URLS.md`) e permite,
+também sem login, acionar o alarme daquela PET; encerrar o alarme exige conta.
+
 ## Limites conhecidos
+
+- Quem pode editar usuários e funcionários pode ligar a própria conta a um
+  cadastro e lançar o documento: o sistema não confere o certificado.
+- Quem receber o link do vigia repassado consegue acionar o alarme enquanto a
+  PET estiver em vigor. Gerar um link novo corta o antigo.
 
 - A PET é visível a todos os perfis, inclusive os alertas dela sobre documento
   vencido de um integrante.

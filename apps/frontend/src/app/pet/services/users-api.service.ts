@@ -12,6 +12,7 @@ export interface SystemUser {
   phone: string | null;
   companyGroupId: string | null;
   branchId: string | null;
+  teamMemberRegistration?: string | null;
 }
 
 export interface CreateUserPayload {
@@ -22,12 +23,14 @@ export interface CreateUserPayload {
   phone?: string;
   companyGroupId?: string;
   branchId?: string;
+  teamMemberRegistration?: string;
 }
 
 // `branchId` distingue "não mexer" (omitido) de "limpar a filial, ver todas
 // as filiais do grupo" (`null` explícito) — só faz sentido numa edição.
-export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'branchId'>> & {
+export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'branchId' | 'teamMemberRegistration'>> & {
   branchId?: string | null;
+  teamMemberRegistration?: string | null;
 };
 
 /**

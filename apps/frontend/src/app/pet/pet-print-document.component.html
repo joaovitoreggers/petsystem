@@ -37,7 +37,25 @@
         </section>
 
         <section>
-          <h2>2. Medição atmosférica</h2>
+          <h2>2. Perigos e medidas de controle</h2>
+          @if (pet.hazards?.length) {
+            <table class="grid">
+              <thead>
+                <tr><th>Perigo</th><th>Medida de controle confirmada</th></tr>
+              </thead>
+              <tbody>
+                @for (h of pet.hazards; track h.id) {
+                  <tr><td>{{ h.hazard }}</td><td>{{ h.control }}</td></tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="none">Não registrados nesta permissão.</p>
+          }
+        </section>
+
+        <section>
+          <h2>3. Medição atmosférica</h2>
           @if (gasRows.length > 0) {
             <table class="grid">
               <thead>
@@ -54,6 +72,9 @@
                 }
               </tbody>
             </table>
+            @if (pet.o2Cause) {
+              <p>Oxigênio diferente de 20,9%. Causa informada: {{ pet.o2Cause }}</p>
+            }
             @if (readingRows.length > 0) {
               <table class="grid">
                 <thead>
@@ -72,7 +93,7 @@
         </section>
 
         <section>
-          <h2>3. Equipe da permissão</h2>
+          <h2>4. Equipe da permissão</h2>
           @if (teamRows.length > 0) {
             <table class="grid">
               <thead>
@@ -95,7 +116,7 @@
         </section>
 
         <section>
-          <h2>4. Lista de verificação</h2>
+          <h2>5. Lista de verificação</h2>
           @if (checklistGroups.length > 0) {
             <table class="grid grid--check">
               <thead>
@@ -122,7 +143,7 @@
         </section>
 
         <section class="keep">
-          <h2>5. Registro fotográfico do local</h2>
+          <h2>6. Registro fotográfico do local</h2>
           @if (pet.photoMime) {
             <app-pet-site-photo class="photo" [petId]="pet.id" />
           } @else {
@@ -131,7 +152,7 @@
         </section>
 
         <section>
-          <h2>6. Ocorrências durante a vigência</h2>
+          <h2>7. Ocorrências durante a vigência</h2>
           @if (eventRows.length > 0) {
             <table class="grid">
               <thead>
@@ -149,7 +170,7 @@
         </section>
 
         <section class="keep">
-          <h2>7. Encerramento</h2>
+          <h2>8. Encerramento</h2>
           @if (closingRows.length > 0) {
             <dl class="fields">
               @for (row of closingRows; track row.label) {
@@ -165,7 +186,7 @@
         </section>
 
         <section class="keep">
-          <h2>8. Assinaturas eletrônicas</h2>
+          <h2>9. Assinaturas eletrônicas</h2>
           @if (signatureRows.length > 0) {
             <div class="signatures">
               @for (row of signatureRows; track $index) {

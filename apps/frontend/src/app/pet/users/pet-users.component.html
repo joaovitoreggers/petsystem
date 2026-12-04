@@ -208,6 +208,19 @@
         Sem filial escolhida, a conta enxerga todas as filiais do grupo.
       </div>
 
+      <div class="field">
+        <label for="user-registration">Cadastro de funcionário desta pessoa (opcional)</label>
+        <select id="user-registration" class="input" (change)="formRegistration.set($any($event.target).value)">
+          <option value="" [selected]="!formRegistration()">Sem vínculo</option>
+          @for (m of state.teamMembers(); track m.registration) {
+            <option [value]="m.registration" [selected]="m.registration === formRegistration()">
+              {{ m.name }} · mat. {{ m.registration }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="users__role-hint">{{ supervisorNote() }}</div>
+
       @if (saveError()) {
         <div class="users__form-error">{{ saveError() }}</div>
       }

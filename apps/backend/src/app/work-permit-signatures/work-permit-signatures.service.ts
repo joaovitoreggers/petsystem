@@ -26,7 +26,7 @@ const PIN_MAX_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS = 15 * 60 * 1000;
 const BIOMETRIC_PENDING_TTL_MS = 5 * 60 * 1000;
 
-// Emitente e executante assinam a abertura; só o encerrante, o encerramento.
+// Emitente, executante e vigia assinam a abertura; só o encerrante, o encerramento.
 function assertRoleMatchesEvent(petRole: SignaturePetRole, lifecycleEvent: SignatureLifecycleEvent): void {
   if ((petRole === 'encerrante') !== (lifecycleEvent === 'encerramento')) {
     throw new BadRequestException('Papel de assinatura incompatível com esta etapa da PET');
@@ -47,6 +47,7 @@ function signatureTarget(
 const SIGNATURE_ROLE_LABEL: Record<SignaturePetRole, string> = {
   emitente: 'técnico emitente',
   executante: 'executante responsável',
+  vigia: 'vigia',
   encerrante: 'quem está encerrando',
 };
 
@@ -223,8 +224,8 @@ export class WorkPermitSignaturesService {
   async verifyCrachaPinSignature(input: VerifyCrachaPinSignatureInput): Promise<WorkPermitSignature> {
     // Um gestor pode redefinir o PIN por exceção: nunca vale como assinatura de
     // quem tem sessão própria (emitente/encerrante).
-    if (input.petRole !== 'executante') {
-      throw new BadRequestException('Crachá + PIN só assina como executante');
+    if (input.petRole !== 'executante' && input.petRole !== 'vigia') {
+      throw new BadRequestException('Crachá + PIN só assina como executante ou vigia');
     }
     assertRoleMatchesEvent(input.petRole, input.lifecycleEvent);
     const member = await this.teamMembersService.findByRegistration(input.registration, input.scope);
@@ -342,8 +343,8 @@ export class WorkPermitSignaturesService {
     phone: string | null;
   }> {
     // 'emitente' e 'encerrante' são sempre quem está logado (mesma sessão
-    // que abre/fecha a PET) — só 'executante' é um membro da escala sem
-    // sessão própria, identificado por matrícula.
+    // que abre/fecha a PET) — 'executante' e 'vigia' são membros da escala sem
+    // sessão própria, identificados por matrícula.
     if (input.petRole === 'emitente' || input.petRole === 'encerrante') {
       const user = await this.usersService.findById(input.currentUserId);
       if (!user) {

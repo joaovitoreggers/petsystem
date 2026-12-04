@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -12,6 +13,8 @@ import { WorkPermitSignature } from '../work-permit-signatures/entities/work-per
 import { BranchesService } from '../tenancy/branches.service';
 import { ChecklistItemsService } from '../checklist-items/checklist-items.service';
 import { TeamMembersService } from '../team-members/team-members.service';
+import { UsersService } from '../users/users.service';
+import { hazardProblem } from './hazards';
 import { buildClosingSnapshot } from './closing-snapshot';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
@@ -20,7 +23,10 @@ import {
   computeValidUntil,
   documentProblems,
   isExpired,
+  isPastDate,
+  needsO2Cause,
   requiresGas,
+  SUPERVISOR_DOCUMENT,
   teamCompositionProblem,
   unknownAreas,
 } from './emission-rules';
@@ -42,6 +48,29 @@ export type CloseWorkPermitInput = CloseWorkPermitDto;
 
 export interface AddReadingInput {
   gas: WorkPermitGasReading;
+  o2Cause?: string;
+}
+
+/** Se quem está logado pode liberar uma entrada em espaço confinado. */
+export interface EmitterStatus {
+  supervisor: boolean;
+  validUntil: string | null;
+  problem: string | null;
+}
+
+/** O que o vigia vê pelo link: o necessário para acompanhar, sem cadastro nem foto. */
+export interface WatchView {
+  id: string;
+  location: string;
+  unit: string;
+  areas: string[];
+  status: string;
+  validUntil: string | null;
+  technician: string;
+  alarm: boolean;
+  readings: { time: string; text: string }[];
+  team: { name: string; petRole: string }[];
+  hazards: { id: string; hazard: string; control: string }[];
 }
 
 const NOT_FOUND_MESSAGE = 'PET não encontrada';
@@ -60,6 +89,7 @@ export class WorkPermitsService {
     private readonly workPermitSignaturesService: WorkPermitSignaturesService,
     private readonly teamMembersService: TeamMembersService,
     private readonly checklistItemsService: ChecklistItemsService,
+    private readonly usersService: UsersService,
   ) {}
 
   async findAll(scope?: TenantScope): Promise<WorkPermit[]> {
@@ -121,7 +151,8 @@ export class WorkPermitsService {
     const signatures = await this.workPermitSignaturesService.requireDraftSignatures(
       data.draftId,
       snapshot,
-      ['emitente', 'executante'],
+      // NR-33 33.5.6 h: em espaço confinado o vigia também assina.
+      data.areas.includes('confinado') ? ['emitente', 'executante', 'vigia'] : ['emitente', 'executante'],
       scope,
     );
     const emitente = signatures.find((s) => s.petRole === 'emitente')!;
@@ -131,6 +162,20 @@ export class WorkPermitsService {
     );
     if (!executes) {
       throw new BadRequestException('Quem assina como executante precisa estar entre os executantes da PET');
+    }
+    if (data.areas.includes('confinado')) {
+      const watches = signatures.some(
+        (s) =>
+          s.petRole === 'vigia' &&
+          data.team?.some((m) => m.petRole === 'vigia' && m.registration === s.signerTeamMemberRegistration),
+      );
+      if (!watches) {
+        throw new BadRequestException('Quem assina como vigia precisa ser um vigia desta PET');
+      }
+      const status = await this.supervisorStatus(emitente.signerUserId, companyGroupId);
+      if (status.problem) {
+        throw new BadRequestException(status.problem);
+      }
     }
 
     // PET e vínculo das assinaturas valem juntos ou não valem. O `draftId`
@@ -199,6 +244,14 @@ export class WorkPermitsService {
     const customItems = (await this.checklistItemsService.findAll(scope)).filter(
       (item) => item.companyGroupId === companyGroupId && data.areas.includes(item.riskAreaId),
     );
+    const hazards = hazardProblem(data.areas, data.hazards);
+    if (hazards) {
+      throw new BadRequestException(hazards);
+    }
+    if (data.gas && requiresGas(data.areas) && needsO2Cause(data.gas.o2) && !data.o2Cause?.trim()) {
+      throw new BadRequestException('Oxigênio diferente de 20,9%: informe a causa conhecida e controlada (NR-33)');
+    }
+
     const checklist = checklistProblem(
       data.areas,
       customItems.map((item) => item.id),
@@ -268,11 +321,91 @@ export class WorkPermitsService {
       throw new ConflictException('A PET venceu: encerre-a e emita uma nova');
     }
 
+    // Com algum gás fora do limite a medição entra de qualquer jeito (é o
+    // alarme); a causa só é cobrada de uma leitura que seria aceita como boa.
+    const accepted = findGasViolations(data.gas, '').length === 0;
+    if (accepted && requiresGas(current.areas) && needsO2Cause(data.gas.o2) && !data.o2Cause?.trim()) {
+      throw new BadRequestException('Oxigênio diferente de 20,9%: informe a causa conhecida e controlada (NR-33)');
+    }
+
     const updated = await this.workPermitRepository.addReading(id, data);
     if (!updated) {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     return updated;
+  }
+
+  async emitterStatus(userId: string, scope: TenantScope): Promise<EmitterStatus> {
+    return this.supervisorStatus(userId, scope.companyGroupId);
+  }
+
+  // NR-33 33.3.3: quem libera a entrada é o supervisor, com capacitação em dia.
+  // A prova é o documento no cadastro de funcionário ligado ao usuário.
+  private async supervisorStatus(userId: string | null, companyGroupId: string | null): Promise<EmitterStatus> {
+    const refuse = (problem: string): EmitterStatus => ({ supervisor: false, validUntil: null, problem });
+    const user = userId ? await this.usersService.findById(userId) : null;
+    if (!user?.teamMemberRegistration || !companyGroupId) {
+      return refuse(
+        `Para liberar espaço confinado, ligue o usuário ao cadastro de funcionário com "${SUPERVISOR_DOCUMENT}"`,
+      );
+    }
+    const member = await this.teamMembersService.findByRegistration(user.teamMemberRegistration, {
+      role: 'admin',
+      companyGroupId,
+      branchId: null,
+    });
+    if (!member || member.companyGroupId !== companyGroupId) {
+      return refuse('O cadastro de funcionário ligado ao usuário não foi encontrado');
+    }
+    const date = member.documents?.[SUPERVISOR_DOCUMENT];
+    if (!date || isPastDate(date)) {
+      return refuse(`${member.name}: "${SUPERVISOR_DOCUMENT}" ${date ? 'vencido' : 'não cadastrado'}`);
+    }
+    return { supervisor: true, validUntil: String(date).slice(0, 10), problem: null };
+  }
+
+  /**
+   * Gera o link do vigia (NR-33 33.5.7.2). Cada geração troca o segredo, então
+   * o link anterior deixa de valer.
+   */
+  async createWatchToken(id: string, scope?: TenantScope): Promise<{ token: string; validUntil: string | null }> {
+    const current = await this.workPermitRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    }
+    assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    if (current.status === 'fechada' || isExpired(current)) {
+      throw new ConflictException('A PET não está em vigor: não há o que o vigia acompanhar');
+    }
+    const token = randomBytes(32).toString('base64url');
+    await this.workPermitRepository.setWatchTokenHash(id, hashToken(token));
+    return { token, validUntil: current.validUntil?.toISOString() ?? null };
+  }
+
+  // Sem sessão: o segredo do link é a autorização. Vale enquanto a PET vale.
+  async findByWatchToken(token: string): Promise<WorkPermit | null> {
+    const permit = await this.workPermitRepository.findByWatchTokenHash(hashToken(token));
+    return !permit || permit.status === 'fechada' || isExpired(permit) ? null : permit;
+  }
+
+  async watchView(token: string): Promise<WatchView | null> {
+    const permit = await this.findByWatchToken(token);
+    if (!permit) {
+      return null;
+    }
+    return {
+      id: permit.id,
+      location: permit.location,
+      unit: permit.unit,
+      areas: permit.areas,
+      status: permit.status,
+      validUntil: permit.validUntil?.toISOString() ?? null,
+      technician: permit.technician,
+      alarm: permit.alarm,
+      readings: (permit.readings ?? []).slice(-10),
+      team: (permit.team ?? []).map((m) => ({ name: m.name, petRole: m.petRole })),
+      hazards: permit.hazards ?? [],
+    };
   }
 
   /**
@@ -343,6 +476,8 @@ export class WorkPermitsService {
     return branch?.id ?? null;
   }
 }
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 // 23505 = unique_violation, no índice do rascunho.
 function isDraftAlreadyUsed(err: unknown): boolean {

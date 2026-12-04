@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
 
-export const SIGNATURE_PET_ROLES = ['emitente', 'executante', 'encerrante'] as const;
+export const SIGNATURE_PET_ROLES = ['emitente', 'executante', 'vigia', 'encerrante'] as const;
 export type SignaturePetRole = (typeof SIGNATURE_PET_ROLES)[number];
 
 export const SIGNATURE_LIFECYCLE_EVENTS = ['abertura', 'encerramento'] as const;
@@ -19,7 +19,7 @@ export interface SignatureGeolocation {
 /**
  * Uma assinatura eletrônica ("avançada", Lei 14.063/2020) de um evento do
  * ciclo de vida da PET (abertura/encerramento) por um papel específico
- * (emitente/executante/encerrante). `signerType` diz qual dos dois espaços
+ * (emitente/executante/vigia/encerrante). `signerType` diz qual dos dois espaços
  * de identidade desconectados do sistema assinou — `User` (login, sempre o
  * emitente) ou `TeamMember` (escala da PET, chave é a matrícula) — só a
  * coluna correspondente é preenchida por linha.

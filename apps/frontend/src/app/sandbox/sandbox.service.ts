@@ -14,7 +14,7 @@ const todayIso = () => {
 };
 import { SandboxData, SandboxProfile } from './sandbox-types';
 
-const DATA_KEY = 'pet-sandbox.data.v3';
+const DATA_KEY = 'pet-sandbox.data.v4';
 
 const PROFILE_EMAIL: Record<SandboxProfile, string> = {
   'platform-admin': 'plataforma@demo.pitantech',
@@ -33,7 +33,17 @@ export class SandboxService {
   private data: SandboxData | null = null;
   private backend: SandboxBackend | null = null;
 
-  constructor(private readonly authToken: AuthTokenService) {}
+  constructor(private readonly authToken: AuthTokenService) {
+    // O link do vigia abre em outra aba: o que ela gravar (um alarme) precisa
+    // aparecer aqui, e não ser apagado pela próxima gravação desta.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === DATA_KEY && event.newValue && this.data) {
+          Object.assign(this.data, JSON.parse(event.newValue) as SandboxData);
+        }
+      });
+    }
+  }
 
   get active(): boolean {
     return isSandboxActive();
@@ -98,6 +108,30 @@ export class SandboxService {
     const session = backend.loginAs(user.id);
     // Sem armazenamento não há como entrar: o erro sobe para a tela de entrada.
     sessionStorage.setItem(SANDBOX_SESSION_KEY, JSON.stringify(session));
+  }
+
+  /**
+   * Os ids mudam quando os dados são gerados de novo (dia ou versão nova), e
+   * uma aba já aberta fica com a sessão de um usuário que não existe mais:
+   * tudo responde 401 e as telas ficam vazias. Reabre a mesma conta nos dados
+   * atuais; sem sessão nenhuma, devolve `false`.
+   */
+  resumeSession(): boolean {
+    try {
+      const raw = sessionStorage.getItem(SANDBOX_SESSION_KEY);
+      if (!raw) return false;
+      const { user } = JSON.parse(raw) as { user?: { id?: string; email?: string } };
+      const users = this.load().users;
+      const same = users.find((u) => u.id === user?.id) ?? users.find((u) => u.email === user?.email);
+      if (same) {
+        sessionStorage.setItem(SANDBOX_SESSION_KEY, JSON.stringify(this.getBackend().loginAs(same.id)));
+      } else {
+        this.enter(this.currentProfile());
+      }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   currentProfile(): SandboxProfile {

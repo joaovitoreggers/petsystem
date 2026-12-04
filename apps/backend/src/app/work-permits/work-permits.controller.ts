@@ -27,7 +27,7 @@ import { AddReadingDto } from './dto/add-reading.dto';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { WorkPermit } from './entities/work-permit.entity';
-import { WorkPermitsService } from './work-permits.service';
+import { type EmitterStatus, WorkPermitsService } from './work-permits.service';
 import { WorkPermitIdParam } from '../common/url-params';
 
 /**
@@ -46,6 +46,23 @@ export class WorkPermitsController {
   @Get()
   findAll(@CurrentUser() currentUser: AuthenticatedUser): Promise<WorkPermit[]> {
     return this.workPermitsService.findAll(scopeFromUser(currentUser));
+  }
+
+  // Antes de ':id', senão "emitter-status" seria lido como o id de uma PET.
+  @Can('pet.emitir')
+  @Get('emitter-status')
+  emitterStatus(@CurrentUser() currentUser: AuthenticatedUser): Promise<EmitterStatus> {
+    return this.workPermitsService.emitterStatus(currentUser.id, scopeFromUser(currentUser));
+  }
+
+  @Can('pet.assinar')
+  @Post(':id/watch-link')
+  @HttpCode(HttpStatus.CREATED)
+  createWatchLink(
+    @Param('id', WorkPermitIdParam) id: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<{ token: string; validUntil: string | null }> {
+    return this.workPermitsService.createWatchToken(id, scopeFromUser(currentUser));
   }
 
   @Get(':id')

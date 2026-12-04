@@ -7,6 +7,7 @@ import {
   WorkPermitCriticalAlert,
   WorkPermitFireWatchRound,
   WorkPermitGasReading,
+  WorkPermitHazard,
   WorkPermitReading,
   WorkPermitStatus,
   WorkPermitTeamMember,
@@ -14,6 +15,7 @@ import {
 
 export interface AddReadingData {
   gas: WorkPermitGasReading;
+  o2Cause?: string;
 }
 
 export interface CreateWorkPermitData {
@@ -48,6 +50,8 @@ export interface CreateWorkPermitData {
   checklist?: Record<string, WorkPermitChecklistAnswer>;
   fireWatchRounds?: WorkPermitFireWatchRound[];
   validUntil?: Date;
+  hazards?: WorkPermitHazard[];
+  o2Cause?: string;
 }
 
 export interface CloseWorkPermitData {
@@ -75,6 +79,8 @@ export interface IWorkPermitRepository {
   // `null` quando a PET não existe ou já está encerrada.
   close(id: string, data: CloseWorkPermitData): Promise<WorkPermit | null>;
   addReading(id: string, data: AddReadingData): Promise<WorkPermit | null>;
+  setWatchTokenHash(id: string, hash: string): Promise<void>;
+  findByWatchTokenHash(hash: string): Promise<WorkPermit | null>;
   savePhoto(id: string, mime: string, data: Buffer): Promise<WorkPermit | null>;
   findPhoto(id: string): Promise<{ mime: string; data: Buffer } | null>;
   updateTenancy(

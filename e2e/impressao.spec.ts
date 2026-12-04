@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 /**
  * Impressão da PET: só o documento vai para o papel, solto no body (é o que
- * permite paginar), sempre com as oito seções.
+ * permite paginar), sempre com as nove seções.
  */
 test('imprime a PET como documento formal, sem o aplicativo em volta', async ({ page }) => {
   await page.addInitScript(() => {
@@ -22,13 +22,14 @@ test('imprime a PET como documento formal, sem o aplicativo em volta', async ({ 
   await expect(page.locator('app-root')).toBeHidden();
   await expect(doc.locator('h2')).toHaveText([
     '1. Identificação do serviço',
-    '2. Medição atmosférica',
-    '3. Equipe da permissão',
-    '4. Lista de verificação',
-    '5. Registro fotográfico do local',
-    '6. Ocorrências durante a vigência',
-    '7. Encerramento',
-    '8. Assinaturas eletrônicas',
+    '2. Perigos e medidas de controle',
+    '3. Medição atmosférica',
+    '4. Equipe da permissão',
+    '5. Lista de verificação',
+    '6. Registro fotográfico do local',
+    '7. Ocorrências durante a vigência',
+    '8. Encerramento',
+    '9. Assinaturas eletrônicas',
   ]);
   expect(await doc.evaluate((el) => getComputedStyle(el).position)).toBe('static');
 
@@ -43,6 +44,6 @@ test('imprime a PET como documento formal, sem o aplicativo em volta', async ({ 
   await page.locator('app-pet-manager .dialog').getByRole('button', { name: /Imprimir/ }).click();
   await page.emulateMedia({ media: 'print' });
   await expect(doc).toBeVisible();
-  await expect(doc.locator('h2')).toHaveCount(8);
+  await expect(doc.locator('h2')).toHaveCount(9);
   await expect(page.locator('app-root')).toBeHidden();
 });

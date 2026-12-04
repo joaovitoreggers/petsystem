@@ -9,6 +9,7 @@ export interface CreateUserData {
   phone?: string | null;
   companyGroupId: string | null;
   branchId: string | null;
+  teamMemberRegistration?: string | null;
 }
 
 export interface UpdateUserData {
@@ -19,6 +20,7 @@ export interface UpdateUserData {
   phone?: string | null;
   companyGroupId?: string | null;
   branchId?: string | null;
+  teamMemberRegistration?: string | null;
 }
 
 /**

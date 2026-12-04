@@ -11,6 +11,15 @@ export const MAX_VALIDITY_MINUTES = 12 * 60;
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+export const SUPERVISOR_DOCUMENT = 'NR-33 Supervisor';
+export const O2_REFERENCE = 20.9;
+export const O2_TOLERANCE = 0.2;
+
+/** Oxigênio longe de 20,9% pede a causa, mesmo dentro da faixa permitida. */
+export function needsO2Cause(o2: number): boolean {
+  return Math.abs(Math.round(o2 * 100) - Math.round(O2_REFERENCE * 100)) > Math.round(O2_TOLERANCE * 100);
+}
+
 /** Documentos exigidos (ASO e treinamento de cada área) que faltam ou venceram. */
 export function documentProblems(
   documents: Record<string, string> | undefined,

@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'crypto';
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { EmergencyContactsService } from '../emergency-contacts/emergency-contacts.service';
+import { EPHEMERAL_STORE, type EphemeralStore } from '../ephemeral-store/ephemeral-store';
 import { WorkPermit } from '../work-permits/entities/work-permit.entity';
 import { WorkPermitsService } from '../work-permits/work-permits.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -10,9 +11,12 @@ import {
   ActiveEvacuation,
   PublicEvacuationStatus,
   TriggerEvacuationResult,
+  WatchAlarmStatus,
 } from './evacuation.types';
 
 const NOT_FOUND_MESSAGE = 'Alerta de evacuação não encontrado';
+const WATCH_LINK_INVALID = 'Este link não vale mais';
+const WATCH_ALARM_LOCK_MS = 30_000;
 
 // O link público mostra nome do responsável e local: vale enquanto a
 // emergência é recente, não para sempre.
@@ -35,12 +39,15 @@ function isLinkExpired(alert: { triggeredAt: Date; resolvedAt: Date | null }, no
  */
 @Injectable()
 export class EvacuationService {
+  private readonly logger = new Logger(EvacuationService.name);
+
   constructor(
     @Inject(EVACUATION_ALERT_REPOSITORY)
     private readonly evacuationAlertRepository: IEvacuationAlertRepository,
     private readonly workPermitsService: WorkPermitsService,
     private readonly emergencyContactsService: EmergencyContactsService,
     private readonly notificationsService: NotificationsService,
+    @Inject(EPHEMERAL_STORE) private readonly store: EphemeralStore,
   ) {}
 
   async trigger(workPermitId: string | null, scope: TenantScope): Promise<TriggerEvacuationResult> {
@@ -65,17 +72,127 @@ export class EvacuationService {
       branchId: scope.branchId,
     });
 
-    const contacts = await this.emergencyContactsService.findAll(scope);
-    const statusUrl = this.notificationsService.buildStatusLink(token);
-    const message = this.composeMessage(permit, statusUrl);
-    const deliveries = await this.notificationsService.notifyContacts(contacts, message);
+    const { statusUrl, contacts, deliveries } = await this.notifyBrigade(alert.id, permit, token, scope, 'EVACUACAO ACIONADA');
 
     return {
       alertId: alert.id,
       statusUrl,
-      contactsNotified: contacts.length,
+      contactsNotified: contacts,
       deliveries,
     };
+  }
+
+  /**
+   * Alarme acionado pelo vigia na tela do QR, sem sessão: o segredo do link é a
+   * autorização. Um alarme em aberto por PET — repetir o toque não reenvia
+   * mensagens, a menos que nenhuma tenha saído. Encerrar continua restrito a
+   * quem tem login.
+   */
+  async triggerFromWatch(watchToken: string): Promise<WatchAlarmStatus> {
+    const permit = await this.requireWatchPermit(watchToken);
+    const scope = this.permitScope(permit);
+    const lockKey = `watch-alarm:${permit.id}`;
+    // Com o armazenamento fora do ar, o alarme sai mesmo assim: duplicar é
+    // melhor do que não avisar.
+    const attempts = await this.store.increment(lockKey, WATCH_ALARM_LOCK_MS).catch(() => 1);
+    if (attempts > 1) {
+      throw new ConflictException('O alarme já está sendo enviado. Aguarde um instante.');
+    }
+    try {
+      const current = await this.openAlertOf(permit);
+      if (!current || current.brigadeNotified === false) {
+        const token = randomBytes(32).toString('base64url');
+        let alertId = current?.id;
+        if (alertId) {
+          await this.evacuationAlertRepository.setPublicTokenHash(alertId, hashToken(token));
+        } else {
+          alertId = (
+            await this.evacuationAlertRepository.create({
+              publicTokenHash: hashToken(token),
+              workPermitId: permit.id,
+              companyGroupId: scope.companyGroupId,
+              branchId: scope.branchId,
+            })
+          ).id;
+        }
+        this.logger.warn(`Alarme acionado pela tela do vigia: ${permit.id}`);
+        await this.notifyBrigade(alertId, permit, token, scope, 'EVACUACAO ACIONADA PELO VIGIA');
+      }
+      return this.alarmStatus(permit);
+    } finally {
+      await this.store.delete(lockKey).catch(() => undefined);
+    }
+  }
+
+  async watchAlarmStatus(watchToken: string): Promise<WatchAlarmStatus> {
+    return this.alarmStatus(await this.requireWatchPermit(watchToken));
+  }
+
+  private async requireWatchPermit(watchToken: string): Promise<WorkPermit> {
+    const permit = await this.workPermitsService.findByWatchToken(watchToken);
+    if (!permit?.companyGroupId) {
+      throw new NotFoundException(WATCH_LINK_INVALID);
+    }
+    return permit;
+  }
+
+  // Papel sem privilégio, recortado no grupo/filial da PET (ver getPublicStatus).
+  private permitScope(permit: WorkPermit): TenantScope {
+    return { role: 'public-status', companyGroupId: permit.companyGroupId, branchId: permit.branchId };
+  }
+
+  private async openAlertOf(permit: WorkPermit) {
+    const [alert] = await this.evacuationAlertRepository.findUnresolvedByWorkPermit(
+      permit.id,
+      permit.companyGroupId as string,
+    );
+    return alert;
+  }
+
+  // Retirada geral da empresa ou da filial da PET.
+  private async openGeneralAlert(permit: WorkPermit) {
+    const alerts = await this.evacuationAlertRepository.findUnresolved({
+      ...this.permitScope(permit),
+      branchId: null,
+    });
+    return alerts.find(
+      (a) =>
+        !a.workPermitId &&
+        a.companyGroupId === permit.companyGroupId &&
+        (!a.branchId || a.branchId === permit.branchId) &&
+        !isLinkExpired(a),
+    );
+  }
+
+  private async alarmStatus(permit: WorkPermit): Promise<WatchAlarmStatus> {
+    const own = await this.openAlertOf(permit);
+    const general = await this.openGeneralAlert(permit);
+    return {
+      active: !!own,
+      triggeredAt: own?.triggeredAt.toISOString() ?? null,
+      brigadeNotified: !!own && own.brigadeNotified !== false,
+      generalSince: general?.triggeredAt.toISOString() ?? null,
+    };
+  }
+
+  private async notifyBrigade(
+    alertId: string,
+    permit: WorkPermit | null,
+    token: string,
+    scope: TenantScope,
+    headline: string,
+  ) {
+    let sent = false;
+    try {
+      const contacts = await this.emergencyContactsService.findAll(scope);
+      const statusUrl = this.notificationsService.buildStatusLink(token);
+      const message = this.composeMessage(headline, permit, statusUrl);
+      const deliveries = await this.notificationsService.notifyContacts(contacts, message);
+      sent = deliveries.some((d) => d.sms === 'sent' || d.whatsapp === 'sent');
+      return { statusUrl, contacts: contacts.length, deliveries };
+    } finally {
+      await this.evacuationAlertRepository.setBrigadeNotified(alertId, sent);
+    }
   }
 
   async resolve(id: string, scope: TenantScope): Promise<void> {
@@ -156,8 +273,8 @@ export class EvacuationService {
   // codificação inteira pra UCS-2, que cabe só 70 — o mesmo texto viraria
   // 3 segmentos em vez de 1. WhatsApp não tem essa restrição, mas usar a
   // mesma mensagem nos dois canais é mais simples que manter duas versões.
-  private composeMessage(permit: WorkPermit | null, statusUrl: string): string {
+  private composeMessage(headline: string, permit: WorkPermit | null, statusUrl: string): string {
     const where = permit ? `${permit.location} - ${permit.unit}` : 'frentes de trabalho ativas';
-    return `EVACUACAO ACIONADA - ${where}. Acompanhe a situacao em tempo real: ${statusUrl}`;
+    return `${headline} - ${where}. Acompanhe a situacao em tempo real: ${statusUrl}`;
   }
 }

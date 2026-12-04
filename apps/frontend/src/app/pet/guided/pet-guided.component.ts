@@ -12,13 +12,16 @@ import {
   riskAreaPlain,
 } from '../pet-mock-data';
 import { PetStateService } from '../pet-state.service';
+import { PetHazardsComponent } from '../hazards-picker/pet-hazards.component';
+import { PetO2CauseComponent } from '../hazards-picker/pet-o2-cause.component';
+import { HAZARD_CATALOG } from '../hazards';
 import { AREA_ICON, SERVICE_OPTIONS, ServiceOption, pageQuestion } from './guided-flow';
 import { SpeechService } from './speech.service';
 
 const HOUR_CHOICES = [2, 4, 8];
 
 interface SummaryRow {
-  icon: 'pin' | 'alert' | 'wrench' | 'clock' | 'team' | 'gauge' | 'check' | 'camera';
+  icon: 'shield' | 'pin' | 'alert' | 'wrench' | 'clock' | 'team' | 'gauge' | 'check' | 'camera';
   label: string;
   value: string;
 }
@@ -31,7 +34,7 @@ interface SummaryRow {
 @Component({
   selector: 'app-pet-guided',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, PetHazardsComponent, PetO2CauseComponent],
   templateUrl: './pet-guided.component.html',
   styleUrl: './pet-guided.component.scss',
 })
@@ -90,6 +93,9 @@ export class PetGuidedComponent implements OnDestroy {
     if (page.kind === 'onde') parts.push(...this.state.companyLocations().map((l) => l.name), 'Outro lugar');
     if (page.kind === 'perigo') parts.push(...this.areas.map((a) => a.plain));
     if (page.kind === 'servico') parts.push(...this.services.map((s) => s.label));
+    if (page.kind === 'cuidados') {
+      parts.push(...HAZARD_CATALOG[page.areaId].map((h) => `${h.hazard}: ${h.control}`), 'Outro perigo');
+    }
     if (page.kind === 'ar' && this.gasStatus(page.gas) === 'bad') parts.push('Pare. Não entre. O ar está perigoso.');
     if (page.kind === 'pergunta') {
       parts.push(NOT_APPLICABLE_KEYS.has(page.key) ? 'Sim, não, ou não se usa aqui?' : 'Sim ou não?');
@@ -170,6 +176,7 @@ export class PetGuidedComponent implements OnDestroy {
       { icon: 'pin', label: 'Lugar', value: `${f.local} · ${f.unidade}` },
       { icon: 'alert', label: 'Perigos', value: this.state.selectedAreas().map(riskAreaPlain).join(', ') },
       { icon: 'wrench', label: 'Serviço', value: f.descricao },
+      { icon: 'shield', label: 'Cuidados', value: this.state.hazards().map((h) => `${h.hazard}: ${h.control}`).join('; ') },
       { icon: 'clock', label: 'Vale até', value: f.fim || '8 horas a partir de agora' },
       { icon: 'team', label: this.confined() ? 'Entram' : 'Fazem o serviço', value: names(this.state.authorizedTeam()) },
       { icon: 'team', label: 'Vigiam', value: names(this.state.vigiaTeam()) },

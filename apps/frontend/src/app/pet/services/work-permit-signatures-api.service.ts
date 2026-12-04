@@ -8,7 +8,7 @@ import type {
 import { environment } from '../../../environments/environment';
 import { segment } from '../url-params';
 
-export type SignaturePetRole = 'emitente' | 'executante' | 'encerrante';
+export type SignaturePetRole = 'emitente' | 'executante' | 'vigia' | 'encerrante';
 export type SignatureLifecycleEvent = 'abertura' | 'encerramento';
 export type SignatureMethod = 'biometria' | 'cracha_pin' | 'sms_otp';
 export type OtpChannel = 'sms' | 'whatsapp';

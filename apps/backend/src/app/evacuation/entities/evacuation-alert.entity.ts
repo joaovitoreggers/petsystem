@@ -29,6 +29,11 @@ export class EvacuationAlert {
   @Column({ name: 'branch_id', type: 'uuid', nullable: true })
   branchId!: string | null;
 
+  // Se alguma mensagem chegou a sair para a brigada. `false` deixa o vigia
+  // reenviar; nulo enquanto o envio está em andamento (e em alertas antigos).
+  @Column({ name: 'brigade_notified', type: 'boolean', nullable: true })
+  brigadeNotified!: boolean | null;
+
   @CreateDateColumn({ name: 'triggered_at' })
   triggeredAt!: Date;
 
