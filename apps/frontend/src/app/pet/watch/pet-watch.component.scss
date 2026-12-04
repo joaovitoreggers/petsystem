@@ -69,3 +69,48 @@
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
+.watch__alarm {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border-subtle);
+}
+.watch__alarm-question {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--text-strong);
+  text-align: center;
+}
+.watch__alarm-error {
+  font-weight: 700;
+  color: var(--status-bad);
+}
+.watch__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 64px;
+  padding: var(--space-3);
+  border: 2px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 1.3rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.watch__button--alarm {
+  color: #fff;
+  background: var(--status-bad);
+  border-color: var(--status-bad);
+}
+.watch__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

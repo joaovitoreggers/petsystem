@@ -32,9 +32,16 @@ a tela (`apps/frontend/src/app/pet/emission-rules.ts`) e o sandbox as repetem.
 
 Quem pode assinar gera, no detalhe da PET ou logo após emitir, um QR que abre
 `/vigia/<token>` no celular do vigia (33.5.7.2): situação, validade, local,
-equipe, perigos e últimas medições, atualizados a cada 30 s. É só leitura (não
-há botão de alarme), some quando a PET encerra ou vence, e gerar outro invalida
-o anterior. Depende de internet: sem conexão, mostra o último retrato com aviso.
+equipe, perigos e últimas medições, atualizados a cada 30 s. Some quando a PET
+encerra ou vence, e gerar outro invalida o anterior. Depende de internet: sem
+conexão, mostra o último retrato com aviso.
+
+O botão **ALARME** funciona em dois toques ("SIM, ACIONAR"; o "Não" fica no
+lugar do primeiro botão). Registra a evacuação da PET e envia mensagem à
+brigada. Há um alarme em aberto por PET: repetir não reenvia, a menos que
+nenhuma mensagem tenha saído, e a tela então manda avisar por rádio ou
+telefone. Quem encerra o alarme é quem tem login. Sem internet, ou com a PET
+vencida, o botão não envia: o rádio ou telefone continua indispensável.
 
 ## Clareza no preenchimento
 

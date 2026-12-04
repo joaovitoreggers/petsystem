@@ -56,7 +56,8 @@ import { RouterLink } from '@angular/router';
       <p>
         Quem recebe o link (QR) do vigia vê, sem login, local, unidade, áreas de risco, perigos, medições do
         ar, o responsável e o nome e a função de cada integrante da equipe, sem matrícula nem foto. O link
-        deixa de funcionar quando a PET é encerrada ou vence, ou quando um novo é gerado.
+        deixa de funcionar quando a PET é encerrada ou vence, ou quando um novo é gerado. Esse link também
+        permite acionar o alarme daquela PET, o que envia mensagem à brigada cadastrada.
       </p>
 
       <h2>Seus direitos</h2>

@@ -33,7 +33,17 @@ export class SandboxService {
   private data: SandboxData | null = null;
   private backend: SandboxBackend | null = null;
 
-  constructor(private readonly authToken: AuthTokenService) {}
+  constructor(private readonly authToken: AuthTokenService) {
+    // O link do vigia abre em outra aba: o que ela gravar (um alarme) precisa
+    // aparecer aqui, e não ser apagado pela próxima gravação desta.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === DATA_KEY && event.newValue && this.data) {
+          Object.assign(this.data, JSON.parse(event.newValue) as SandboxData);
+        }
+      });
+    }
+  }
 
   get active(): boolean {
     return isSandboxActive();

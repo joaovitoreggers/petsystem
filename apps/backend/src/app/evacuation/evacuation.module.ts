@@ -6,6 +6,7 @@ import { WorkPermitsModule } from '../work-permits/work-permits.module';
 import { EvacuationAlert } from './entities/evacuation-alert.entity';
 import { EvacuationController } from './evacuation.controller';
 import { EvacuationService } from './evacuation.service';
+import { WatchAlarmController } from './watch-alarm.controller';
 import { EVACUATION_ALERT_REPOSITORY } from './repositories/evacuation-alert-repository.interface';
 import { EvacuationAlertRepository } from './repositories/evacuation-alert.repository';
 
@@ -16,7 +17,7 @@ import { EvacuationAlertRepository } from './repositories/evacuation-alert.repos
     EmergencyContactsModule,
     NotificationsModule,
   ],
-  controllers: [EvacuationController],
+  controllers: [EvacuationController, WatchAlarmController],
   providers: [
     { provide: EVACUATION_ALERT_REPOSITORY, useClass: EvacuationAlertRepository },
     EvacuationService,

@@ -34,12 +34,15 @@ grupo de empresas e, se tiverem filial, à própria filial.
 Além do papel, **liberar PET de espaço confinado** exige que a conta esteja ligada
 a um cadastro de funcionário com o documento "NR-33 Supervisor" em dia (vale
 também para admin). O vínculo é feito em Usuários; um cadastro serve a uma conta
-só. O link do vigia é a única visão de PET sem login (ver `URLS.md`).
+só. O link do vigia é a única visão de PET sem login (ver `URLS.md`) e permite,
+também sem login, acionar o alarme daquela PET; encerrar o alarme exige conta.
 
 ## Limites conhecidos
 
 - Quem pode editar usuários e funcionários pode ligar a própria conta a um
   cadastro e lançar o documento: o sistema não confere o certificado.
+- Quem receber o link do vigia repassado consegue acionar o alarme enquanto a
+  PET estiver em vigor. Gerar um link novo corta o antigo.
 
 - A PET é visível a todos os perfis, inclusive os alertas dela sobre documento
   vencido de um integrante.

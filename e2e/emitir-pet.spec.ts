@@ -181,6 +181,14 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await expect(visitor.getByRole('heading', { name: 'Permissão em vigor' })).toBeVisible();
   await expect(visitor.getByText('Marcos D. Wolff')).toBeVisible();
   await expect(visitor.getByText('05221')).toHaveCount(0);
+  // Alarme em dois toques; sem Twilio no teste, a tela manda avisar por rádio.
+  await visitor.getByRole('button', { name: 'ALARME', exact: true }).click();
+  await visitor.getByRole('button', { name: 'Não', exact: true }).click();
+  await visitor.getByRole('button', { name: 'ALARME', exact: true }).click();
+  await visitor.getByRole('button', { name: 'SIM, ACIONAR' }).click();
+  await expect(visitor.getByRole('heading', { name: 'ALARME ACIONADO. Todos devem sair.' })).toBeVisible();
+  await expect(visitor.getByText('Nenhuma mensagem saiu para a brigada.')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'ENVIAR O ALARME DE NOVO' })).toBeVisible();
   await openLink();
   await visitor.reload();
   await expect(visitor.getByRole('heading', { name: 'Este link não vale mais' })).toBeVisible();

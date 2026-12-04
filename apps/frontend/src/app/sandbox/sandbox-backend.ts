@@ -252,7 +252,8 @@ export class SandboxBackend {
       case 'evacuation':
         return this.evacuation(method, rest, body);
       case 'watch':
-        return method === 'GET' ? this.watchView(rest[0]) : fail(404, 'Rota não encontrada');
+        if (rest[1] === 'alarm') return this.watchAlarm(method, rest[0]);
+        return method === 'GET' && !rest[1] ? this.watchView(rest[0]) : fail(404, 'Rota não encontrada');
       case 'pet-analysis':
         return this.petAnalysis();
       default:
@@ -831,10 +832,39 @@ export class SandboxBackend {
   }
 
   // Link do vigia: público, só de leitura, vale enquanto a PET vale.
-  private watchView(token: string): SandboxResult {
+  private watchedPet(token: string) {
     const petId = Object.entries(this.data.watchTokens ?? {}).find(([, value]) => value === token)?.[0];
     const pet = this.data.pets.find((p) => p.id === petId);
     if (!pet || pet.status === 'fechada' || isExpired(pet)) return fail(404, 'Este link não vale mais');
+    return pet;
+  }
+
+  // Alarme do vigia: um em aberto por PET; no sandbox nada é enviado.
+  private watchAlarm(method: string, token: string): SandboxResult {
+    const pet = this.watchedPet(token);
+    const open = () => this.data.alerts.filter((a) => !a.resolvedAt);
+    if (method === 'POST' && !open().some((a) => a.workPermitId === pet.id)) {
+      this.data.alerts.push({
+        id: newId(),
+        publicToken: publicToken(),
+        workPermitId: pet.id,
+        triggeredAt: new Date().toISOString(),
+        resolvedAt: null,
+      });
+    } else if (method !== 'GET' && method !== 'POST') {
+      return fail(404, 'Rota não encontrada');
+    }
+    const own = open().find((a) => a.workPermitId === pet.id);
+    return ok({
+      active: !!own,
+      triggeredAt: own?.triggeredAt ?? null,
+      brigadeNotified: false,
+      generalSince: open().find((a) => !a.workPermitId)?.triggeredAt ?? null,
+    });
+  }
+
+  private watchView(token: string): SandboxResult {
+    const pet = this.watchedPet(token);
     return ok({
       id: pet.id,
       location: pet.location,

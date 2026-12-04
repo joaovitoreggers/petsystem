@@ -30,7 +30,7 @@ interface WatchLink {
         <div class="dialog" role="dialog" aria-label="Tela do vigia" (click)="$event.stopPropagation()">
           <div class="dialog-title">Tela do vigia</div>
           <div class="dialog-body">
-            Peça ao vigia para apontar a câmera para o código. Gerar um novo faz o anterior deixar de valer.
+            Peça ao vigia para apontar a câmera para o código. A tela dele mostra a PET e tem o botão de alarme: entregue só a ele. Gerar um novo código faz o anterior deixar de valer.
           </div>
           <img class="watch-link__qr" [src]="l.qr" alt="QR da tela do vigia" />
           <a class="watch-link__url" [href]="l.url" target="_blank" rel="noopener noreferrer">{{ l.url }}</a>

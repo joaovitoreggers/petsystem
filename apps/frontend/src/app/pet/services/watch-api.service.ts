@@ -19,12 +19,27 @@ export interface WatchView {
   hazards: PetHazard[];
 }
 
-/** Rota pública do link do vigia: o segredo do link é a autorização. */
+export interface WatchAlarmStatus {
+  active: boolean;
+  triggeredAt: string | null;
+  brigadeNotified: boolean;
+  generalSince: string | null;
+}
+
+/** Rotas públicas do link do vigia: o segredo do link é a autorização. */
 @Injectable({ providedIn: 'root' })
 export class WatchApiService {
   constructor(private readonly http: HttpClient) {}
 
   view(token: string): Observable<WatchView> {
     return this.http.get<WatchView>(`${environment.apiUrl}/watch/${segment(token)}`);
+  }
+
+  alarm(token: string): Observable<WatchAlarmStatus> {
+    return this.http.get<WatchAlarmStatus>(`${environment.apiUrl}/watch/${segment(token)}/alarm`);
+  }
+
+  triggerAlarm(token: string): Observable<WatchAlarmStatus> {
+    return this.http.post<WatchAlarmStatus>(`${environment.apiUrl}/watch/${segment(token)}/alarm`, {});
   }
 }

@@ -383,9 +383,14 @@ export class WorkPermitsService {
   }
 
   // Sem sessão: o segredo do link é a autorização. Vale enquanto a PET vale.
-  async watchView(token: string): Promise<WatchView | null> {
+  async findByWatchToken(token: string): Promise<WorkPermit | null> {
     const permit = await this.workPermitRepository.findByWatchTokenHash(hashToken(token));
-    if (!permit || permit.status === 'fechada' || isExpired(permit)) {
+    return !permit || permit.status === 'fechada' || isExpired(permit) ? null : permit;
+  }
+
+  async watchView(token: string): Promise<WatchView | null> {
+    const permit = await this.findByWatchToken(token);
+    if (!permit) {
       return null;
     }
     return {

@@ -30,6 +30,7 @@ export class EvacuationAlertRepository implements IEvacuationAlertRepository {
       companyGroupId: data.companyGroupId,
       branchId: data.branchId,
       resolvedAt: null,
+      brigadeNotified: null,
     });
     return this.repository.save(alert);
   }
@@ -40,6 +41,22 @@ export class EvacuationAlertRepository implements IEvacuationAlertRepository {
       order: { triggeredAt: 'DESC' },
       take: 20,
     });
+  }
+
+  findUnresolvedByWorkPermit(workPermitId: string, companyGroupId: string): Promise<EvacuationAlert[]> {
+    return this.repository.find({
+      where: { workPermitId, companyGroupId, resolvedAt: IsNull() },
+      order: { triggeredAt: 'DESC' },
+      take: 1,
+    });
+  }
+
+  async setBrigadeNotified(id: string, notified: boolean): Promise<void> {
+    await this.repository.update({ id }, { brigadeNotified: notified });
+  }
+
+  async setPublicTokenHash(id: string, publicTokenHash: string): Promise<void> {
+    await this.repository.update({ id }, { publicTokenHash });
   }
 
   async markResolved(id: string): Promise<void> {

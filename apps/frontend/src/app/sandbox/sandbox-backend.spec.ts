@@ -169,6 +169,17 @@ describe('SandboxBackend', () => {
     expect(emit({ gas: { o2: 20.2, co: 0, h2s: 0, lel: 0 }, o2Cause: 'Ar úmido' })).toBe(201);
   });
 
+  it('o vigia aciona o alarme sem sessão, um só por PET, e nada é enviado', () => {
+    const { data, call } = setup();
+    const open = data.pets.find((p) => p.status === 'aberta' && p.team)!;
+    const { token } = call('POST', `/work-permits/${open.id}/watch-link`);
+    const anonymous = new SandboxBackend(data, () => undefined, () => null, 'http://localhost');
+    anonymous.handle('POST', `/watch/${token}/alarm`);
+    const status = anonymous.handle('POST', `/watch/${token}/alarm`).body;
+    expect(status).toMatchObject({ active: true, brigadeNotified: false });
+    expect(data.alerts.filter((a) => a.workPermitId === open.id)).toHaveLength(1);
+  });
+
   it('serves the watch link without a session until the PET closes', () => {
     const { data, call, status } = setup();
     const open = data.pets.find((p) => p.status === 'aberta' && p.team)!;
