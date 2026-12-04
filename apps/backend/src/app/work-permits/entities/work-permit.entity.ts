@@ -64,6 +64,12 @@ export interface WorkPermitTeamMember {
   petRole: WorkPermitTeamRole;
 }
 
+export interface WorkPermitHazard {
+  id: string;
+  hazard: string;
+  control: string;
+}
+
 /** Índice que garante uma única PET por rascunho assinado. */
 export const DRAFT_ID_CONSTRAINT = 'UQ_work_permits_draft_id';
 
@@ -188,6 +194,19 @@ export class WorkPermit {
 
   @Column({ name: 'fire_watch_rounds', type: 'jsonb', nullable: true })
   fireWatchRounds?: WorkPermitFireWatchRound[];
+
+  // Perigos presentes e a medida de controle confirmada de cada um.
+  @Column({ type: 'jsonb', nullable: true })
+  hazards?: WorkPermitHazard[];
+
+  // Causa conhecida e controlada quando o oxigênio se afasta de 20,9%.
+  @Column({ name: 'o2_cause', type: 'varchar', nullable: true })
+  o2Cause?: string | null;
+
+  // Hash do segredo do link do vigia (o segredo em si não é guardado).
+  @Index()
+  @Column({ name: 'watch_token_hash', type: 'varchar', nullable: true, select: false })
+  watchTokenHash?: string | null;
 
   // Foto do ponto de entrada (etapa "Checklist e foto" do assistente). O
   // binário fica fora das consultas normais (`select: false`) — só a rota de

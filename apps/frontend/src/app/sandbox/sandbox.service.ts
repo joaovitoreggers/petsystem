@@ -14,7 +14,7 @@ const todayIso = () => {
 };
 import { SandboxData, SandboxProfile } from './sandbox-types';
 
-const DATA_KEY = 'pet-sandbox.data.v3';
+const DATA_KEY = 'pet-sandbox.data.v4';
 
 const PROFILE_EMAIL: Record<SandboxProfile, string> = {
   'platform-admin': 'plataforma@demo.pitantech',

@@ -41,6 +41,8 @@ export function openingContent(body: Fields): string {
     plannedEnd: body['plannedEnd'] ?? null,
     checklist: body['checklist'] ?? {},
     fireWatchRounds: body['fireWatchRounds'] ?? [],
+    hazards: body['hazards'] ?? [],
+    o2Cause: body['o2Cause'] ?? null,
   });
 }
 

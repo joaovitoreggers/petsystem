@@ -60,6 +60,7 @@ export interface CreateUserInput {
   phone?: string;
   companyGroupId?: string;
   branchId?: string;
+  teamMemberRegistration?: string | null;
 }
 
 export interface UpdateUserInput {
@@ -70,6 +71,7 @@ export interface UpdateUserInput {
   phone?: string;
   companyGroupId?: string;
   branchId?: string | null;
+  teamMemberRegistration?: string | null;
 }
 
 /**
@@ -97,6 +99,24 @@ export class UsersService {
     const branch = await this.branchRepository.findOne({ where: { id: branchId } });
     if (!branch || branch.companyGroupId !== companyGroupId) {
       throw new BadRequestException('A filial informada não pertence ao grupo de empresas do usuário');
+    }
+  }
+
+  // Um cadastro de funcionário é de uma pessoa só: duas contas ligadas à mesma
+  // matrícula emprestariam a capacitação de uma para a outra.
+  private async assertRegistrationFree(
+    registration: string | null | undefined,
+    companyGroupId: string | null,
+    userId: string | null,
+  ): Promise<void> {
+    if (!registration) {
+      return;
+    }
+    const taken = (await this.userRepository.findAll()).some(
+      (u) => u.id !== userId && u.companyGroupId === companyGroupId && u.teamMemberRegistration === registration,
+    );
+    if (taken) {
+      throw new ConflictException('Este cadastro de funcionário já está ligado a outro usuário');
     }
   }
 
@@ -132,6 +152,8 @@ export class UsersService {
     const { companyGroupId, branchId } = resolveTenancy(data.role, data.companyGroupId, data.branchId, scope);
     await this.assertBranchInGroup(branchId, companyGroupId);
 
+    await this.assertRegistrationFree(data.teamMemberRegistration, companyGroupId, null);
+
     const passwordHash = await bcrypt.hash(data.password, SALT_ROUNDS);
     return this.userRepository.create({
       name: data.name,
@@ -141,6 +163,7 @@ export class UsersService {
       phone: data.phone,
       companyGroupId,
       branchId,
+      teamMemberRegistration: data.teamMemberRegistration ?? null,
     });
   }
 
@@ -171,6 +194,7 @@ export class UsersService {
       scope,
     );
     await this.assertBranchInGroup(branchId, companyGroupId);
+    await this.assertRegistrationFree(data.teamMemberRegistration, companyGroupId, id);
 
     const passwordHash = data.password
       ? await bcrypt.hash(data.password, SALT_ROUNDS)
@@ -184,6 +208,7 @@ export class UsersService {
       phone: data.phone,
       companyGroupId,
       branchId,
+      teamMemberRegistration: data.teamMemberRegistration,
     });
 
     this.sessionCache?.invalidate(id);

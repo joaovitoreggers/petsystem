@@ -1,4 +1,5 @@
 import { IsEmail, IsIn, IsOptional, MaxLength, IsString, IsUUID, Matches, MinLength } from 'class-validator';
+import { REGISTRATION_FORMAT } from '../../common/url-params';
 
 export const USER_ROLES = [
   'platform-admin',
@@ -42,4 +43,9 @@ export class CreateUserDto {
   @IsOptional()
   @IsUUID()
   branchId?: string;
+
+  // Matrícula do cadastro de funcionário desta pessoa; `null` desfaz o vínculo.
+  @IsOptional()
+  @Matches(REGISTRATION_FORMAT)
+  teamMemberRegistration?: string | null;
 }

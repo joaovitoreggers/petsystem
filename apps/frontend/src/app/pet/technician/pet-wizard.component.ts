@@ -27,6 +27,9 @@ import { NOT_APPLICABLE_KEYS } from '../emission-rules';
 import { resizeSitePhoto } from '../site-photo';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
 import { PetGuidedComponent } from '../guided/pet-guided.component';
+import type { GuidedSigner } from '../guided/guided-flow';
+import { PetHazardsComponent } from '../hazards-picker/pet-hazards.component';
+import { PetO2CauseComponent } from '../hazards-picker/pet-o2-cause.component';
 
 interface GaugeView {
   key: GasKey;
@@ -75,7 +78,7 @@ type WizardFieldName =
 @Component({
   selector: 'app-pet-wizard',
   standalone: true,
-  imports: [IconComponent, PetSignaturePanelComponent, PetGuidedComponent],
+  imports: [IconComponent, PetSignaturePanelComponent, PetGuidedComponent, PetHazardsComponent, PetO2CauseComponent],
   templateUrl: './pet-wizard.component.html',
   styleUrls: ['./pet-wizard.component.scss', './pet-wizard-instruments.scss'],
 })
@@ -175,7 +178,7 @@ export class PetWizardComponent implements OnDestroy {
   });
   readonly visibleCheckGroups = computed(() => (this.state.guided() ? [] : this.checkGroups()));
 
-  isSignerHidden(signer: 'emitente' | 'executante'): boolean {
+  isSignerHidden(signer: GuidedSigner): boolean {
     const page = this.state.currentGuidedPage();
     return this.state.guided() && page?.kind === 'assinar' && page.signer !== signer;
   }
@@ -500,6 +503,7 @@ export class PetWizardComponent implements OnDestroy {
   readonly showLocationPicker = signal(false);
   readonly riskAreaNames = riskAreaNames;
   readonly riskAreaNr = riskAreaNr;
+  readonly riskAreaPlain = riskAreaPlain;
   readonly plainChecklist = PLAIN_CHECKLIST;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -568,6 +572,25 @@ export class PetWizardComponent implements OnDestroy {
 
   onExecutanteSigned(): void {
     this.state.setExecutorSigned(true);
+  }
+
+  // Lista de um item: trocar de vigia recria o painel, sem herdar a assinatura.
+  readonly watchSigners = computed(() => {
+    const member = this.state.watchMember();
+    return member ? [member] : [];
+  });
+
+  onWatchRegistrationChange(event: Event): void {
+    this.state.setWatchRegistration((event.target as HTMLSelectElement).value);
+  }
+
+  onWatchSigned(): void {
+    this.state.watchSigned.set(true);
+  }
+
+  /** Papéis em que a pessoa pode precisar assinar a abertura. */
+  signsOpening(role: PetTeamRole): boolean {
+    return role === 'equipe' || (role === 'vigia' && this.state.needsWatchSignature());
   }
 }
 

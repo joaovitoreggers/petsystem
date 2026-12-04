@@ -45,6 +45,11 @@ export class User {
   @Column({ name: 'branch_id', type: 'uuid', nullable: true })
   branchId!: string | null;
 
+  // Matrícula do cadastro de funcionário desta pessoa: é de lá que vem a
+  // capacitação de supervisor exigida para liberar espaço confinado.
+  @Column({ name: 'team_member_registration', type: 'varchar', nullable: true })
+  teamMemberRegistration?: string | null;
+
   // Tokens emitidos antes desta data deixam de valer (ver JwtStrategy).
   @Column({ name: 'password_changed_at', type: 'timestamptz', nullable: true })
   passwordChangedAt?: Date | null;

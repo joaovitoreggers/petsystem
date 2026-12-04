@@ -7,6 +7,7 @@ const FIELD = ['admin', 'gestor', 'tecnico'];
 
 const PERMISSIONS = {
   'pet.emitir': FIELD,
+  'pet.assinar': FIELD,
   'pet.encerrar': FIELD,
   'pet.medir': FIELD,
   'evacuacao.encerrar': FIELD,

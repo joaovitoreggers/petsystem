@@ -29,13 +29,13 @@ import { RouterLink } from '@angular/router';
         A empresa que usa o sistema decide o que cadastra. O sistema trata: nome, e-mail, telefone, papel e
         senha (guardada apenas como hash) das contas; nome, matrícula, função, empresa, equipe, unidade,
         telefone, PIN (apenas hash) e validade de documentos como ASO e treinamentos de NR dos trabalhadores;
-        nome e telefone da brigada de emergência; dados das PETs, incluindo equipe, alertas de documento
-        vencido, medições e foto do local; e, nas assinaturas, nome, data e hora, método, endereço IP e
+        nome e telefone da brigada de emergência; dados das PETs, incluindo equipe, perigos e medidas de controle,
+        alertas de documento vencido, medições e foto do local; e, nas assinaturas, nome, data e hora, método, endereço IP e
         navegador (em alguns métodos) e a localização do aparelho, quando permitida.
       </p>
       <p>
         Enquanto uma PET é preenchida, um rascunho fica guardado no próprio aparelho por até 12 horas:
-        perigos, serviço, local e matrículas da equipe. Ele é apagado ao emitir a PET, ao escolher apagar ou
+        áreas de risco, serviço, local e matrículas da equipe. Ele é apagado ao emitir a PET, ao escolher apagar ou
         ao sair. O botão "Ouvir" usa apenas vozes instaladas no aparelho.
       </p>
       <p>
@@ -52,6 +52,11 @@ import { RouterLink } from '@angular/router';
       <p>
         Quem recebe o link de uma evacuação vê, sem login, local, unidade, áreas de risco, número de pessoas e
         o nome do responsável pela PET. O link deixa de funcionar um dia após o encerramento.
+      </p>
+      <p>
+        Quem recebe o link (QR) do vigia vê, sem login, local, unidade, áreas de risco, perigos, medições do
+        ar, o responsável e o nome e a função de cada integrante da equipe, sem matrícula nem foto. O link
+        deixa de funcionar quando a PET é encerrada ou vence, ou quando um novo é gerado.
       </p>
 
       <h2>Seus direitos</h2>

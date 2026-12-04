@@ -80,6 +80,8 @@ export class WorkPermitRepository implements IWorkPermitRepository {
       checklist: data.checklist,
       fireWatchRounds: data.fireWatchRounds,
       validUntil: data.validUntil,
+      hazards: data.hazards,
+      o2Cause: data.o2Cause,
     });
     // `insert`, não `save`: com um id repetido isto falha em vez de
     // sobrescrever a PET existente.
@@ -123,14 +125,24 @@ export class WorkPermitRepository implements IWorkPermitRepository {
         minute: '2-digit',
         timeZone: APP_TIMEZONE,
       });
-      const text = `O₂ ${o2.toFixed(1)}% · CO ${co.toFixed(0)} ppm · H₂S ${h2s.toFixed(1)} ppm · LEL ${lel.toFixed(0)}%`;
+      const cause = data.o2Cause?.trim();
+      const text = `O₂ ${o2.toFixed(1)}% · CO ${co.toFixed(0)} ppm · H₂S ${h2s.toFixed(1)} ppm · LEL ${lel.toFixed(0)}%${cause ? ` · causa do O₂: ${cause}` : ''}`;
       const violations = findGasViolations(data.gas, time);
       permit.gas = data.gas;
+      permit.o2Cause = cause || null;
       permit.readings = [...(permit.readings ?? []), { time, text }];
       permit.atmosphereAlerts = [...violations, ...(permit.atmosphereAlerts ?? [])];
       permit.alarm = violations.length > 0;
       return manager.save(permit);
     });
+  }
+
+  async setWatchTokenHash(id: string, hash: string): Promise<void> {
+    await this.repository.update({ id }, { watchTokenHash: hash });
+  }
+
+  findByWatchTokenHash(hash: string): Promise<WorkPermit | null> {
+    return this.repository.findOneBy({ watchTokenHash: hash });
   }
 
   async savePhoto(id: string, mime: string, data: Buffer): Promise<WorkPermit | null> {

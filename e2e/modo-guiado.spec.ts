@@ -31,6 +31,19 @@ test.beforeAll(async ({ request }) => {
     const updated = await request.patch(`/api/team-members/${registration}`, { headers, data: { documents } });
     expect(updated.ok()).toBeTruthy();
   }
+  // Quem libera espaço confinado precisa estar ligado a um cadastro com a
+  // capacitação de supervisor em dia.
+  const supervisor = await request.patch('/api/team-members/02988', {
+    headers,
+    data: { documents: { ASO: '2999-01-01', 'NR-33': '2999-01-01', 'NR-33 Supervisor': '2999-01-01' } },
+  });
+  expect(supervisor.ok()).toBeTruthy();
+  const accounts: { id: string; email: string }[] = await (await request.get('/api/users', { headers })).json();
+  const linked = await request.patch(`/api/users/${accounts.find((u) => u.email === 'gestor@petsystem.local')!.id}`, {
+    headers,
+    data: { teamMemberRegistration: '02988' },
+  });
+  expect(linked.ok()).toBeTruthy();
 });
 
 test('modo guiado: uma pergunta por tela, trava no ar perigoso e retoma o rascunho', async ({ page }) => {
@@ -54,6 +67,16 @@ test('modo guiado: uma pergunta por tela, trava no ar perigoso e retoma o rascun
   await next.click();
   await wizard.getByRole('button', { name: '4 horas' }).click();
   await next.click();
+
+  // Perigos: nada vem marcado; só avança com a medida confirmada.
+  const hazards = async () => {
+    await expect(question).toContainText('o que pode machucar');
+    await expect(next).toBeDisabled();
+    await wizard.locator('.hazard__toggle').first().click();
+    await wizard.getByRole('button', { name: 'Confirmar que foi feito' }).click();
+    await next.click();
+  };
+  await hazards();
 
   // Um gás por tela; valor fora do limite mostra o PARE e trava.
   const gas = wizard.locator('.guided__gas input');
@@ -95,6 +118,7 @@ test('modo guiado: uma pergunta por tela, trava no ar perigoso e retoma o rascun
   // Recarregar não apaga o preenchimento; ar e respostas são feitos de novo.
   await page.reload();
   await page.getByRole('button', { name: 'Continuar' }).click();
+  await hazards();
   await expect(question).toContainText('Oxigênio');
   await expect(gas).toHaveValue('');
   for (const value of ['20.9', '0', '0', '0']) {
@@ -124,6 +148,7 @@ test('modo guiado: uma pergunta por tela, trava no ar perigoso e retoma o rascun
   await expect(question).toHaveText('Quem libera o serviço, assine.');
   await expect(wizard.locator('[data-sig="emitente"]')).toBeVisible();
   await expect(wizard.locator('[data-sig="executante"]')).toBeHidden();
+  await expect(wizard.locator('[data-sig="vigia"]')).toBeHidden();
   await expect(next).toBeDisabled();
 
   // Nada passa da largura do celular.

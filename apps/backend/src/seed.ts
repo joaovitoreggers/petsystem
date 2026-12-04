@@ -132,7 +132,7 @@ const SEED_TEAM_MEMBERS = [
   { name: 'Cleiton A. Ferraz', registration: '09104', role: 'Auxiliar de manutenção', company: 'Termoeletro Ltda', unit: 'Medianeira', isThirdParty: true, documents: { ASO: '2026-07-22', 'NR-33': '2026-05-05', 'NR-12': '2026-12-03' } },
   { name: 'Marcos D. Wolff', registration: '05221', role: 'Operador de silo · vigia', company: 'Exemplo · Armazéns', unit: 'Matelândia', documents: { ASO: '2027-04-18', 'NR-33': '2027-01-30', 'NR-35': '2026-12-12' } },
   { name: 'Alan P. Kuhn', registration: '06712', role: 'Soldador · vigia de fogo', company: 'Exemplo · Manutenção', unit: 'Matelândia', documents: { ASO: '2026-09-19', 'NR-18': '2027-03-03', 'NR-33': '2026-10-08', 'NR-35': '2027-02-14' } },
-  { name: 'Rafael Hoffmann', registration: '02988', role: 'Téc. Segurança do Trabalho', company: 'Exemplo · SESMT', unit: 'Medianeira', documents: { ASO: '2027-06-11', 'NR-33': '2027-06-11', 'NR-35': '2027-06-11', 'NR-10': '2027-04-25' } },
+  { name: 'Rafael Hoffmann', registration: '02988', role: 'Téc. Segurança do Trabalho', company: 'Exemplo · SESMT', unit: 'Medianeira', documents: { ASO: '2027-06-11', 'NR-33': '2027-06-11', 'NR-33 Supervisor': '2027-06-11', 'NR-35': '2027-06-11', 'NR-10': '2027-04-25' } },
   { name: 'Adriana Beal', registration: '03540', role: 'Téc. Segurança do Trabalho', company: 'Exemplo · SESMT', unit: 'Céu Azul', documents: { ASO: '2027-02-27', 'NR-33': '2026-09-28', 'NR-35': '2027-01-16' } },
   { name: 'Diego F. Ostrovski', registration: '08455', role: 'Montador industrial', company: 'Altura Serviços ME', unit: 'Céu Azul', isThirdParty: true, documents: { ASO: '2026-10-30', 'NR-35': '2026-09-11', 'NR-18': '2027-01-22' } },
   { name: 'Simone K. Bertoldi', registration: '07106', role: 'Operadora de ETE', company: 'Exemplo · Utilidades', unit: 'Medianeira', documents: { ASO: '2027-05-08', 'NR-33': '2027-03-19' } },
@@ -140,6 +140,8 @@ const SEED_TEAM_MEMBERS = [
   { name: 'Patrícia L. Menegat', registration: '09630', role: 'Caldeireira', company: 'Exemplo · Utilidades', unit: 'Matelândia', documents: { ASO: '2027-07-21', 'NR-18': '2026-09-29', 'NR-13': '2027-02-05' } },
   { name: 'Éder S. Vasconcelos', registration: '08201', role: 'Eletricista de manutenção', company: 'Exemplo · Manutenção', unit: 'Missal', documents: { ASO: '2027-01-25', 'NR-10': '2027-08-09', 'NR-35': '2026-09-23', 'NR-12': '2027-03-11' } },
 ];
+
+const SUPERVISOR_REGISTRATION = '02988';
 
 async function seedTenancy(
   usersService: UsersService,
@@ -282,6 +284,23 @@ async function seed() {
       branchId: branchIdByName.get(data.unit) ?? null,
     });
     Logger.log(`Team member created: ${data.name} (mat. ${data.registration})`);
+  }
+
+  // O gestor de demonstração é ligado a um cadastro com capacitação de
+  // supervisor: sem isso ninguém libera PET de espaço confinado.
+  const supervisorScope = { role: 'admin', companyGroupId: groupId, branchId: null };
+  const supervisor = await teamMembersService.findByRegistration(SUPERVISOR_REGISTRATION, supervisorScope);
+  const gestor = await usersService.findByEmail('gestor@petsystem.local');
+  if (supervisor && gestor && !gestor.teamMemberRegistration) {
+    if (!supervisor.documents?.['NR-33 Supervisor']) {
+      await teamMembersService.update(
+        supervisor.registration,
+        { documents: { ...supervisor.documents, 'NR-33 Supervisor': '2027-06-11' } },
+        supervisorScope,
+      );
+    }
+    await usersService.update(gestor.id, { teamMemberRegistration: supervisor.registration });
+    Logger.log(`User linked to supervisor record: ${gestor.email} (mat. ${supervisor.registration})`);
   }
 
   // Empresas e equipes dos funcionários saem do texto "Empresa · Equipe" do

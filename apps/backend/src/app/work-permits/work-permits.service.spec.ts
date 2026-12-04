@@ -8,6 +8,8 @@ import { WorkPermitSignature } from '../work-permit-signatures/entities/work-per
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
 import { requiredChecklistKeys } from './emission-rules';
 import { WorkPermit } from './entities/work-permit.entity';
+import { UsersService } from '../users/users.service';
+import { HAZARD_CATALOG } from './hazards';
 import { IWorkPermitRepository } from './repositories/work-permit-repository.interface';
 import { WorkPermitsService } from './work-permits.service';
 
@@ -46,6 +48,7 @@ const MEMBERS: Record<string, Record<string, string>> = {
 };
 const team = (...list: [string, 'equipe' | 'vigia' | 'resgate'][]) =>
   list.map(([registration, petRole]) => ({ name: `Pessoa ${registration}`, registration, role: 'Operador', petRole }));
+const hazards = (...areas: string[]) => areas.map((area) => HAZARD_CATALOG[area][0]);
 const fullChecklist = (areas: string[], custom: string[] = []) =>
   Object.fromEntries(requiredChecklistKeys(areas, custom).map((k) => [k, 'sim' as const]));
 
@@ -83,9 +86,13 @@ describe('WorkPermitsService', () => {
   >;
 
   let customItems: { id: string; companyGroupId: string; riskAreaId: string }[];
+  let supervisorDate: string | null;
+  let linkedRegistration: string | null;
 
   beforeEach(() => {
     customItems = [];
+    supervisorDate = '2999-01-01';
+    linkedRegistration = 'SUP';
     repository = {
       findAll: jest.fn(),
       findById: jest.fn(),
@@ -95,6 +102,8 @@ describe('WorkPermitsService', () => {
       savePhoto: jest.fn(),
       findPhoto: jest.fn(),
       updateTenancy: jest.fn(),
+      setWatchTokenHash: jest.fn(),
+      findByWatchTokenHash: jest.fn(),
     };
     branchesService = {
       findByCompanyGroupAndName: jest.fn().mockResolvedValue(null),
@@ -111,12 +120,21 @@ describe('WorkPermitsService', () => {
       workPermitSignaturesService as unknown as WorkPermitSignaturesService,
       {
         findByRegistration: jest.fn(async (registration: string) =>
-          MEMBERS[registration]
+          registration === 'SUP'
+            ? {
+                name: 'Beatriz M. Exemplo',
+                companyGroupId: GROUP_ID,
+                documents: supervisorDate ? { 'NR-33 Supervisor': supervisorDate } : {},
+              }
+            : MEMBERS[registration]
             ? { name: `Pessoa ${registration}`, companyGroupId: GROUP_ID, documents: MEMBERS[registration] }
             : null,
         ),
       } as unknown as TeamMembersService,
       { findAll: jest.fn(async () => customItems) } as unknown as ChecklistItemsService,
+      {
+        findById: jest.fn(async () => ({ id: 'u1', teamMemberRegistration: linkedRegistration })),
+      } as unknown as UsersService,
     );
   });
 
@@ -220,11 +238,54 @@ describe('WorkPermitsService', () => {
       gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 },
       team: team(['1', 'equipe'], ['2', 'vigia']),
       checklist: fullChecklist(['confinado']),
+      hazards: hazards('confinado'),
     };
     const signed = (name = 'Beatriz M. Exemplo') => [
       signature({ petRole: 'emitente', signerName: name }),
       signature({ petRole: 'executante', signerName: 'Pessoa 1', signerTeamMemberRegistration: '1' }),
+      signature({ petRole: 'vigia', signerName: 'Pessoa 2', signerTeamMemberRegistration: '2' }),
     ];
+
+    it('fase 4: o vigia que assina precisa ser o vigia desta PET', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue([
+        ...signed().slice(0, 2),
+        signature({ petRole: 'vigia', signerName: 'Pessoa 1', signerTeamMemberRegistration: '1' }),
+      ]);
+
+      await expect(service.create(basePayload, scope)).rejects.toThrow(/vigia desta PET/);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('fase 4: sem vínculo ou com capacitação de supervisor vencida não libera espaço confinado', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
+      linkedRegistration = null;
+      await expect(service.create(basePayload, scope)).rejects.toThrow(/ligue o usuário/);
+      linkedRegistration = 'SUP';
+      supervisorDate = '2000-01-01';
+      await expect(service.create(basePayload, scope)).rejects.toThrow(/NR-33 Supervisor" vencido/);
+      supervisorDate = null;
+      await expect(service.create(basePayload, scope)).rejects.toThrow(/não cadastrado/);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('fase 4: exige os perigos de cada área, com o texto do catálogo', async () => {
+      await expect(service.create({ ...basePayload, hazards: [] }, scope)).rejects.toThrow(/perigos/);
+      await expect(
+        service.create({ ...basePayload, hazards: [{ ...hazards('confinado')[0], control: 'nada' }] }, scope),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('fase 4: oxigênio longe de 20,9% pede a causa', async () => {
+      workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
+      repository.create.mockResolvedValue(workPermit({}));
+      const gas = { o2: 20.2, co: 0, h2s: 0, lel: 0 };
+
+      await expect(service.create({ ...basePayload, gas }, scope)).rejects.toThrow(/causa/);
+      await service.create({ ...basePayload, gas, o2Cause: 'Ventilação com ar ambiente úmido' }, scope);
+
+      expect(repository.create).toHaveBeenCalledTimes(1);
+    });
 
     it('derives technician from the emitente signature, ignoring any technician in the body', async () => {
       workPermitSignaturesService.requireDraftSignatures.mockResolvedValue(signed());
@@ -367,7 +428,7 @@ describe('WorkPermitsService', () => {
 
       const [draftId, snapshot, roles] = workPermitSignaturesService.requireDraftSignatures.mock.calls[0];
       expect(draftId).toBe('draft-1');
-      expect(roles).toEqual(['emitente', 'executante']);
+      expect(roles).toEqual(['emitente', 'executante', 'vigia']);
       expect(snapshot).toMatchObject({ areas: ['confinado'], location: 'Silo de milho 04' });
       expect(snapshot).not.toHaveProperty('draftId');
       expect(snapshot).not.toHaveProperty('technician');
@@ -563,6 +624,55 @@ describe('WorkPermitsService', () => {
   });
 });
 
+describe('WorkPermitsService — link do vigia', () => {
+  const scope = { role: 'tecnico', companyGroupId: GROUP_ID, branchId: null };
+  const repository = { findById: jest.fn(), setWatchTokenHash: jest.fn(), findByWatchTokenHash: jest.fn() };
+  const service = new WorkPermitsService(
+    repository as unknown as IWorkPermitRepository,
+    {} as BranchesService,
+    {} as WorkPermitSignaturesService,
+    {} as TeamMembersService,
+    {} as ChecklistItemsService,
+    {} as UsersService,
+  );
+  const open = () => workPermit({ validUntil: new Date(Date.now() + 3_600_000) });
+
+  it('guarda só o hash do segredo', async () => {
+    repository.findById.mockResolvedValue(open());
+
+    const { token } = await service.createWatchToken('PET-2026-0419', scope);
+
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const hash = repository.setWatchTokenHash.mock.calls[0][1];
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(hash).not.toContain(token);
+  });
+
+  it('não gera link para PET encerrada nem de outra empresa', async () => {
+    repository.findById.mockResolvedValue(workPermit({ status: 'fechada' }));
+    await expect(service.createWatchToken('PET-2026-0419', scope)).rejects.toThrow(ConflictException);
+    repository.findById.mockResolvedValue(open());
+    await expect(
+      service.createWatchToken('PET-2026-0419', { ...scope, companyGroupId: 'outra' }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('mostra equipe sem matrícula nem foto e some ao encerrar ou vencer', async () => {
+    repository.findByWatchTokenHash.mockResolvedValue({
+      ...open(),
+      team: [{ name: 'Pessoa 2', registration: '2', role: 'Operador', petRole: 'vigia' }],
+    });
+    const view = await service.watchView('x'.repeat(43));
+    expect(view?.team).toEqual([{ name: 'Pessoa 2', petRole: 'vigia' }]);
+    expect(JSON.stringify(view)).not.toContain('registration');
+
+    repository.findByWatchTokenHash.mockResolvedValue(workPermit({ status: 'fechada' }));
+    expect(await service.watchView('x'.repeat(43))).toBeNull();
+    repository.findByWatchTokenHash.mockResolvedValue(workPermit({ validUntil: new Date(Date.now() - 1000) }));
+    expect(await service.watchView('x'.repeat(43))).toBeNull();
+  });
+});
+
 describe('WorkPermitsService — foto do local', () => {
   const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
   let PNG: Buffer;
@@ -587,6 +697,8 @@ describe('WorkPermitsService — foto do local', () => {
       savePhoto: jest.fn(),
       findPhoto: jest.fn(),
       updateTenancy: jest.fn(),
+      setWatchTokenHash: jest.fn(),
+      findByWatchTokenHash: jest.fn(),
     };
     service = new WorkPermitsService(
       repository,
@@ -594,6 +706,7 @@ describe('WorkPermitsService — foto do local', () => {
       {} as WorkPermitSignaturesService,
       {} as TeamMembersService,
       {} as ChecklistItemsService,
+      {} as UsersService,
     );
   });
 

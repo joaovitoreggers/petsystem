@@ -1,7 +1,7 @@
 // Rascunho da PET guardado no aparelho, para o preenchimento não se perder num
 // recarregamento ou numa sessão que caiu. Guarda só o que se pode retomar:
-// perigos, serviço, local e matrículas da equipe. Medição do ar, respostas do
-// checklist, foto e assinaturas nunca são reaproveitadas.
+// áreas, serviço, local e matrículas da equipe. Perigos confirmados, medição do
+// ar, respostas do checklist, foto e assinaturas nunca são reaproveitadas.
 import { RISK_AREAS, RiskAreaId, WizardStepId } from './pet-mock-data';
 import { isSandboxActive } from '../sandbox/sandbox-flag';
 
@@ -25,7 +25,7 @@ export interface PetDraft {
 }
 
 const FIELD_NAMES = ['descricao', 'tipo', 'inicio', 'fim', 'local', 'unidade'] as const;
-const STEPS: WizardStepId[] = ['metodo', 'area', 'atividade', 'gases', 'qr', 'check', 'sig'];
+const STEPS: WizardStepId[] = ['metodo', 'area', 'atividade', 'riscos', 'gases', 'qr', 'check', 'sig'];
 
 // Uma chave por usuário: num aparelho compartilhado, o rascunho de um não aparece
 // para o outro. O sandbox tem prefixo próprio.

@@ -1,7 +1,9 @@
 import { randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
 import { TeamMember } from '../app/team-members/entities/team-member.entity';
-import { requiredChecklistKeys, requiredDocuments, requiresGas } from '../app/work-permits/emission-rules';
+import { User } from '../app/users/entities/user.entity';
+import { HAZARD_CATALOG } from '../app/work-permits/hazards';
+import { SUPERVISOR_DOCUMENT, requiredChecklistKeys, requiredDocuments, requiresGas } from '../app/work-permits/emission-rules';
 import { computeContentHash } from '../app/work-permit-signatures/canonical-snapshot';
 import { WorkPermitSignature } from '../app/work-permit-signatures/entities/work-permit-signature.entity';
 import { buildClosingSnapshot } from '../app/work-permits/closing-snapshot';
@@ -45,6 +47,32 @@ async function fitTeam(dataSource: DataSource, companyGroupId: string, areas: st
   return team;
 }
 
+// Conta ligada a um cadastro com a capacitação de supervisor, para assinar como
+// emitente em espaço confinado.
+async function supervisor(dataSource: DataSource, companyGroupId: string): Promise<string> {
+  const id = randomUUID();
+  const registration = id.slice(0, 12);
+  await dataSource.getRepository(TeamMember).insert({
+    name: 'Supervisor de Teste',
+    registration,
+    role: 'Supervisor',
+    company: 'Teste',
+    unit: 'Teste',
+    documents: { [SUPERVISOR_DOCUMENT]: '2999-01-01' },
+    companyGroupId,
+  } as never);
+  await dataSource.getRepository(User).insert({
+    id,
+    name: 'Supervisor de Teste',
+    email: `supervisor-${id}@petsystem.local`,
+    password: 'sem-login',
+    role: 'tecnico',
+    companyGroupId,
+    teamMemberRegistration: registration,
+  } as never);
+  return id;
+}
+
 /** Corpo de criação de uma PET válida (equipe apta, checklist, gases) e assinada. */
 export async function signedOpening<T extends { areas: string[] }>(
   dataSource: DataSource,
@@ -57,10 +85,28 @@ export async function signedOpening<T extends { areas: string[] }>(
     team,
     checklist: Object.fromEntries(requiredChecklistKeys(body.areas, []).map((k) => [k, 'sim'])),
     ...(requiresGas(body.areas) ? { gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 } } : {}),
+    hazards: body.areas.map((area) => HAZARD_CATALOG[area][0]),
     ...body,
   };
   const contentSnapshot = buildOpeningSnapshot(full as unknown as CreateWorkPermitDto);
-  await sign(dataSource, companyGroupId, { draftId, petRole: 'emitente', lifecycleEvent: 'abertura', contentSnapshot });
+  const confined = body.areas.includes('confinado');
+  await sign(dataSource, companyGroupId, {
+    draftId,
+    petRole: 'emitente',
+    lifecycleEvent: 'abertura',
+    contentSnapshot,
+    signerUserId: confined ? await supervisor(dataSource, companyGroupId) : null,
+  });
+  if (confined) {
+    await sign(dataSource, companyGroupId, {
+      draftId,
+      petRole: 'vigia',
+      lifecycleEvent: 'abertura',
+      contentSnapshot,
+      signerType: 'team_member',
+      signerTeamMemberRegistration: team[1].registration,
+    });
+  }
   await sign(dataSource, companyGroupId, {
     draftId,
     petRole: 'executante',

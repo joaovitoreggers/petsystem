@@ -31,6 +31,7 @@ interface UserSummaryDto {
   phone: string | null;
   companyGroupId: string | null;
   branchId: string | null;
+  teamMemberRegistration: string | null;
 }
 
 function toSummary(user: User): UserSummaryDto {
@@ -42,6 +43,7 @@ function toSummary(user: User): UserSummaryDto {
     phone: user.phone,
     companyGroupId: user.companyGroupId,
     branchId: user.branchId,
+    teamMemberRegistration: user.teamMemberRegistration ?? null,
   };
 }
 

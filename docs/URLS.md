@@ -20,6 +20,13 @@ consulta (`?a=b`): libere e valide em `SafeUrlMiddleware`.
 guarda só o SHA-256. Vale 24 h depois de encerrado, ou 7 dias sem encerrar.
 Alertas anteriores a esta mudança não têm token: o link antigo não abre.
 
+## Link do vigia
+
+`/vigia/<token>` (API `GET /api/watch/<token>`): 32 bytes aleatórios; o banco
+guarda só o SHA-256. Gerado por quem pode assinar PET, é só de leitura e não
+leva matrícula nem foto. Deixa de valer quando a PET é encerrada ou vence, e
+gerar um novo link invalida o anterior. Quem tiver o link vê os dados.
+
 ## Endereços fixos
 
 `/`, `/pet`, `/sandbox` e `/privacidade` não levam dado. O que protege o

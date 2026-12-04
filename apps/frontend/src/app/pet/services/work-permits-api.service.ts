@@ -8,6 +8,7 @@ import {
   FireWatchRound,
   GasReading,
   Pet,
+  PetHazard,
   PetTeamMember,
   RiskAreaId,
 } from '../pet-mock-data';
@@ -40,6 +41,14 @@ export interface CreateWorkPermitPayload {
   plannedEnd?: string;
   checklist?: Record<string, ChecklistAnswer>;
   fireWatchRounds?: FireWatchRound[];
+  hazards?: PetHazard[];
+  o2Cause?: string | null;
+}
+
+export interface EmitterStatus {
+  supervisor: boolean;
+  validUntil: string | null;
+  problem: string | null;
 }
 
 export interface CloseWorkPermitPayload {
@@ -70,8 +79,18 @@ export class WorkPermitsApiService {
     return this.http.patch<Pet>(`${this.baseUrl}/${segment(id)}/close`, payload);
   }
 
-  addReading(id: string, gas: GasReading): Observable<Pet> {
-    return this.http.patch<Pet>(`${this.baseUrl}/${segment(id)}/reading`, { gas });
+  addReading(id: string, gas: GasReading, o2Cause?: string): Observable<Pet> {
+    return this.http.patch<Pet>(`${this.baseUrl}/${segment(id)}/reading`, { gas, o2Cause });
+  }
+
+  // Se quem está logado pode liberar espaço confinado (NR-33 33.3.3).
+  emitterStatus(): Observable<EmitterStatus> {
+    return this.http.get<EmitterStatus>(`${this.baseUrl}/emitter-status`);
+  }
+
+  // Gera o link do vigia; o anterior deixa de valer.
+  createWatchLink(id: string): Observable<{ token: string; validUntil: string | null }> {
+    return this.http.post<{ token: string; validUntil: string | null }>(`${this.baseUrl}/${segment(id)}/watch-link`, {});
   }
 
   // Foto do ponto de entrada: corpo binário, não JSON. O tipo vem do próprio

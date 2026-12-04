@@ -1,0 +1,88 @@
+<main class="watch">
+  @if (state() === 'carregando') {
+    <p role="status">Carregando…</p>
+  } @else if (state() === 'encerrada') {
+    <div class="watch__banner watch__banner--bad" role="alert">
+      <app-icon name="alert" [size]="40" />
+      <div>
+        <h1>Este link não vale mais</h1>
+        <p>A permissão foi encerrada, venceu ou ganhou um link novo. Ninguém deve entrar: fale com quem liberou o serviço.</p>
+      </div>
+    </div>
+  } @else {
+    @if (state() === 'sem-conexao') {
+      <div class="watch__banner watch__banner--warn" role="alert">
+        <app-icon name="alert" [size]="32" />
+        <p>
+          Sem conexão. @if (updatedAt()) { Dados de {{ updatedAt() | date: 'HH:mm' }}. } @else { Ainda não foi possível carregar. }
+        </p>
+      </div>
+    }
+    @if (view(); as permit) {
+      @if (expired()) {
+        <div class="watch__banner watch__banner--bad" role="alert">
+          <app-icon name="alert" [size]="40" />
+          <h1>PERMISSÃO VENCIDA. Todos devem sair.</h1>
+        </div>
+      } @else if (permit.alarm) {
+        <div class="watch__banner watch__banner--bad" role="alert">
+          <app-icon name="alert" [size]="40" />
+          <h1>AR PERIGOSO. Mande todos saírem.</h1>
+        </div>
+      } @else {
+        <div class="watch__banner watch__banner--ok" role="status">
+          <app-icon name="check" [size]="40" />
+          <h1>Permissão em vigor</h1>
+        </div>
+      }
+
+      <section>
+        <h2>{{ permit.location }}</h2>
+        <p>{{ permit.unit }} · {{ areaNames() }}</p>
+        <p>{{ permit.id }} · liberada por {{ permit.technician }}</p>
+        @if (permit.validUntil) {
+          <p class="watch__until">Vale até <strong>{{ permit.validUntil | date: 'dd/MM HH:mm' }}</strong></p>
+        }
+      </section>
+
+      <section>
+        <h2>Pessoas</h2>
+        <ul>
+          @for (m of permit.team; track $index) {
+            <li><strong>{{ m.name }}</strong> · {{ roleLabel[m.petRole] }}</li>
+          }
+        </ul>
+      </section>
+
+      @if (permit.hazards.length > 0) {
+        <section>
+          <h2>Perigos e cuidados</h2>
+          <ul>
+            @for (h of permit.hazards; track h.id) {
+              <li class="watch__hazard">
+                <app-icon [name]="icon(h.id)" [size]="26" />
+                <span><strong>{{ h.hazard }}</strong><br />{{ h.control }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      @if (lastReadings().length > 0) {
+        <section>
+          <h2>Medições do ar</h2>
+          <ul>
+            @for (r of lastReadings(); track $index) {
+              <li><strong>{{ r.time }}</strong> · {{ r.text }}</li>
+            }
+          </ul>
+        </section>
+      }
+
+      <p class="watch__note">
+        Em emergência, não entre: chame o resgate pelo canal combinado. Esta tela só mostra informações e se atualiza
+        sozinha a cada 30 segundos@if (updatedAt()) {; última atualização às {{ updatedAt() | date: 'HH:mm:ss' }}}.
+      </p>
+    }
+  }
+</main>

@@ -44,6 +44,7 @@ export class UserRepository implements IUserRepository {
       phone: data.phone ?? null,
       companyGroupId: data.companyGroupId,
       branchId: data.branchId,
+      teamMemberRegistration: data.teamMemberRegistration ?? null,
     });
     return this.repository.save(user);
   }
@@ -63,6 +64,7 @@ export class UserRepository implements IUserRepository {
     if (data.phone !== undefined) user.phone = data.phone;
     if (data.companyGroupId !== undefined) user.companyGroupId = data.companyGroupId;
     if (data.branchId !== undefined) user.branchId = data.branchId;
+    if (data.teamMemberRegistration !== undefined) user.teamMemberRegistration = data.teamMemberRegistration;
     return this.repository.save(user);
   }
 

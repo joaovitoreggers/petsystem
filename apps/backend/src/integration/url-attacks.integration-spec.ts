@@ -59,6 +59,7 @@ describe('Ataques pela URL (integration)', () => {
     ['get', (v) => `/api/qr-validation/attempts/${v}`],
     ['post', (v) => `/api/evacuation/${v}/resolve`],
     ['get', (v) => `/api/evacuation/public/${v}`],
+    ['get', (v) => `/api/watch/${v}`],
   ];
 
   it('recusa com 4xx todo valor hostil em todo parâmetro de rota', async () => {

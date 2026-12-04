@@ -66,6 +66,7 @@ interface SignatureRow {
 const SIGNATURE_ROLE_LABEL: Record<SignaturePetRole, string> = {
   emitente: 'Emitente (libera)',
   executante: 'Executante responsável',
+  vigia: 'Vigia',
   encerrante: 'Encerrante',
 };
 
@@ -88,7 +89,7 @@ const decimalComma = (text: string) => text.replace(/(\d)\.(\d)/g, '$1,$2');
 
 /**
  * Documento formal de uma PET, em folha A4. Segue sempre o mesmo padrão: as
- * oito seções aparecem em toda via, na mesma ordem e com a mesma numeração;
+ * nove seções aparecem em toda via, na mesma ordem e com a mesma numeração;
  * o que não se aplica ou não foi registrado é dito por escrito.
  *
  * Fica no DOM escondido (ver o SCSS); a impressão é feita por uma cópia solta

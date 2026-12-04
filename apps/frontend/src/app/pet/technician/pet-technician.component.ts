@@ -21,6 +21,8 @@ import {
 } from '../services/work-permit-signatures-api.service';
 import { PetWizardComponent } from './pet-wizard.component';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
+import { PetO2CauseComponent } from '../hazards-picker/pet-o2-cause.component';
+import { PetWatchLinkComponent } from '../watch/pet-watch-link.component';
 import { PetPrintDocumentComponent } from '../pet-print-document.component';
 import { printPetDocument } from '../print-pet';
 import { PetSitePhotoComponent } from '../pet-site-photo.component';
@@ -54,6 +56,8 @@ interface MeasurementFieldView {
     PetSignaturePanelComponent,
     PetPrintDocumentComponent,
     PetSitePhotoComponent,
+    PetO2CauseComponent,
+    PetWatchLinkComponent,
     IconComponent,
     IndustrialArtComponent,
     DatePipe,
@@ -347,6 +351,7 @@ export class PetTechnicianComponent {
   signatureRoleLabel(role: SignaturePetRole): string {
     if (role === 'emitente') return 'emitente';
     if (role === 'executante') return 'executante';
+    if (role === 'vigia') return 'vigia';
     return 'encerramento';
   }
 

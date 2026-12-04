@@ -1,5 +1,6 @@
 import { IsEmail, IsIn, IsOptional, MaxLength, IsString, IsUUID, Matches, MinLength } from 'class-validator';
 import { USER_ROLES } from './create-user.dto';
+import { REGISTRATION_FORMAT } from '../../common/url-params';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -36,4 +37,9 @@ export class UpdateUserDto {
   @IsOptional()
   @IsUUID()
   branchId?: string | null;
+
+  // Matrícula do cadastro de funcionário desta pessoa; `null` desfaz o vínculo.
+  @IsOptional()
+  @Matches(REGISTRATION_FORMAT)
+  teamMemberRegistration?: string | null;
 }

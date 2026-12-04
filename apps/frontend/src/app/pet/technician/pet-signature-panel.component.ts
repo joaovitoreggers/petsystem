@@ -72,12 +72,10 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
   readonly error = signal<string | null>(null);
 
   // 'emitente' e 'encerrante' são sempre quem está logado (mesma sessão que
-  // abre/fecha a PET) — biometria e SMS/WhatsApp fazem sentido, crachá não
-  // (não têm crachá, têm sessão). Só 'executante' é um membro da escala sem
-  // sessão própria, daí crachá+PIN em vez de biometria.
+  // abre/fecha a PET): biometria e SMS/WhatsApp.
   readonly availableMethods = computed<MethodOption[]>(() => {
     const methods: SignatureMethod[] =
-      this.petRole === 'executante' ? ['cracha_pin', 'sms_otp'] : ['biometria', 'sms_otp'];
+      this.signsAsMember() ? ['cracha_pin', 'sms_otp'] : ['biometria', 'sms_otp'];
     return methods.map((m) => METHOD_OPTIONS[m]);
   });
 
@@ -93,6 +91,12 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
   readonly otpDisabled = computed(() => !/^\d{4,8}$/.test(this.otpCode()) || this.signing());
 
   private geolocation: SignatureGeolocation | null = null;
+
+  // Executante e vigia são pessoas da escala, sem sessão própria: crachá+PIN
+  // no lugar da biometria.
+  private signsAsMember(): boolean {
+    return this.petRole === 'executante' || this.petRole === 'vigia';
+  }
 
   ngOnInit(): void {
     window.addEventListener('online', this.handleOnline);
@@ -213,7 +217,7 @@ export class PetSignaturePanelComponent implements OnInit, OnDestroy {
       const result = await firstValueFrom(
         this.signaturesApi.sendOtp({
           ...this.requestBase(),
-          registration: this.petRole === 'executante' ? this.registration : undefined,
+          registration: this.signsAsMember() ? this.registration : undefined,
           channel: this.otpChannel(),
         }),
       );

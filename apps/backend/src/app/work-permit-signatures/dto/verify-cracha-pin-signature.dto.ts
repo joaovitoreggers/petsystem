@@ -11,7 +11,7 @@ export class VerifyCrachaPinSignatureDto {
   @Matches(/^\d{4,6}$/)
   pin!: string;
 
-  @IsIn(['executante'])
+  @IsIn(['executante', 'vigia'])
   petRole!: SignaturePetRole;
 
   @IsIn(SIGNATURE_LIFECYCLE_EVENTS)

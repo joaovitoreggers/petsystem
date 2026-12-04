@@ -18,6 +18,8 @@ const ROUTES: [Method, string, Permission][] = [
   ['patch', `/work-permits/${NOWHERE}/close`, 'pet.encerrar'],
   ['patch', `/work-permits/${NOWHERE}/reading`, 'pet.medir'],
   ['put', `/work-permits/${NOWHERE}/photo`, 'pet.medir'],
+  ['get', '/work-permits/emitter-status', 'pet.emitir'],
+  ['post', `/work-permits/${NOWHERE}/watch-link`, 'pet.assinar'],
   ['post', '/work-permit-signatures/biometria/options', 'pet.assinar'],
   ['post', '/work-permit-signatures/biometria/verify', 'pet.assinar'],
   ['post', '/work-permit-signatures/cracha-pin/verify', 'pet.assinar'],

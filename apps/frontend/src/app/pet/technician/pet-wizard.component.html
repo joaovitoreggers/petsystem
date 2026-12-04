@@ -144,6 +144,12 @@
               </span>
             </label>
           }
+          @if (state.emitterProblem(); as emitter) {
+            <div class="callout callout--bad" role="alert" data-emitter>
+              <div class="callout__title">Você ainda não pode liberar espaço confinado</div>
+              <div>{{ emitter }}. Peça ao administrador ou chame o supervisor de entrada.</div>
+            </div>
+          }
           @if (areaNotes().length > 0) {
             <div class="callout area-notes">
               <div class="section-kicker">
@@ -274,6 +280,20 @@
         </div>
       }
 
+      @case ('riscos') {
+        <div class="step step--riscos">
+          <div class="step-hint">
+            Marque o que pode machucar neste lugar e confirme o cuidado de cada um.
+          </div>
+          @for (areaId of state.selectedAreas(); track areaId) {
+            <div>
+              <div class="section-kicker">{{ riskAreaPlain(areaId) }}</div>
+              <app-pet-hazards [areaId]="areaId" />
+            </div>
+          }
+        </div>
+      }
+
       @case ('gases') {
         <div class="step step--gases">
           <div class="gases__device">
@@ -320,6 +340,9 @@
                 }}
               </div>
             </div>
+          }
+          @if (state.o2CauseNeeded()) {
+            <app-pet-o2-cause [value]="state.o2Cause()" (valueChange)="state.o2Cause.set($event)" />
           }
           @if (!state.ventilationOn()) {
             <button
@@ -373,7 +396,7 @@
                     <span class="team-row__status team-row__status--critical">
                       não pode entrar: {{ state.memberProblems(member.registration).join(', ') }}
                     </span>
-                  } @else if (field.id === 'equipe' && state.cannotSign(member.registration)) {
+                  } @else if (signsOpening(field.id) && state.cannotSign(member.registration)) {
                     <span class="team-row__status team-row__status--warn">liberado · não assina: sem PIN e sem telefone</span>
                   } @else {
                     <span class="team-row__status">liberado</span>
@@ -472,10 +495,10 @@
                             <span>{{ reasons.join(' · ') }}</span>
                           </div>
                         }
-                        @if (field.id === 'equipe' && state.cannotSign(badge.registration)) {
+                        @if (signsOpening(field.id) && state.cannotSign(badge.registration)) {
                           <div class="callout callout--warn" role="status">
                             Não consegue assinar: sem PIN e sem telefone no cadastro. Pode entrar, mas outra
-                            pessoa da equipe precisa assinar pelo serviço.
+                            {{ field.id === 'vigia' ? 'vigia precisa assinar a PET.' : 'pessoa da equipe precisa assinar pelo serviço.' }}
                           </div>
                         }
                         <button
@@ -615,6 +638,12 @@
 
       @case ('sig') {
         <div class="step step--sig">
+          @if (state.emitterProblem(); as emitter) {
+            <div class="callout callout--bad" role="alert" data-emitter>
+              <div class="callout__title">Você ainda não pode liberar espaço confinado</div>
+              <div>{{ emitter }}. Peça ao administrador ou chame o supervisor de entrada.</div>
+            </div>
+          }
           <div data-sig="emitente" [hidden]="isSignerHidden('emitente')">
             <div class="section-kicker">Quem libera</div>
             <app-pet-signature-panel
@@ -653,6 +682,37 @@
               (signed)="onExecutanteSigned()"
             />
           </div>
+          @if (state.needsWatchSignature()) {
+            <div data-sig="vigia" [hidden]="isSignerHidden('vigia')">
+              <div class="section-kicker">Quem fica fora vigiando</div>
+              @if (state.vigiaTeam().length > 1) {
+                <div class="field sig__executor-picker">
+                  <label>Qual vigia vai assinar</label>
+                  <select class="input" (change)="onWatchRegistrationChange($event)">
+                    @for (candidate of state.vigiaTeam(); track candidate.registration) {
+                      <option
+                        [value]="candidate.registration"
+                        [selected]="candidate.registration === state.watchMember()?.registration"
+                      >
+                        {{ candidate.name }} · mat. {{ candidate.registration }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
+              @for (member of watchSigners(); track member.registration) {
+                <app-pet-signature-panel
+                  [signerLabel]="member.name + ' · mat. ' + member.registration"
+                  petRole="vigia"
+                  lifecycleEvent="abertura"
+                  [draftId]="draftId()"
+                  [contentSnapshot]="openingContentSnapshot()"
+                  [registration]="member.registration"
+                  (signed)="onWatchSigned()"
+                />
+              }
+            </div>
+          }
           <div class="sig__disclaimer">
             Sua assinatura fica guardada com data e hora. Se você permitir, o lugar também.
           </div>

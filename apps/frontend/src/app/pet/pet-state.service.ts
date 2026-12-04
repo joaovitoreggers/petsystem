@@ -51,13 +51,15 @@ import {
   CreateChecklistItemPayload,
   UpdateChecklistItemPayload,
 } from './services/checklist-items-api.service';
-import { computeValidUntil, documentProblems, isExpired, NOT_APPLICABLE_KEYS, teamCompositionProblem } from './emission-rules';
+import { computeValidUntil, documentProblems, isExpired, NOT_APPLICABLE_KEYS, teamCompositionProblem, needsO2Cause } from './emission-rules';
 import { AuthApiService, AuthenticatedUser, LoginResult } from './services/auth-api.service';
 import { AuthTokenService } from './services/auth-token.service';
 import { DeviceAuthService, BiometricEnrollment } from './services/device-auth.service';
 import { dataUrlToBlob } from './site-photo';
 import { PetDraft, loadDraft, removeDraft, saveDraft } from './pet-draft';
 import { GuidedPage, guidedPages } from './guided/guided-flow';
+import { HazardMark, HazardMarks, areaHazardProblem, confirmedHazards } from './hazards';
+import { type EmitterStatus } from './services/work-permits-api.service';
 import { requestSandboxExit } from '../sandbox/sandbox-exit';
 import { isSandboxActive, sessionStorageKey } from '../sandbox/sandbox-flag';
 import { startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser';
@@ -604,6 +606,20 @@ export class PetStateService {
     );
   });
 
+  readonly measurementO2Cause = signal('');
+  // Com algum gás fora do limite a leitura é o alarme e entra sem causa.
+  readonly measurementO2CauseNeeded = computed(() => {
+    if (!this.measurementGasReadingComplete()) return false;
+    const pet = this.pets().find((p) => p.id === this.detailPetId());
+    if (!pet || !requiresGasMonitoring(pet.areas)) return false;
+    const inputs = this.measurementGasInputs();
+    const keys: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
+    return keys.every((k) => isGasWithinLimit(k, Number(inputs[k]))) && needsO2Cause(Number(inputs.o2));
+  });
+  readonly measurementReady = computed(
+    () => this.measurementGasReadingComplete() && (!this.measurementO2CauseNeeded() || !!this.measurementO2Cause().trim()),
+  );
+
   readonly openPets = computed(() =>
     this.pets().filter((p) => p.status !== 'fechada'),
   );
@@ -678,6 +694,43 @@ export class PetStateService {
   readonly fireWatchRounds = signal<FireWatchRound[]>(emptyFireWatchRounds());
   readonly technicianSigned = signal(false);
   readonly executorSigned = signal(false);
+  readonly watchSigned = signal(false);
+
+  // ── Perigos e medidas de controle ─────────────────────────────────
+  readonly hazardMarks = signal<HazardMarks>({});
+  readonly hazards = computed(() => confirmedHazards(this.selectedAreas(), this.hazardMarks()));
+
+  toggleHazard(id: string): void {
+    this.hazardMarks.update((marks) => {
+      const { [id]: current, ...others } = marks;
+      return current ? others : { ...marks, [id]: { confirmed: false, hazard: '', control: '' } };
+    });
+  }
+
+  updateHazard(id: string, patch: Partial<HazardMark>): void {
+    this.hazardMarks.update((marks) => (marks[id] ? { ...marks, [id]: { ...marks[id], ...patch } } : marks));
+  }
+
+  // ── Causa do oxigênio fora de 20,9% ───────────────────────────────
+  readonly o2Cause = signal('');
+  readonly o2CauseNeeded = computed(() => {
+    const raw = this.gasInputs().o2;
+    if (!this.needsGasMonitoring() || raw.trim() === '' || Number.isNaN(Number(raw))) return false;
+    return isGasWithinLimit('o2', Number(raw)) && needsO2Cause(Number(raw));
+  });
+
+  private o2CauseProblem(): AdvanceProblem | null {
+    return this.o2CauseNeeded() && !this.o2Cause().trim()
+      ? { text: 'O oxigênio está diferente de 20,9%. Diga o motivo.', target: '[data-o2cause]' }
+      : null;
+  }
+
+  // Se quem está logado pode liberar espaço confinado; null enquanto não se sabe
+  // (o servidor confere de qualquer forma).
+  readonly emitterStatus = signal<EmitterStatus | null>(null);
+  readonly emitterProblem = computed(() =>
+    this.selectedAreas().includes('confinado') ? this.emitterStatus()?.problem ?? null : null,
+  );
 
   // ── Assinatura eletrônica (abertura) ──────────────────────────────
   // Id que amarra as assinaturas de emitente/executante umas às outras e,
@@ -730,6 +783,26 @@ export class PetStateService {
 
   setExecutorRegistration(registration: string): void {
     this.executorRegistrationOverride.set(registration);
+    this.executorSigned.set(false);
+  }
+
+  // Qual vigia assina a abertura: o primeiro que consegue, salvo escolha.
+  private readonly watchRegistrationOverride = signal<string | null>(null);
+  readonly watchMember = computed<Badge | null>(() => {
+    const team = this.vigiaTeam();
+    const override = this.watchRegistrationOverride();
+    return (
+      team.find((b) => b.registration === override) ??
+      team.find((b) => !this.cannotSign(b.registration)) ??
+      team[0] ??
+      null
+    );
+  });
+  readonly needsWatchSignature = computed(() => this.selectedAreas().includes('confinado'));
+
+  setWatchRegistration(registration: string): void {
+    this.watchRegistrationOverride.set(registration);
+    this.watchSigned.set(false);
   }
 
   // Snapshot canônico do que está sendo assinado na abertura — exatamente
@@ -769,6 +842,8 @@ export class PetStateService {
       // precisa ser `[]` (não `undefined`) pra bater com o que o back-end
       // recompõe em buildOpeningSnapshot() (`dto.fireWatchRounds ?? []`).
       fireWatchRounds: [] as unknown[],
+      hazards: this.hazards(),
+      o2Cause: this.o2CauseNeeded() ? this.o2Cause().trim() || null : null,
     };
   });
 
@@ -1130,6 +1205,7 @@ export class PetStateService {
     this.customChecklistItems.set([]);
     this.companies.set([]);
     this.workTeams.set([]);
+    this.emitterStatus.set(null);
   }
 
   selectHomeTab(tab: HomeTab): void {
@@ -1219,6 +1295,7 @@ export class PetStateService {
   openMeasurementDialog(): void {
     this.measurementError.set(null);
     this.measurementGasInputs.set({ o2: '', co: '', h2s: '', lel: '' });
+    this.measurementO2Cause.set('');
     this.measurementDialogOpen.set(true);
   }
 
@@ -1231,7 +1308,7 @@ export class PetStateService {
   }
 
   async confirmMeasurement(): Promise<void> {
-    if (!this.measurementGasReadingComplete()) return;
+    if (!this.measurementReady()) return;
     const id = this.detailPetId();
     if (!id) return;
     const inputs = this.measurementGasInputs();
@@ -1243,7 +1320,7 @@ export class PetStateService {
     };
     try {
       const updated = await firstValueFrom(
-        this.workPermitsApi.addReading(id, gas),
+        this.workPermitsApi.addReading(id, gas, this.measurementO2CauseNeeded() ? this.measurementO2Cause().trim() : undefined),
       );
       this.pets.update((list) => list.map((p) => (p.id === id ? updated : p)));
     } catch (err) {
@@ -1356,7 +1433,7 @@ export class PetStateService {
     this.vigiaTeam.set(badges(draft.team.vigia));
     this.resgateTeam.set(badges(draft.team.resgate));
     const steps = this.steps();
-    const limit = steps.indexOf(this.needsGasMonitoring() ? 'gases' : 'check');
+    const limit = steps.indexOf('riscos');
     this.stepIndex.set(Math.max(0, Math.min(steps.indexOf(draft.step), limit)));
   }
 
@@ -1377,6 +1454,10 @@ export class PetStateService {
     this.fireWatchRounds.set(emptyFireWatchRounds());
     this.technicianSigned.set(false);
     this.executorSigned.set(false);
+    this.watchSigned.set(false);
+    this.watchRegistrationOverride.set(null);
+    this.hazardMarks.set({});
+    this.o2Cause.set('');
     this.criticalAlerts.set([]);
     this.sitePhoto.set(null);
     this.photoUploadState.set(null);
@@ -1400,6 +1481,11 @@ export class PetStateService {
       this.customChecklistItems.set(await firstValueFrom(this.checklistItemsApi.findAll()));
     } catch {
       // fica com o que já está carregado
+    }
+    try {
+      this.emitterStatus.set(await firstValueFrom(this.workPermitsApi.emitterStatus()));
+    } catch {
+      this.emitterStatus.set(null);
     }
   }
 
@@ -1628,6 +1714,13 @@ export class PetStateService {
       const validity = this.validityProblem();
       return validity ? problem(validity, '[data-field="fim"]') : null;
     }
+    if (step === 'riscos') {
+      for (const area of this.selectedAreas()) {
+        const text = areaHazardProblem(area, this.hazardMarks());
+        if (text) return problem(text, `[data-hazards="${area}"]`);
+      }
+      return null;
+    }
     if (step === 'gases') {
       const inputs = this.gasInputs();
       const keys: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
@@ -1636,7 +1729,8 @@ export class PetStateService {
         return problem(`Falta medir: ${empty.map((k) => GAS_LIMITS[k].plain).join(', ')}.`, `[data-gas="${empty[0]}"]`);
       }
       const bad = keys.find((k) => !isGasWithinLimit(k, Number(inputs[k])));
-      return bad ? problem('O ar está perigoso. Não é possível avançar.', `[data-gas="${bad}"]`) : null;
+      if (bad) return problem('O ar está perigoso. Não é possível avançar.', `[data-gas="${bad}"]`);
+      return this.o2CauseProblem();
     }
     if (step === 'qr') {
       const areas = this.selectedAreas();
@@ -1646,8 +1740,11 @@ export class PetStateService {
       }
       const team = this.teamProblem();
       if (team) return problem(team, '[data-blocked]');
-      return this.authorizedTeam().every((b) => this.cannotSign(b.registration))
-        ? problem('Ninguém da equipe consegue assinar: falta PIN ou telefone. Peça ao gestor.', '[data-role="equipe"]')
+      if (this.authorizedTeam().every((b) => this.cannotSign(b.registration))) {
+        return problem('Ninguém da equipe consegue assinar: falta PIN ou telefone. Peça ao gestor.', '[data-role="equipe"]');
+      }
+      return this.needsWatchSignature() && this.vigiaTeam().every((b) => this.cannotSign(b.registration))
+        ? problem('O vigia não consegue assinar: falta PIN ou telefone. Peça ao gestor.', '[data-role="vigia"]')
         : null;
     }
     if (step === 'check') {
@@ -1663,9 +1760,14 @@ export class PetStateService {
         : null;
     }
     if (step === 'sig') {
+      const emitter = this.emitterProblem();
+      if (emitter) return problem(emitter, '[data-emitter]');
       if (!this.technicianSigned()) return problem('Falta a assinatura de quem libera.', '[data-sig="emitente"]');
       if (!this.executorSigned()) {
         return problem('Falta a assinatura de quem responde pelo serviço.', '[data-sig="executante"]');
+      }
+      if (this.needsWatchSignature() && !this.watchSigned()) {
+        return problem('Falta a assinatura de quem fica fora vigiando.', '[data-sig="vigia"]');
       }
     }
     return null;
@@ -1677,7 +1779,9 @@ export class PetStateService {
   }
 
   // ── Modo guiado ───────────────────────────────────────────────────
-  readonly guidedPageList = computed(() => guidedPages(this.currentStep(), this.checklistGroups()));
+  readonly guidedPageList = computed(() =>
+    guidedPages(this.currentStep(), this.checklistGroups(), this.selectedAreas()),
+  );
   readonly currentGuidedPage = computed<GuidedPage | undefined>(() => {
     const pages = this.guidedPageList();
     return pages[Math.min(this.guidedPage(), pages.length - 1)];
@@ -1700,6 +1804,11 @@ export class PetStateService {
       }
       case 'servico':
         return this.fields().descricao.trim() ? null : problem('Toque no que vai ser feito.', '.guided-card');
+      case 'cuidados': {
+        const text = areaHazardProblem(page.areaId, this.hazardMarks());
+        if (text) return problem(text, `[data-hazards="${page.areaId}"]`);
+        break;
+      }
       case 'ar': {
         const raw = this.gasInputs()[page.gas];
         if (raw.trim() === '' || Number.isNaN(Number(raw))) {
@@ -1708,6 +1817,7 @@ export class PetStateService {
         if (!isGasWithinLimit(page.gas, Number(raw))) {
           return problem('O ar está perigoso. Não é possível avançar.', `[data-gas="${page.gas}"]`);
         }
+        if (page.gas === 'o2' && this.o2CauseProblem()) return this.o2CauseProblem();
         break;
       }
       case 'equipe': {
@@ -1728,11 +1838,17 @@ export class PetStateService {
       }
       case 'foto':
         return null;
-      case 'assinar':
+      case 'assinar': {
+        const emitter = this.emitterProblem();
+        if (emitter) return problem(emitter, '[data-emitter]');
         if (page.signer === 'emitente' && !this.technicianSigned()) {
           return problem('Falta a assinatura de quem libera.', '[data-sig="emitente"]');
         }
+        if (page.signer === 'executante' && !this.executorSigned()) {
+          return problem('Falta a assinatura de quem responde pelo serviço.', '[data-sig="executante"]');
+        }
         break;
+      }
     }
     return this.onLastGuidedPage() ? this.advanceProblem() : null;
   }
@@ -1835,6 +1951,7 @@ export class PetStateService {
         // conteúdo.
         this.technicianSigned.set(false);
         this.executorSigned.set(false);
+        this.watchSigned.set(false);
         this.draftId.set(crypto.randomUUID());
       }
       return;
