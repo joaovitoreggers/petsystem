@@ -100,6 +100,30 @@ export class SandboxService {
     sessionStorage.setItem(SANDBOX_SESSION_KEY, JSON.stringify(session));
   }
 
+  /**
+   * Os ids mudam quando os dados são gerados de novo (dia ou versão nova), e
+   * uma aba já aberta fica com a sessão de um usuário que não existe mais:
+   * tudo responde 401 e as telas ficam vazias. Reabre a mesma conta nos dados
+   * atuais; sem sessão nenhuma, devolve `false`.
+   */
+  resumeSession(): boolean {
+    try {
+      const raw = sessionStorage.getItem(SANDBOX_SESSION_KEY);
+      if (!raw) return false;
+      const { user } = JSON.parse(raw) as { user?: { id?: string; email?: string } };
+      const users = this.load().users;
+      const same = users.find((u) => u.id === user?.id) ?? users.find((u) => u.email === user?.email);
+      if (same) {
+        sessionStorage.setItem(SANDBOX_SESSION_KEY, JSON.stringify(this.getBackend().loginAs(same.id)));
+      } else {
+        this.enter(this.currentProfile());
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   currentProfile(): SandboxProfile {
     try {
       const stored = sessionStorage.getItem(PROFILE_KEY) as SandboxProfile | null;
