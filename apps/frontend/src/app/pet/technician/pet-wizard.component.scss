@@ -281,7 +281,8 @@
 /* ── Etapa 4 · crachás ─────────────────────────────────────────────── */
 /* — campos de papel (técnico/vigia/socorrista) — */
 .role-field { border: 1px solid var(--color-divider); padding: 12px; }
-.role-field__head { display: flex; align-items: center; justify-content: space-between; }
+.role-field__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); }
+.role-field__add--wide { width: 100%; min-height: 56px; font-size: var(--text-md); background: var(--color-accent-700); color: #f7fafd; }
 .role-field__label { font-family: var(--font-heading); font-weight: 600; font-size: 15px; }
 .role-field__panel { margin-top: 12px; display: flex; flex-direction: column; gap: 14px; }
 
@@ -539,6 +540,13 @@
 }
 .sig__finish-error {
   margin-top: var(--space-2);
+}
+
+.wizard__mode {
+  flex: none;
+  margin-left: auto;
+  min-height: 44px;
+  font-size: var(--text-sm);
 }
 
 /* ── Rodapé de navegação ───────────────────────────────────────────── */

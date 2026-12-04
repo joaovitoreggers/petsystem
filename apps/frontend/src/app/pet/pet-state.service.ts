@@ -56,6 +56,8 @@ import { AuthApiService, AuthenticatedUser, LoginResult } from './services/auth-
 import { AuthTokenService } from './services/auth-token.service';
 import { DeviceAuthService, BiometricEnrollment } from './services/device-auth.service';
 import { dataUrlToBlob } from './site-photo';
+import { PetDraft, loadDraft, removeDraft, saveDraft } from './pet-draft';
+import { GuidedPage, guidedPages } from './guided/guided-flow';
 import { requestSandboxExit } from '../sandbox/sandbox-exit';
 import { isSandboxActive, sessionStorageKey } from '../sandbox/sandbox-flag';
 import { startAuthentication, startRegistration, WebAuthnError } from '@simplewebauthn/browser';
@@ -145,6 +147,24 @@ export interface AdvanceProblem {
   text: string;
   /** Seletor CSS, dentro do assistente, do que precisa de atenção. */
   target: string;
+}
+
+const GUIDED_KEY = 'pitantech.pet.guided';
+
+function readGuidedPreference(): boolean {
+  try {
+    return localStorage.getItem(GUIDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeGuidedPreference(on: boolean): void {
+  try {
+    localStorage.setItem(GUIDED_KEY, on ? '1' : '0');
+  } catch {
+    // vale só nesta aba
+  }
 }
 
 @Injectable({ providedIn: 'root' })
@@ -347,11 +367,13 @@ export class PetStateService {
       // Só com sessão: sem token toda rota protegida responde 401, então a
       // tela de login não deve disparar a carga (o login recarrega depois).
       this.loadFromBackend();
+      this.refreshDraft();
     }
     // Token recusado pela API (expirado): volta ao login em vez de mostrar
     // telas vazias. Só vale se ainda há sessão — evita laço no próprio logout.
+    // A sessão que expira não leva o rascunho junto; sair por vontade própria, sim.
     this.authToken.onUnauthorized(() => {
-      if (this.session()) this.logout();
+      if (this.session()) this.logout({ keepDraft: true });
     });
     const enrollment = this.deviceAuth.get();
     this.biometricEnrollment.set(enrollment);
@@ -595,6 +617,16 @@ export class PetStateService {
   // ── Wizard "Nova PET" ───────────────────────────────────────────────
   readonly selectedAreas = signal<RiskAreaId[]>([]);
   readonly stepIndex = signal(0);
+  // Modo guiado: a mesma PET e as mesmas travas, uma pergunta por tela. A
+  // escolha fica no aparelho; `guidedPage` é a tela dentro da etapa atual.
+  readonly guided = signal(readGuidedPreference());
+  readonly guidedPage = signal(0);
+
+  setGuided(on: boolean): void {
+    this.guided.set(on);
+    this.guidedPage.set(0);
+    writeGuidedPreference(on);
+  }
   readonly fields = signal<WizardFields>({ ...EMPTY_FIELDS });
   readonly checklistState = signal<Record<string, ChecklistAnswer>>({});
   // Leitura do detector portátil digitada manualmente pelo técnico — não há
@@ -1051,7 +1083,7 @@ export class PetStateService {
     }
   }
 
-  logout(): void {
+  logout(options: { keepDraft?: boolean } = {}): void {
     // No sandbox, sair significa deixar a demonstração e voltar ao site.
     if (isSandboxActive()) {
       requestSandboxExit();
@@ -1061,6 +1093,7 @@ export class PetStateService {
     // revogada no logout — é assim que navegadores/gerenciadores de senha
     // se comportam (sair do site não apaga o Face ID salvo). Para remover
     // o cadastro deste aparelho, ver forgetBiometricEnrollment().
+    if (!options.keepDraft) this.discardDraft();
     this.screen.set('login');
     this.authPhase.set('idle');
     this.endSession();
@@ -1079,11 +1112,13 @@ export class PetStateService {
   private startSession(result: LoginResult): void {
     this.session.set(result);
     persistSession(result);
+    this.refreshDraft();
   }
 
   private endSession(): void {
     this.session.set(null);
     persistSession(null);
+    this.draft.set(null);
   }
 
   private resetTenantData(): void {
@@ -1120,6 +1155,7 @@ export class PetStateService {
   }
 
   goHome(): void {
+    this.refreshDraft();
     this.screen.set('home');
   }
 
@@ -1264,7 +1300,67 @@ export class PetStateService {
   }
 
   // ── Wizard ────────────────────────────────────────────────────────
-  startNewPet(): void {
+  // ── Rascunho ──────────────────────────────────────────────────────
+  readonly draft = signal<PetDraft | null>(null);
+
+  private refreshDraft(): void {
+    const userId = this.session()?.user.id;
+    this.draft.set(userId ? loadDraft(userId) : null);
+  }
+
+  /** Chamado pelo assistente a cada mudança do que o rascunho guarda. */
+  autosaveDraft(): void {
+    const userId = this.session()?.user.id;
+    if (!userId || this.screen() !== 'nova') return;
+    const registrations = (team: Badge[]) => team.map((b) => b.registration);
+    const draft: PetDraft = {
+      savedAt: Date.now(),
+      step: this.currentStep() ?? 'metodo',
+      areas: this.selectedAreas(),
+      fields: { ...this.fields() },
+      team: {
+        equipe: registrations(this.authorizedTeam()),
+        vigia: registrations(this.vigiaTeam()),
+        resgate: registrations(this.resgateTeam()),
+      },
+    };
+    // Assistente recém-aberto e vazio não apaga o rascunho anterior.
+    if (draft.areas.length === 0 && !draft.fields.local && !draft.fields.descricao) return;
+    saveDraft(userId, draft);
+    this.draft.set(draft);
+  }
+
+  discardDraft(): void {
+    const userId = this.session()?.user.id;
+    if (userId) removeDraft(userId);
+    this.draft.set(null);
+  }
+
+  /**
+   * Retoma o rascunho com o cadastro atual. Volta no máximo até a medição do ar
+   * (ou o checklist): o que depende do momento é feito de novo.
+   */
+  async resumeDraft(): Promise<void> {
+    const draft = this.draft();
+    if (!draft) return;
+    await this.refreshEmissionData();
+    this.startNewPet({ refresh: false });
+    this.selectedAreas.set([...draft.areas]);
+    this.fields.set({ ...draft.fields });
+    const badges = (registrations: string[]) =>
+      registrations.flatMap((registration) => {
+        const member = this.teamMembers().find((m) => m.registration === registration);
+        return member ? [teamMemberToBadge(member)] : [];
+      });
+    this.authorizedTeam.set(badges(draft.team.equipe));
+    this.vigiaTeam.set(badges(draft.team.vigia));
+    this.resgateTeam.set(badges(draft.team.resgate));
+    const steps = this.steps();
+    const limit = steps.indexOf(this.needsGasMonitoring() ? 'gases' : 'check');
+    this.stepIndex.set(Math.max(0, Math.min(steps.indexOf(draft.step), limit)));
+  }
+
+  startNewPet(options: { refresh?: boolean } = {}): void {
     this.selectedAreas.set([]);
     this.stepIndex.set(0);
     this.fields.set({ ...EMPTY_FIELDS });
@@ -1289,8 +1385,9 @@ export class PetStateService {
     this.openingTimestamp.set(null);
     this.executorRegistrationOverride.set(null);
     this.finishPetError.set(null);
+    this.guidedPage.set(0);
     this.screen.set('nova');
-    void this.refreshEmissionData();
+    if (options.refresh !== false) void this.refreshEmissionData();
   }
 
   // Documentos e itens de checklist mudam durante o turno; o servidor confere
@@ -1579,6 +1676,91 @@ export class PetStateService {
     return this.teamMembers().find((m) => m.registration === registration)?.canSign === false;
   }
 
+  // ── Modo guiado ───────────────────────────────────────────────────
+  readonly guidedPageList = computed(() => guidedPages(this.currentStep(), this.checklistGroups()));
+  readonly currentGuidedPage = computed<GuidedPage | undefined>(() => {
+    const pages = this.guidedPageList();
+    return pages[Math.min(this.guidedPage(), pages.length - 1)];
+  });
+  private readonly onLastGuidedPage = computed(() => this.guidedPage() >= this.guidedPageList().length - 1);
+
+  /**
+   * O que falta na tela guiada. Na última tela da etapa vale a trava da etapa
+   * inteira (a mesma do assistente comum), então nenhuma regra fica de fora.
+   */
+  guidedProblem(): AdvanceProblem | null {
+    const page = this.currentGuidedPage();
+    if (!page) return null;
+    const problem = (text: string, target: string): AdvanceProblem => ({ text, target });
+    switch (page.kind) {
+      case 'onde': {
+        const f = this.fields();
+        if (!f.local.trim()) return problem('Escolha o lugar do serviço.', '[data-field="local"]');
+        return f.unidade.trim() ? null : problem('Escolha a unidade.', '[data-field="unidade"]');
+      }
+      case 'servico':
+        return this.fields().descricao.trim() ? null : problem('Toque no que vai ser feito.', '.guided-card');
+      case 'ar': {
+        const raw = this.gasInputs()[page.gas];
+        if (raw.trim() === '' || Number.isNaN(Number(raw))) {
+          return problem('Digite o número do medidor.', `[data-gas="${page.gas}"]`);
+        }
+        if (!isGasWithinLimit(page.gas, Number(raw))) {
+          return problem('O ar está perigoso. Não é possível avançar.', `[data-gas="${page.gas}"]`);
+        }
+        break;
+      }
+      case 'equipe': {
+        const blocked = this.teamForRole(page.role).find((b) => this.memberProblems(b.registration).length > 0);
+        if (blocked) return problem(`${blocked.name} não pode entrar. Retire da equipe.`, '[data-blocked]');
+        if (page.role === 'equipe' && this.authorizedTeam().length === 0) {
+          return problem('Adicione quem vai executar o serviço.', '[data-role="equipe"]');
+        }
+        if (page.role === 'vigia' && this.selectedAreas().includes('confinado') && this.vigiaTeam().length === 0) {
+          return problem('Falta quem fica fora vigiando (NR-33 exige).', '[data-role="vigia"]');
+        }
+        break;
+      }
+      case 'pergunta': {
+        const answer = this.checklistAnswer(page.key);
+        if (answer === undefined) return problem('Responda para continuar.', '.guided-answers');
+        return answer === 'nao' ? problem('Resposta NÃO: não comece o serviço.', '.guided-answers') : null;
+      }
+      case 'foto':
+        return null;
+      case 'assinar':
+        if (page.signer === 'emitente' && !this.technicianSigned()) {
+          return problem('Falta a assinatura de quem libera.', '[data-sig="emitente"]');
+        }
+        break;
+    }
+    return this.onLastGuidedPage() ? this.advanceProblem() : null;
+  }
+
+  guidedNext(): void {
+    if (this.guidedProblem()) return;
+    if (!this.onLastGuidedPage()) {
+      this.guidedPage.update((i) => i + 1);
+      return;
+    }
+    const step = this.currentStep();
+    if (step === 'metodo') this.chooseManualArea();
+    else if (!this.canAdvance()) return;
+    else this.advance();
+    // Na última etapa o avanço é a emissão: a tela fica onde está.
+    if (step !== 'sig') this.guidedPage.set(0);
+  }
+
+  guidedBack(): void {
+    if (this.guidedPage() > 0) {
+      this.guidedPage.update((i) => i - 1);
+      return;
+    }
+    const first = this.stepIndex() === 0;
+    this.back();
+    if (!first) this.guidedPage.set(this.guidedPageList().length - 1);
+  }
+
   advanceStepLabel(): string {
     const steps = this.steps();
     const isLast = this.stepIndex() === steps.length - 1;
@@ -1662,6 +1844,7 @@ export class PetStateService {
     this.pets.update((list) => [pet, ...list]);
     this.emittedPetId.set(pet.id);
     this.screen.set('emitida');
+    this.discardDraft();
     if (this.sitePhoto()) void this.uploadSitePhoto(pet.id);
   }
 

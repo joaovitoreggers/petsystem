@@ -5,7 +5,7 @@
         type="button"
         class="btn btn-secondary btn-icon wizard__back"
         aria-label="Voltar"
-        (click)="state.back()"
+        (click)="goBack()"
       >
         <app-icon name="arrow-left" [size]="18" />
       </button>
@@ -15,6 +15,16 @@
           Etapa {{ stepNumber() }} de {{ stepTotal() }} · {{ stepLabel() }}
         </div>
       </div>
+      <button
+        type="button"
+        class="btn wizard__mode"
+        [class.btn-primary]="state.guided()"
+        [class.btn-secondary]="!state.guided()"
+        [attr.aria-pressed]="state.guided()"
+        (click)="state.setGuided(!state.guided())"
+      >
+        Modo guiado
+      </button>
     </div>
     <div class="wizard__bars">
       @for (color of stepBars(); track $index) {
@@ -23,8 +33,11 @@
     </div>
   </div>
 
-  <div class="wizard__body petscroll">
-    @switch (state.currentStep()) {
+  <div #body class="wizard__body petscroll">
+    @if (state.guided()) {
+      <app-pet-guided [unitOptions]="unitOptions()" />
+    }
+    @switch (classicStep()) {
       @case ('metodo') {
         <div class="step step--metodo">
           <div class="section-kicker">Como você quer cadastrar essa PET?</div>
@@ -336,18 +349,19 @@
 
       @case ('qr') {
         <div class="step step--qr">
-          @for (field of teamRoleFields(); track field.id) {
+          @for (field of visibleRoleFields(); track field.id) {
             <div class="role-field" [attr.data-role]="field.id">
               <div class="role-field__head">
                 <span class="role-field__label">{{ field.label }} · {{ state.teamForRole(field.id).length }}</span>
                 <button
                   type="button"
                   class="btn wizard__back"
+                  [class.role-field__add--wide]="state.guided() && state.addingRole() !== field.id"
                   [attr.aria-label]="(state.addingRole() === field.id ? 'Fechar: ' : 'Adicionar: ') + field.label"
                   [class.btn-primary]="state.addingRole() === field.id"
                   (click)="toggleAddPanel(field.id)"
                 >
-                  {{ state.addingRole() === field.id ? '×' : '+' }}
+                  {{ state.addingRole() === field.id ? '×' : state.guided() ? '+ Adicionar pessoa' : '+' }}
                 </button>
               </div>
 
@@ -484,7 +498,7 @@
 
       @case ('check') {
         <div class="step step--check">
-          @for (group of checkGroups(); track group.title + group.areaId) {
+          @for (group of visibleCheckGroups(); track group.title + group.areaId) {
             <div>
               <div class="section-kicker">{{ group.title }}</div>
               @for (item of group.items; track item.key) {
@@ -601,7 +615,7 @@
 
       @case ('sig') {
         <div class="step step--sig">
-          <div data-sig="emitente">
+          <div data-sig="emitente" [hidden]="isSignerHidden('emitente')">
             <div class="section-kicker">Quem libera</div>
             <app-pet-signature-panel
               [signerLabel]="emitenteLabel()"
@@ -612,7 +626,7 @@
               (signed)="onEmitenteSigned($event)"
             />
           </div>
-          <div data-sig="executante">
+          <div data-sig="executante" [hidden]="isSignerHidden('executante')">
             <div class="section-kicker">Quem responde pelo serviço</div>
             @if (executorCandidates().length > 1) {
               <div class="field sig__executor-picker">
@@ -652,7 +666,7 @@
     }
   </div>
 
-  @if (state.advanceProblem(); as missing) {
+  @if (missing(); as missing) {
     <div class="wizard__missing" role="status">
       <span>{{ missing.text }}</span>
       <button type="button" class="btn btn-secondary" (click)="showMissing(missing.target)">Mostrar</button>
@@ -663,18 +677,18 @@
     <button
       type="button"
       class="btn btn-secondary wizard__footer-btn"
-      (click)="state.back()"
+      (click)="goBack()"
     >
       Voltar
     </button>
-    @if (state.currentStep() !== 'metodo') {
+    @if (state.guided() || state.currentStep() !== 'metodo') {
       <button
         type="button"
         class="btn btn-primary wizard__footer-btn wizard__footer-btn--primary"
-        [disabled]="!state.canAdvance() || state.finishingPet()"
-        (click)="state.advance()"
+        [disabled]="missing() !== null || state.finishingPet()"
+        (click)="goNext()"
       >
-        {{ state.advanceStepLabel() }}
+        {{ nextLabel() }}
       </button>
     }
   </div>

@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import jsQR from 'jsqr';
 import { PetStateService } from '../pet-state.service';
@@ -26,6 +26,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { NOT_APPLICABLE_KEYS } from '../emission-rules';
 import { resizeSitePhoto } from '../site-photo';
 import { PetSignaturePanelComponent } from './pet-signature-panel.component';
+import { PetGuidedComponent } from '../guided/pet-guided.component';
 
 interface GaugeView {
   key: GasKey;
@@ -74,13 +75,14 @@ type WizardFieldName =
 @Component({
   selector: 'app-pet-wizard',
   standalone: true,
-  imports: [IconComponent, PetSignaturePanelComponent],
+  imports: [IconComponent, PetSignaturePanelComponent, PetGuidedComponent],
   templateUrl: './pet-wizard.component.html',
   styleUrls: ['./pet-wizard.component.scss', './pet-wizard-instruments.scss'],
 })
 export class PetWizardComponent implements OnDestroy {
   @ViewChild('photoInput') photoInputRef?: ElementRef<HTMLInputElement>;
   @ViewChild('qrVideo') qrVideoRef?: ElementRef<HTMLVideoElement>;
+  @ViewChild('body') bodyRef?: ElementRef<HTMLElement>;
 
   readonly areas = RISK_AREAS;
 
@@ -116,6 +118,17 @@ export class PetWizardComponent implements OnDestroy {
     effect(() => {
       if (this.state.currentStep() !== 'qr') this.stopQrScan();
     });
+    // Modo guiado: cada tela nova começa no topo e sem câmera aberta.
+    effect(() => {
+      this.state.guidedPage();
+      this.state.stepIndex();
+      untracked(() => {
+        this.stopQrScan();
+        if (this.state.guided()) this.bodyRef?.nativeElement.scrollTo?.({ top: 0 });
+      });
+    });
+    // Rascunho no aparelho, para um recarregamento não apagar o preenchimento.
+    effect(() => this.state.autosaveDraft());
     // `date`/`start` da PET precisam ficar fixos a partir daqui — ver
     // PetStateService.ensureOpeningTimestamp().
     effect(() => {
@@ -144,6 +157,46 @@ export class PetWizardComponent implements OnDestroy {
     } catch {
       // mantém a lista vazia
     }
+  }
+
+  // ── Modo guiado ───────────────────────────────────────────────────
+  // Equipe, foto e assinaturas usam a mesma tela do assistente comum, mostrando
+  // uma parte por vez; o resto é desenhado por PetGuidedComponent.
+  readonly classicStep = computed(() => {
+    if (!this.state.guided()) return this.state.currentStep();
+    const page = this.state.currentGuidedPage();
+    return page && ['equipe', 'foto', 'assinar'].includes(page.kind) ? page.step : undefined;
+  });
+  readonly visibleRoleFields = computed(() => {
+    const page = this.state.currentGuidedPage();
+    return this.state.guided() && page?.kind === 'equipe'
+      ? this.teamRoleFields().filter((f) => f.id === page.role)
+      : this.teamRoleFields();
+  });
+  readonly visibleCheckGroups = computed(() => (this.state.guided() ? [] : this.checkGroups()));
+
+  isSignerHidden(signer: 'emitente' | 'executante'): boolean {
+    const page = this.state.currentGuidedPage();
+    return this.state.guided() && page?.kind === 'assinar' && page.signer !== signer;
+  }
+
+  missing() {
+    return this.state.guided() ? this.state.guidedProblem() : this.state.advanceProblem();
+  }
+
+  goNext(): void {
+    if (this.state.guided()) this.state.guidedNext();
+    else this.state.advance();
+  }
+
+  goBack(): void {
+    if (this.state.guided()) this.state.guidedBack();
+    else this.state.back();
+  }
+
+  nextLabel(): string {
+    const lastPage = this.state.guidedPage() >= this.state.guidedPageList().length - 1;
+    return this.state.guided() && !lastPage ? 'Avançar' : this.state.advanceStepLabel();
   }
 
   triggerPhotoPicker(): void {
@@ -177,6 +230,7 @@ export class PetWizardComponent implements OnDestroy {
 
   readonly stepLabel = computed(() => {
     const step = this.state.currentStep();
+    if (step === 'metodo' && this.state.guided()) return 'Onde';
     return step ? STEP_NAME[step] : '';
   });
   readonly stepNumber = computed(() => this.state.stepIndex() + 1);
@@ -453,7 +507,14 @@ export class PetWizardComponent implements OnDestroy {
   /** Leva até o que falta na etapa e põe o cursor ali. */
   showMissing(selector: string): void {
     const found = this.host.nativeElement.querySelector(selector) as HTMLElement | null;
-    if (!found) return;
+    if (!found) {
+      // No modo guiado, lugar e unidade ficam na primeira tela.
+      if (this.state.guided() && /local|unidade/.test(selector)) {
+        this.state.stepIndex.set(0);
+        this.state.guidedPage.set(0);
+      }
+      return;
+    }
     found.scrollIntoView({ block: 'center', behavior: 'smooth' });
     const field = found.matches('input, select, textarea, button')
       ? found

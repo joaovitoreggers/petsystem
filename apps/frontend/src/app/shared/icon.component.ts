@@ -31,7 +31,17 @@ export type IconName =
   | 'search'
   | 'pencil'
   | 'trash'
-  | 'building';
+  | 'building'
+  | 'wrench'
+  | 'gear'
+  | 'broom'
+  | 'tank'
+  | 'ladder'
+  | 'bolt'
+  | 'truck'
+  | 'anchor'
+  | 'platform'
+  | 'volume';
 
 @Component({
   selector: 'app-icon',
@@ -165,6 +175,36 @@ export type IconName =
           <path d="M18.5 6v14a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2V6" />
           <path d="M8.5 6V4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v2" />
           <path d="M10.2 11v6M13.8 11v6" />
+        }
+        @case ('wrench') {
+          <path d="M14.7 6.3a4 4 0 0 0 5 5L11 20a2.1 2.1 0 0 1-3-3l8.7-8.7" /><path d="M19.7 11.3a4 4 0 0 0 1-4l-2.5 2.5-2.7-.4-.4-2.7 2.5-2.5a4 4 0 0 0-5.3 5" />
+        }
+        @case ('gear') {
+          <circle cx="12" cy="12" r="3" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" /><circle cx="12" cy="12" r="6.5" />
+        }
+        @case ('broom') {
+          <path d="M19 4 12.5 10.5" /><path d="m9 9 6 6-3.5 6.5L2.5 12.5Z" /><path d="m6.5 16.5 3-3" />
+        }
+        @case ('tank') {
+          <ellipse cx="12" cy="5.5" rx="7" ry="2.5" /><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13" /><path d="M9.5 21v-6h5v6" />
+        }
+        @case ('ladder') {
+          <path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" />
+        }
+        @case ('bolt') {
+          <path d="M13 2.5 5 13.5h6l-1 8 8-11h-6Z" />
+        }
+        @case ('truck') {
+          <path d="M2.5 6h11v10h-11zM13.5 10h4.5l3.5 3.5V16h-8" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" />
+        }
+        @case ('anchor') {
+          <circle cx="12" cy="5" r="2.2" /><path d="M12 7.2V21M8 10.5h8" /><path d="M4 14a8 7 0 0 0 16 0" />
+        }
+        @case ('platform') {
+          <path d="M3 11h18M6 11V5h8v6M17 11V3M8 11l-2 10M16 11l2 10M7.2 16h9.6" />
+        }
+        @case ('volume') {
+          <path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4Z" /><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />
         }
         @case ('building') {
           <rect x="4" y="3" width="12" height="18" rx="1" />

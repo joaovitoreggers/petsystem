@@ -1,0 +1,184 @@
+@if (page(); as page) {
+  <div class="guided">
+    @if (page.kind === 'pergunta') {
+      <div class="guided__progress">
+        {{ page.title }} · pergunta {{ questionNumber().current }} de {{ questionNumber().total }}
+      </div>
+      <div class="guided__picture">
+        <app-icon [name]="page.areaId ? areaIcon[page.areaId] : 'shield'" [size]="56" />
+      </div>
+    }
+
+    <div class="guided__ask">
+      <h2 class="guided__question">{{ question() }}</h2>
+      @if (speech.available()) {
+        <button type="button" class="btn btn-secondary guided__listen" (click)="listen()">
+          <app-icon name="volume" [size]="22" />
+          Ouvir
+        </button>
+      }
+    </div>
+
+    @switch (page.kind) {
+      @case ('onde') {
+        <div class="guided__list">
+          @for (l of state.companyLocations(); track l.id) {
+            <button type="button" class="guided-card" (click)="pickLocation(l)">
+              <app-icon name="pin" [size]="30" />
+              <span class="guided-card__text">
+                <span class="guided-card__title">{{ l.name }}</span>
+                <span class="guided-card__detail">{{ l.unit }} · {{ riskAreaNames(l.riskAreas) }}</span>
+              </span>
+            </button>
+          }
+          <button type="button" class="guided-card" [attr.aria-pressed]="otherPlace()" (click)="pickOtherPlace()">
+            <app-icon name="pencil" [size]="30" />
+            <span class="guided-card__title">Outro lugar</span>
+          </button>
+        </div>
+        @if (otherPlace()) {
+          <div class="field">
+            <label for="guided-local">Nome do lugar</label>
+            <input id="guided-local" class="input" data-field="local" maxlength="120" [value]="state.fields().local" (input)="setField('local', $event)" />
+          </div>
+          <div class="field">
+            <label for="guided-unidade">Unidade</label>
+            <select id="guided-unidade" class="input" data-field="unidade" (change)="setField('unidade', $event)">
+              <option value="" disabled [selected]="!state.fields().unidade" hidden>Selecione</option>
+              @for (u of unitOptions; track u) {
+                <option [selected]="u === state.fields().unidade">{{ u }}</option>
+              }
+            </select>
+          </div>
+        }
+      }
+
+      @case ('perigo') {
+        <div class="guided__list">
+          @for (area of areas; track area.id) {
+            <button type="button" class="guided-card" [attr.aria-pressed]="state.selectedAreas().includes(area.id)" (click)="state.toggleArea(area.id)">
+              <app-icon [name]="areaIcon[area.id]" [size]="30" />
+              <span class="guided-card__text">
+                <span class="guided-card__title">{{ area.plain }}</span>
+                <span class="guided-card__detail">{{ area.nr }}</span>
+              </span>
+              @if (state.selectedAreas().includes(area.id)) {
+                <app-icon class="guided-card__mark" name="check" [size]="24" />
+              }
+            </button>
+          }
+        </div>
+      }
+
+      @case ('servico') {
+        <div class="guided__list">
+          @for (option of services; track option.id) {
+            <button type="button" class="guided-card" [attr.aria-pressed]="isService(option)" (click)="pickService(option)">
+              <app-icon [name]="option.icon" [size]="30" />
+              <span class="guided-card__title">{{ option.label }}</span>
+              @if (isService(option)) {
+                <app-icon class="guided-card__mark" name="check" [size]="24" />
+              }
+            </button>
+          }
+        </div>
+        <div class="field">
+          <label for="guided-descricao">Quer contar mais? (se quiser)</label>
+          <textarea id="guided-descricao" class="input" data-field="descricao" [value]="state.fields().descricao" (input)="setField('descricao', $event)"></textarea>
+        </div>
+      }
+
+      @case ('horario') {
+        <div class="guided__row">
+          @for (hours of hourChoices; track hours) {
+            <button type="button" class="guided-card guided-card--center" [attr.aria-pressed]="isHours(hours)" (click)="pickHours(hours)">
+              <app-icon name="clock" [size]="30" />
+              <span class="guided-card__title">{{ hours }} horas</span>
+            </button>
+          }
+        </div>
+        <div class="field">
+          <label for="guided-fim">Ou escolha a hora do fim (até 12 horas)</label>
+          <input id="guided-fim" class="input guided__big" type="time" data-field="fim" [value]="state.fields().fim" (input)="setField('fim', $event)" />
+        </div>
+        <p class="guided__note">Se não escolher, vale 8 horas.</p>
+      }
+
+      @case ('ar') {
+        <div class="guided__gas" [attr.data-status]="gasStatus(page.gas)">
+          <div class="guided__gas-row">
+            <input
+              class="input guided__big"
+              type="number"
+              step="0.1"
+              inputmode="decimal"
+              placeholder="0,0"
+              [attr.aria-label]="limits[page.gas].plain"
+              [attr.data-gas]="page.gas"
+              [value]="state.gasInputs()[page.gas]"
+              (input)="setGas(page.gas, $event)"
+            />
+            <span>{{ limits[page.gas].unit }}</span>
+          </div>
+          <p class="guided__note">Pode: {{ limits[page.gas].limitText }}</p>
+        </div>
+        @if (gasStatus(page.gas) === 'ok') {
+          <div class="guided__signal guided__signal--ok" role="status">
+            <app-icon name="check" [size]="36" />
+            <span>Este valor está bom.</span>
+          </div>
+        } @else if (gasStatus(page.gas) === 'bad') {
+          <div class="guided__signal guided__signal--bad" role="alert">
+            <app-icon name="alert" [size]="36" />
+            <span>PARE. Não entre. O ar está perigoso. Ligue a ventilação, espere e meça de novo.</span>
+          </div>
+        }
+        <button type="button" class="btn btn-secondary btn-block guided__vent" [attr.aria-pressed]="state.ventilationOn()" (click)="state.toggleVentilation()">
+          {{ state.ventilationOn() ? 'Ventilação ligada · desligar' : 'Ligar ventilação forçada' }}
+        </button>
+      }
+
+      @case ('pergunta') {
+        <div class="guided-answers">
+          <button type="button" class="guided-answer guided-answer--sim" [attr.aria-pressed]="state.checklistAnswer(page.key) === 'sim'" (click)="answer(page.key, 'sim')">
+            <app-icon name="check" [size]="36" />
+            SIM
+          </button>
+          <button type="button" class="guided-answer guided-answer--nao" [attr.aria-pressed]="state.checklistAnswer(page.key) === 'nao'" (click)="answer(page.key, 'nao')">
+            <app-icon name="close" [size]="36" />
+            NÃO
+          </button>
+          @if (acceptsNotApplicable(page.key)) {
+            <button type="button" class="guided-answer" [attr.aria-pressed]="state.checklistAnswer(page.key) === 'na'" (click)="answer(page.key, 'na')">
+              NÃO SE USA AQUI
+            </button>
+          }
+        </div>
+        @if (state.checklistAnswer(page.key) === 'nao') {
+          <div class="guided__signal guided__signal--bad" role="alert">
+            <app-icon name="alert" [size]="36" />
+            <span>PARE. Não comece o serviço. Resolva isto ou chame o técnico de segurança.</span>
+          </div>
+        }
+        @if (question() !== page.label) {
+          <details class="guided__official">
+            <summary>ver texto da norma</summary>
+            {{ page.label }}
+          </details>
+        }
+      }
+
+      @case ('conferir') {
+        <dl class="guided__summary">
+          @for (row of summary(); track row.label) {
+            <div class="guided__summary-row">
+              <app-icon [name]="row.icon" [size]="24" />
+              <dt>{{ row.label }}</dt>
+              <dd>{{ row.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+    }
+  </div>
+}
