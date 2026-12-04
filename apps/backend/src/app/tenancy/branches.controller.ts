@@ -12,6 +12,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -55,7 +56,7 @@ export class BranchesController {
 
   @Get()
   async findAll(
-    @Param('groupId') groupId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Branch[]> {
     assertCanReadGroup(user, groupId);
@@ -67,7 +68,7 @@ export class BranchesController {
   @Can('filial.alterar')
   @HttpCode(HttpStatus.CREATED)
   async create(
-    @Param('groupId') groupId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
     @Body() dto: CreateBranchDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Branch> {
@@ -79,8 +80,8 @@ export class BranchesController {
   @Patch(':branchId')
   @Can('filial.alterar')
   async update(
-    @Param('groupId') groupId: string,
-    @Param('branchId') branchId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
     @Body() dto: UpdateBranchDto,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<Branch> {
@@ -98,8 +99,8 @@ export class BranchesController {
   @Can('filial.alterar')
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(
-    @Param('groupId') groupId: string,
-    @Param('branchId') branchId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
     assertCanManageGroup(user, groupId);

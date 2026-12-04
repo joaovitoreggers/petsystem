@@ -103,8 +103,14 @@
       } @else {
         @if (otpDevCode(); as devCode) {
           <div class="callout callout--warn sig-panel__devcode">
-            <strong>Modo de teste</strong> — Twilio não configurado neste
-            ambiente. Código: <span class="mono">{{ devCode }}</span>
+            @if (sandboxActive) {
+              <strong>Sandbox</strong> — por ser um sandbox, não é possível
+              enviar SMS ou WhatsApp. Use este código:
+              <span class="mono">{{ devCode }}</span>
+            } @else {
+              <strong>Modo de teste</strong> — Twilio não configurado neste
+              ambiente. Código: <span class="mono">{{ devCode }}</span>
+            }
           </div>
         }
         <div class="field">

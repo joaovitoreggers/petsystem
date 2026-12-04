@@ -19,6 +19,7 @@ import { scopeFromUser } from '../auth/tenant-scope';
 import { TriggerEvacuationDto } from './dto/trigger-evacuation.dto';
 import { EvacuationService } from './evacuation.service';
 import { ActiveEvacuation, PublicEvacuationStatus, TriggerEvacuationResult } from './evacuation.types';
+import { PublicTokenParam } from '../common/url-params';
 
 @Controller('evacuation')
 export class EvacuationController {
@@ -61,12 +62,12 @@ export class EvacuationController {
 
   // Rota pública de propósito — é o link que vai no SMS/WhatsApp, aberto
   // por alguém da brigada que não necessariamente tem login no sistema. O
-  // token (o id do alerta, um uuid) é a própria autorização — ver
+  // token aleatório do link é a própria autorização — ver
   // EvacuationService.getPublicStatus.
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  @Get('public/:id')
-  async publicStatus(@Param('id', ParseUUIDPipe) id: string): Promise<PublicEvacuationStatus> {
-    const status = await this.evacuationService.getPublicStatus(id);
+  @Get('public/:token')
+  async publicStatus(@Param('token', PublicTokenParam) token: string): Promise<PublicEvacuationStatus> {
+    const status = await this.evacuationService.getPublicStatus(token);
     if (!status) {
       throw new NotFoundException('Alerta de evacuação não encontrado');
     }

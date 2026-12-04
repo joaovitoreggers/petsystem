@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { SANDBOX_BASE } from './sandbox-flag';
 import { isValidEmail, normalizeEmail, readSavedEmail, saveEmail } from './sandbox-email';
 import { SandboxProfile } from './sandbox-types';
 import { SandboxService } from './sandbox.service';
@@ -45,7 +46,7 @@ const PROFILES: ProfileOption[] = [
   imports: [RouterLink],
   template: `
     <main class="entry">
-      <a routerLink="/" class="entry__back">← Voltar ao site</a>
+      <a href="/" class="entry__back">← Voltar ao site</a>
       <img class="entry__logo" src="brand/pitantech-logo.svg" alt="Pitantech sistemas" height="56" />
       <span class="entry__tag">Sandbox · Demonstração</span>
       <h1>Experimente o PET Digital</h1>
@@ -166,8 +167,9 @@ export class SandboxEntryComponent {
   }
 
   /**
-   * Avisa a Pitantech do lead (POST /api/leads). Ainda não estamos no modo
-   * sandbox aqui, então a chamada vai ao servidor de verdade. Falha ou
+   * Avisa a Pitantech do lead (POST /api/leads). É, junto do formulário de
+   * saída, a única chamada do sandbox ao servidor de verdade: vai por `fetch`,
+   * sem token nem sessão, para uma rota pública. Falha ou
    * demora nunca barram o visitante: ele entra de qualquer jeito. `keepalive`
    * deixa a requisição terminar mesmo com a página recarregando logo depois.
    */
@@ -193,7 +195,7 @@ export class SandboxEntryComponent {
       saveEmail(email);
       this.sendLead(email);
       this.sandbox.enter(this.selected());
-      window.location.assign('/pet');
+      window.location.assign(`${SANDBOX_BASE}/pet`);
     } catch {
       this.entering.set(false);
       this.error.set('Não foi possível abrir o sandbox neste navegador (armazenamento bloqueado?).');

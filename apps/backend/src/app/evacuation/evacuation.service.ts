@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { assertOwnedByScope, filterOwnedByScope, TenantScope } from '../auth/tenant-scope';
 import { EmergencyContactsService } from '../emergency-contacts/emergency-contacts.service';
@@ -17,6 +18,8 @@ const NOT_FOUND_MESSAGE = 'Alerta de evacuação não encontrado';
 // emergência é recente, não para sempre.
 const LINK_TTL_AFTER_RESOLVED_MS = 24 * 60 * 60 * 1000;
 const LINK_TTL_UNRESOLVED_MS = 7 * 24 * 60 * 60 * 1000;
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 function isLinkExpired(alert: { triggeredAt: Date; resolvedAt: Date | null }, now = Date.now()): boolean {
   return alert.resolvedAt
@@ -52,14 +55,18 @@ export class EvacuationService {
       ? await this.workPermitsService.findById(workPermitId, scope)
       : null;
 
+    // O link leva um segredo próprio, que não é o id do alerta: ver a lista de
+    // alertas (ou o banco) não dá acesso à página pública.
+    const token = randomBytes(32).toString('base64url');
     const alert = await this.evacuationAlertRepository.create({
+      publicTokenHash: hashToken(token),
       workPermitId: permit?.id ?? null,
       companyGroupId: scope.companyGroupId,
       branchId: scope.branchId,
     });
 
     const contacts = await this.emergencyContactsService.findAll(scope);
-    const statusUrl = this.notificationsService.buildStatusLink(alert.id);
+    const statusUrl = this.notificationsService.buildStatusLink(token);
     const message = this.composeMessage(permit, statusUrl);
     const deliveries = await this.notificationsService.notifyContacts(contacts, message);
 
@@ -89,11 +96,11 @@ export class EvacuationService {
     }));
   }
 
-  // Deliberadamente sem checagem de tenant — o token (o próprio id, um
-  // uuid não-adivinhável) é a autorização: é assim que quem recebe o
-  // SMS/WhatsApp, sem login nenhum, consegue ver a situação.
-  async getPublicStatus(id: string): Promise<PublicEvacuationStatus | null> {
-    const alert = await this.evacuationAlertRepository.findById(id);
+  // Deliberadamente sem checagem de tenant — o token do link (aleatório, de
+  // 256 bits) é a autorização: é assim que quem recebe o SMS/WhatsApp, sem
+  // login nenhum, consegue ver a situação.
+  async getPublicStatus(token: string): Promise<PublicEvacuationStatus | null> {
+    const alert = await this.evacuationAlertRepository.findByPublicTokenHash(hashToken(token));
     if (!alert || !alert.companyGroupId || isLinkExpired(alert)) {
       return null;
     }
@@ -109,7 +116,6 @@ export class EvacuationService {
     if (alert.workPermitId) {
       const permit = await this.workPermitsService.findById(alert.workPermitId, scope);
       return {
-        alertId: alert.id,
         triggeredAt: alert.triggeredAt.toISOString(),
         resolvedAt: alert.resolvedAt?.toISOString() ?? null,
         workPermit: permit ? this.toPublicWorkPermit(permit) : null,
@@ -122,7 +128,6 @@ export class EvacuationService {
     );
 
     return {
-      alertId: alert.id,
       triggeredAt: alert.triggeredAt.toISOString(),
       resolvedAt: alert.resolvedAt?.toISOString() ?? null,
       workPermit: null,

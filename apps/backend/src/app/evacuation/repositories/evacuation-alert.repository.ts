@@ -19,9 +19,14 @@ export class EvacuationAlertRepository implements IEvacuationAlertRepository {
     return this.repository.findOneBy({ id });
   }
 
+  findByPublicTokenHash(publicTokenHash: string): Promise<EvacuationAlert | null> {
+    return this.repository.findOneBy({ publicTokenHash });
+  }
+
   create(data: CreateEvacuationAlertData): Promise<EvacuationAlert> {
     const alert = this.repository.create({
       workPermitId: data.workPermitId,
+      publicTokenHash: data.publicTokenHash,
       companyGroupId: data.companyGroupId,
       branchId: data.branchId,
       resolvedAt: null,

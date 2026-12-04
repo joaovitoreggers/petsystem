@@ -41,6 +41,13 @@ test.beforeAll(async ({ request }) => {
   expect(phone.ok()).toBeTruthy();
   const pin = await request.patch('/api/team-members/04812/pin', { headers, data: { pin: EXECUTOR_PIN, reason: 'Preparação do teste automatizado' } });
   expect(pin.ok()).toBeTruthy();
+  // As datas do seed são fixas e vencem com o tempo; sem documento em dia
+  // ninguém entra na PET.
+  for (const registration of ['04812', '05221']) {
+    const documents = { ASO: '2999-01-01', 'NR-33': '2999-01-01' };
+    const updated = await request.patch(`/api/team-members/${registration}`, { headers, data: { documents } });
+    expect(updated.ok()).toBeTruthy();
+  }
 });
 
 async function signWithPin(panel: ReturnType<Page['locator']>): Promise<void> {
@@ -78,8 +85,12 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await wizard.getByRole('button', { name: 'Registrar leitura no PET' }).click();
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
-  // Equipe: um autorizado.
+  // Equipe: quem não tem NR-33 não entra em espaço confinado.
   await wizard.locator('.role-field').first().getByRole('button', { name: '+' }).click();
+  await wizard.getByPlaceholder(/Buscar funcionário/).fill('Diego');
+  await wizard.locator('.employee-search__result').first().click();
+  await expect(wizard.getByText('NÃO PODE ENTRAR')).toBeVisible();
+  await expect(wizard.getByRole('button', { name: /Adicionar como/ })).toBeDisabled();
   await wizard.getByPlaceholder(/Buscar funcionário/).fill('Jonas');
   await wizard.locator('.employee-search__result').first().click();
   await wizard.getByRole('button', { name: /Adicionar como/ }).click();
@@ -100,6 +111,8 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await wizard.locator('input[type=file]').setInputFiles({ name: 'silo.png', mimeType: 'image/png', buffer: PNG_1X1 });
   await expect(wizard.locator('.photo__preview img')).toBeVisible();
   await expect(wizard.locator('.check-item').first()).toBeVisible();
+  // "NA" só existe nos itens "quando aplicável".
+  await expect(wizard.locator('.check-item').first().getByRole('button', { name: 'NA', exact: true })).toHaveCount(0);
   for (const sim of await wizard.locator('.check-item').all()) {
     await sim.getByRole('button', { name: 'SIM', exact: true }).click();
   }
@@ -116,6 +129,7 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await page.getByRole('button', { name: 'Abrir PET' }).click();
   const detail = page.locator('app-pet-technician');
   await expect(detail.getByText('Limpeza interna do silo (e2e)').first()).toBeVisible();
+  await expect(detail.getByText(/Válida até \d{2}\/\d{2}/).first()).toBeVisible();
   await expect(detail.getByText('Jonas R. Kirchner').first()).toBeVisible();
   await expect(detail.getByText('Marcos D. Wolff').first()).toBeVisible();
   await expect(detail.getByText(/O₂ 20\.9% · CO 0 ppm/).first()).toBeVisible();
@@ -144,5 +158,22 @@ test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura'
   await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
 
   await gauges.nth(0).fill('20.9');
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeEnabled();
+});
+
+test('local fora do cadastro pode ser digitado na própria PET', async ({ page }) => {
+  await loginAs(page, 'gestor@petsystem.local');
+  const wizard = page.locator('app-pet-wizard');
+
+  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await wizard.getByRole('button', { name: /Cadastrar por NR/ }).click();
+  await wizard.locator('.area-option input').first().check();
+  await wizard.getByRole('button', { name: 'Avançar' }).click();
+  await wizard.locator('textarea').fill('Limpeza (e2e)');
+  const selects = wizard.locator('.atividade__row select');
+  await selects.nth(0).selectOption({ index: 1 });
+  await selects.nth(1).selectOption({ label: 'Outro lugar (digitar)' });
+  await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
+  await wizard.getByPlaceholder(/caixa d'água/).fill('Poço atrás da oficina');
   await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeEnabled();
 });

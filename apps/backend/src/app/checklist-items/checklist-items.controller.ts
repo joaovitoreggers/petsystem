@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -50,7 +51,7 @@ export class ChecklistItemsController {
   @Can('cadastro.alterar')
   @Patch(':id')
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateChecklistItemDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<ChecklistItem> {
@@ -61,7 +62,7 @@ export class ChecklistItemsController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
     return this.checklistItemsService.delete(id, scopeFromUser(currentUser));

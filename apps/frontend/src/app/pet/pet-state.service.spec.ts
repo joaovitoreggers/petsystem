@@ -551,17 +551,59 @@ describe('PetStateService — etapa "Atividade e local" do assistente', () => {
     expect(state.executingCompanies()).toBe('DWM, Lar');
   });
 
-  it('em espaço confinado exige um vigia designado (NR-33) antes de avançar da equipe', () => {
+  const FIT = { ASO: '2999-01-01', 'NR-33': '2999-01-01' };
+  const badge = (name: string, registration: string) => ({ name, registration, role: 'r', company: 'X', items: [] });
+  function onEquipe() {
     const state = onAtividade();
-    expect(state.missingVigia()).toBe(true);
-
+    state.teamMembers.set([
+      { name: 'Jonas', registration: '1', role: 'r', company: 'X', unit: 'u', documents: FIT },
+      { name: 'Marcos', registration: '2', role: 'r', company: 'X', unit: 'u', documents: FIT },
+      { name: 'Sem NR', registration: '3', role: 'r', company: 'X', unit: 'u', documents: { ASO: '2999-01-01' } },
+    ]);
     state.stepIndex.set(state.steps().indexOf('qr'));
-    state.authorizedTeam.set([{ name: 'Jonas', registration: '1', role: 'Mecânico', company: 'X', items: [] }]);
+    return state;
+  }
+  const add = (state: ReturnType<typeof onEquipe>, role: 'equipe' | 'vigia', name: string, registration: string) => {
+    state.addingRole.set(role);
+    state.currentBadge.set(badge(name, registration));
+    state.confirmAddCurrentBadge();
+  };
+
+  it('em espaço confinado exige um vigia designado (NR-33) antes de avançar da equipe', () => {
+    const state = onEquipe();
+    add(state, 'equipe', 'Jonas', '1');
     expect(state.canAdvance()).toBe(false);
 
-    state.vigiaTeam.set([{ name: 'Marcos', registration: '2', role: 'Vigia', company: 'X', items: [] }]);
-    expect(state.missingVigia()).toBe(false);
+    add(state, 'vigia', 'Marcos', '2');
     expect(state.canAdvance()).toBe(true);
+  });
+
+  it('não adiciona quem está sem o treinamento da área, nem o vigia em outra função', () => {
+    const state = onEquipe();
+    add(state, 'equipe', 'Sem NR', '3');
+    expect(state.authorizedTeam()).toEqual([]);
+    expect(state.memberProblems('3')).toEqual(['NR-33 não cadastrado']);
+
+    add(state, 'equipe', 'Jonas', '1');
+    add(state, 'vigia', 'Jonas', '1');
+    expect(state.vigiaTeam()).toEqual([]);
+  });
+
+  it('só aceita "NA" nos itens "quando aplicável"', () => {
+    const state = onAtividade();
+    state.setChecklistAnswer('epi:0:0', 'na');
+    state.setChecklistAnswer('confinado:0:1', 'na');
+    expect(state.checklistState()).toEqual({ 'confinado:0:1': 'na' });
+  });
+
+  it('recusa término previsto além de 12 horas', () => {
+    const state = onAtividade();
+    state.setField('descricao', 'Limpeza do silo');
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    state.setField('fim', `${String(past.getHours()).padStart(2, '0')}:${String(past.getMinutes()).padStart(2, '0')}`);
+    expect(state.validityProblem()).not.toBeNull();
+    expect(state.canAdvance()).toBe(false);
   });
 });
 

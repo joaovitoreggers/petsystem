@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 import { DataSource } from 'typeorm';
+import { TeamMember } from '../app/team-members/entities/team-member.entity';
+import { requiredChecklistKeys, requiredDocuments, requiresGas } from '../app/work-permits/emission-rules';
 import { computeContentHash } from '../app/work-permit-signatures/canonical-snapshot';
 import { WorkPermitSignature } from '../app/work-permit-signatures/entities/work-permit-signature.entity';
 import { buildClosingSnapshot } from '../app/work-permits/closing-snapshot';
@@ -28,18 +30,46 @@ async function sign(
   return id;
 }
 
-/** Corpo de criação de uma PET já com as assinaturas de abertura. */
-export async function signedOpening<T extends object>(
+// Executante e vigia aptos para as áreas pedidas, gravados direto no banco.
+async function fitTeam(dataSource: DataSource, companyGroupId: string, areas: string[]) {
+  const documents = Object.fromEntries(requiredDocuments(areas).map((code) => [code, '2999-01-01']));
+  const team = [];
+  for (const petRole of ['equipe', 'vigia'] as const) {
+    const registration = randomUUID().slice(0, 12);
+    const name = `Apto ${registration}`;
+    await dataSource
+      .getRepository(TeamMember)
+      .insert({ name, registration, role: 'Operador', company: 'Teste', unit: 'Teste', documents, companyGroupId } as never);
+    team.push({ name, registration, role: 'Operador', petRole });
+  }
+  return team;
+}
+
+/** Corpo de criação de uma PET válida (equipe apta, checklist, gases) e assinada. */
+export async function signedOpening<T extends { areas: string[] }>(
   dataSource: DataSource,
   companyGroupId: string,
   body: T,
 ): Promise<T & { draftId: string }> {
   const draftId = randomUUID();
-  const contentSnapshot = buildOpeningSnapshot(body as unknown as CreateWorkPermitDto);
-  for (const petRole of ['emitente', 'executante'] as const) {
-    await sign(dataSource, companyGroupId, { draftId, petRole, lifecycleEvent: 'abertura', contentSnapshot });
-  }
-  return { ...body, draftId };
+  const team = await fitTeam(dataSource, companyGroupId, body.areas);
+  const full = {
+    team,
+    checklist: Object.fromEntries(requiredChecklistKeys(body.areas, []).map((k) => [k, 'sim'])),
+    ...(requiresGas(body.areas) ? { gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 } } : {}),
+    ...body,
+  };
+  const contentSnapshot = buildOpeningSnapshot(full as unknown as CreateWorkPermitDto);
+  await sign(dataSource, companyGroupId, { draftId, petRole: 'emitente', lifecycleEvent: 'abertura', contentSnapshot });
+  await sign(dataSource, companyGroupId, {
+    draftId,
+    petRole: 'executante',
+    lifecycleEvent: 'abertura',
+    contentSnapshot,
+    signerType: 'team_member',
+    signerTeamMemberRegistration: team[0].registration,
+  });
+  return { ...full, draftId };
 }
 
 /** Corpo de encerramento já assinado. */

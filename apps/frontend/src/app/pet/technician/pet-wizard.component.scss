@@ -356,6 +356,8 @@
   border-bottom: 1px solid var(--border-subtle);
   font-size: var(--text-base);
 }
+.team-row { flex-wrap: wrap; }
+.team-row__remove { min-width: 44px; min-height: 44px; }
 .team-row__initials {
   width: 30px;
   height: 30px;

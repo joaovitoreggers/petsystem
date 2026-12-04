@@ -8,6 +8,7 @@ import type {
   RegistrationResponseJSON,
 } from '@simplewebauthn/browser';
 import { environment } from '../../../environments/environment';
+import { segment } from '../url-params';
 
 export interface AuthenticatedUser {
   id: string;
@@ -79,6 +80,6 @@ export class AuthApiService {
   }
 
   forgetBiometricCredential(credentialId: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/webauthn/credentials/${credentialId}`);
+    return this.http.delete<void>(`${this.baseUrl}/webauthn/credentials/${segment(credentialId)}`);
   }
 }

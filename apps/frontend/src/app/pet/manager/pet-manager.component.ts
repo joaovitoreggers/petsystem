@@ -15,6 +15,7 @@ import {
   buildChecklistGroups,
   buildMonitorArchive,
   dateToBr,
+  daysUntil,
   minutesToLabel,
   riskAreaNames,
   riskAreaNr,
@@ -281,10 +282,13 @@ export class PetManagerComponent {
     const compliance = totalReadings
       ? `${(((totalReadings - totalOut) / totalReadings) * 100).toFixed(1)}%`
       : '—';
-    const criticalAlerts = pets.reduce(
-      (sum, p) => sum + (p.criticalAlerts?.length ?? 0),
-      0,
-    );
+    // Documento vencido não gera mais liberação: barra a entrada. O que a
+    // gestão precisa ver é quem está nessa situação e precisa regularizar —
+    // mesma conta da tela Funcionários (`fit` vem para quem não vê documentos).
+    const expiredDocs = this.state
+      .teamMembers()
+      .filter((m) => m.fit === false || Object.values(m.documents).some((iso) => daysUntil(iso) < 0))
+      .length;
     // Ordem = prioridade de leitura no painel: o que está acontecendo agora
     // e o que está em risco vêm antes dos indicadores de tendência.
     return [
@@ -296,11 +300,11 @@ export class PetManagerComponent {
         critical: false,
       },
       {
-        label: 'Alertas críticos de documentação',
-        value: String(criticalAlerts),
-        note: 'liberações com ressalva por NR vencida',
-        color: criticalAlerts > 0 ? 'var(--status-bad)' : 'var(--text-strong)',
-        critical: criticalAlerts > 0,
+        label: 'Documentação vencida',
+        value: String(expiredDocs),
+        note: 'funcionários barrados nas PETs que exigem o documento',
+        color: expiredDocs > 0 ? 'var(--status-bad)' : 'var(--text-strong)',
+        critical: expiredDocs > 0,
       },
       {
         label: 'Ocorrências registradas',

@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -49,7 +50,7 @@ export class EmergencyContactsController {
   @Can('cadastro.alterar')
   @Patch(':id')
   update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateEmergencyContactDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<EmergencyContact> {
@@ -60,7 +61,7 @@ export class EmergencyContactsController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<void> {
     return this.emergencyContactsService.delete(id, scopeFromUser(currentUser));

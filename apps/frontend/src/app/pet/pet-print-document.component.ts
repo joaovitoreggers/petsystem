@@ -131,6 +131,12 @@ export class PetPrintDocumentComponent {
     if (p.executingCompany) rows.push({ label: 'Empresa executante', value: p.executingCompany });
     if (p.plannedStart) rows.push({ label: 'Início previsto', value: p.plannedStart });
     if (p.plannedEnd) rows.push({ label: 'Término previsto', value: p.plannedEnd });
+    if (p.validUntil) {
+      rows.push({
+        label: 'Válida até',
+        value: new Date(p.validUntil).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }),
+      });
+    }
     if (p.companyPhone) rows.push({ label: 'Telefone', value: p.companyPhone });
     if (p.description) rows.push({ label: 'Descrição do serviço', value: p.description });
     if (p.closeReason) rows.push({ label: 'Motivo do encerramento', value: p.closeReason });

@@ -3,6 +3,7 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { TeamMember } from '../pet-mock-data';
+import { segment } from '../url-params';
 
 export type CreateTeamMemberPayload = TeamMember;
 
@@ -33,18 +34,18 @@ export class TeamMembersApiService {
   }
 
   update(registration: string, payload: UpdateTeamMemberPayload): Observable<TeamMember> {
-    return this.http.patch<TeamMember>(`${this.baseUrl}/${registration}`, payload);
+    return this.http.patch<TeamMember>(`${this.baseUrl}/${segment(registration)}`, payload);
   }
 
   remove(registration: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${registration}`);
+    return this.http.delete<void>(`${this.baseUrl}/${segment(registration)}`);
   }
 
   sendPinCode(registration: string, channel: 'sms' | 'whatsapp'): Observable<PinCodeDelivery> {
-    return this.http.post<PinCodeDelivery>(`${this.baseUrl}/${registration}/pin/code`, { channel });
+    return this.http.post<PinCodeDelivery>(`${this.baseUrl}/${segment(registration)}/pin/code`, { channel });
   }
 
   setPin(registration: string, pin: string, proof: PinProof): Observable<void> {
-    return this.http.patch<void>(`${this.baseUrl}/${registration}/pin`, { pin, ...proof });
+    return this.http.patch<void>(`${this.baseUrl}/${segment(registration)}/pin`, { pin, ...proof });
   }
 }

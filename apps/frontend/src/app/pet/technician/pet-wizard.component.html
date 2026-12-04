@@ -198,7 +198,7 @@
               />
             </div>
             <div class="field">
-              <label>Término previsto</label>
+              <label>Término previsto (máx. 12 h)</label>
               <input
                 class="input"
                 type="time"
@@ -225,17 +225,38 @@
               <label>Local específico</label>
               <select
                 class="input"
-                (change)="onFieldChange('local', $event)"
+                (change)="onLocationSelect($event)"
               >
-                <option value="" disabled [selected]="!fieldValue('local')" hidden>Selecione</option>
+                <option value="" disabled [selected]="!fieldValue('local') && !isOtherLocation()" hidden>Selecione</option>
                 @for (l of locationOptions(); track l) {
-                  <option [selected]="l === fieldValue('local')">{{ l }}</option>
+                  <option [selected]="!isOtherLocation() && l === fieldValue('local')">{{ l }}</option>
                 }
+                <option [value]="otherLocationValue" [selected]="isOtherLocation()">Outro lugar (digitar)</option>
               </select>
             </div>
           </div>
 
-          @if (!state.canAdvance()) {
+          @if (isOtherLocation()) {
+            <div class="field">
+              <label>Nome do lugar</label>
+              <input
+                class="input"
+                type="text"
+                maxlength="120"
+                placeholder="Ex.: caixa d'água atrás da oficina"
+                [value]="fieldValue('local')"
+                (input)="onFieldChange('local', $event)"
+              />
+            </div>
+          }
+
+          <div class="step-hint">
+            A PET vale até o término previsto. Sem esse horário, vale 8 horas.
+          </div>
+
+          @if (state.validityProblem(); as problem) {
+            <div class="area-note" role="alert">{{ problem }}</div>
+          } @else if (!state.canAdvance()) {
             <div class="area-note" role="status">
               Preencha descrição, unidade e local específico para avançar.
             </div>
@@ -376,11 +397,21 @@
                 <div class="team-row">
                   <span class="team-row__initials">{{ member.name.charAt(0) }}{{ member.name.split(' ')[1]?.charAt(0) }}</span>
                   <span>{{ member.name }}</span>
-                  @if (state.badgeExpiredDocs(member).length > 0) {
-                    <span class="team-row__status team-row__status--critical">liberado com ressalva</span>
+                  @if (state.memberProblems(member.registration).length > 0) {
+                    <span class="team-row__status team-row__status--critical">
+                      não pode entrar: {{ state.memberProblems(member.registration).join(', ') }}
+                    </span>
                   } @else {
                     <span class="team-row__status">liberado</span>
                   }
+                  <button
+                    type="button"
+                    class="btn btn-ghost team-row__remove"
+                    [attr.aria-label]="'Retirar ' + member.name"
+                    (click)="state.removeTeamMember(field.id, member.registration)"
+                  >
+                    ✕
+                  </button>
                 </div>
               } @empty {
                 <div class="team-row__empty">{{ field.emptyLabel }}</div>
@@ -454,25 +485,25 @@
                           </div>
                         }
                       </div>
-                      <div
-                        class="badge-card__verdict"
-                        [class.badge-card__verdict--bad]="!state.badgeIsCleared(badge)"
-                      >
-                        {{ state.badgeIsCleared(badge) ? 'LIBERADO PARA A ATIVIDADE' : 'ALERTA CRÍTICO · DOCUMENTAÇÃO VENCIDA' }}
-                      </div>
-                      @if (!state.badgeIsCleared(badge)) {
-                        <div class="badge-card__warning">
-                          <span class="badge-card__warning-icon">⚠</span>
-                          <span>
-                            Entrada permitida mediante ciência do técnico responsável, mesmo com
-                            {{ state.badgeExpiredDocs(badge).length > 1 ? 'os documentos' : 'o documento' }}
-                            vencid{{ state.badgeExpiredDocs(badge).length > 1 ? 'os' : 'o' }} listad{{ state.badgeExpiredDocs(badge).length > 1 ? 'os' : 'o' }} acima. Este evento será registrado no histórico da PET.
-                          </span>
+                      @if (state.badgeBlockReasons(badge, field.id); as reasons) {
+                        <div class="badge-card__verdict" [class.badge-card__verdict--bad]="reasons.length > 0">
+                          {{ reasons.length === 0 ? 'LIBERADO PARA A ATIVIDADE' : 'NÃO PODE ENTRAR' }}
                         </div>
+                        @if (reasons.length > 0) {
+                          <div class="badge-card__warning" role="alert">
+                            <span class="badge-card__warning-icon">⚠</span>
+                            <span>{{ reasons.join(' · ') }}</span>
+                          </div>
+                        }
+                        <button
+                          type="button"
+                          class="btn btn-primary btn-block"
+                          [disabled]="reasons.length > 0"
+                          (click)="confirmAdd()"
+                        >
+                          Adicionar como {{ field.label.toLowerCase() }}
+                        </button>
                       }
-                      <button type="button" class="btn btn-primary btn-block" (click)="confirmAdd()">
-                        Adicionar como {{ field.label.toLowerCase() }}
-                      </button>
                     </div>
                   }
                 </div>
@@ -480,31 +511,8 @@
             </div>
           }
 
-          @if (state.missingVigia()) {
-            <div class="area-note" role="status">
-              Espaço confinado exige um vigia designado (NR-33) — adicione
-              o vigia para avançar.
-            </div>
-          }
-
-          @if (state.criticalAlerts().length > 0) {
-            <div class="callout callout--bad critical-alerts">
-              <div class="section-kicker critical-alerts__kicker">
-                Alertas críticos desta PET
-              </div>
-              @for (
-                alert of state.criticalAlerts();
-                track alert.timestamp + alert.registration + alert.documentName
-              ) {
-                <div class="critical-alerts__row">
-                  <span class="critical-alerts__icon">⚠</span>
-                  <span class="critical-alerts__time">{{
-                    alert.timestamp
-                  }}</span>
-                  <span class="critical-alerts__text">{{ alert.message }}</span>
-                </div>
-              }
-            </div>
+          @if (state.teamProblem(); as problem) {
+            <div class="area-note" role="status">{{ problem }}</div>
           }
         </div>
       }
@@ -521,7 +529,7 @@
                 >
                   <span class="check-item__label">{{ item.label }}</span>
                   <div class="check-item__options">
-                    @for (opt of checklistOptions; track opt.value) {
+                    @for (opt of optionsFor(item.key); track opt.value) {
                       <button
                         type="button"
                         class="check-item__option"

@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { SafeUrlMiddleware } from './common/url-params';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -115,4 +116,9 @@ import { LeadsModule } from './leads/leads.module';
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  // No módulo (e não no main.ts) para valer também nos testes de integração.
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(SafeUrlMiddleware).forRoutes('{*path}');
+  }
+}

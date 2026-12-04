@@ -7,9 +7,8 @@
     <div class="team__head-row">
       <div class="team__head-text">
         A leitura do QR do crachá em campo consulta este cadastro. Documentação
-        vencida não bloqueia a entrada — gera um alerta crítico registrado no
-        histórico da PET; vencimento em até 30 dias libera com aviso de
-        renovação.
+        exigida ausente ou vencida bloqueia a entrada na PET; vencimento em até
+        30 dias libera com aviso de renovação.
       </div>
       @if (state.canEditRoster()) {
         <button
@@ -488,8 +487,14 @@
           </div>
           @if (pinDevCode(); as devCode) {
             <div class="callout callout--warn">
-              <strong>Modo de teste</strong> — Twilio não configurado neste
-              ambiente. Código: <span class="mono">{{ devCode }}</span>
+              @if (sandboxActive) {
+                <strong>Sandbox</strong> — por ser um sandbox, não é possível
+                enviar SMS ou WhatsApp. Use este código:
+                <span class="mono">{{ devCode }}</span>
+              } @else {
+                <strong>Modo de teste</strong> — Twilio não configurado neste
+                ambiente. Código: <span class="mono">{{ devCode }}</span>
+              }
             </div>
           }
           <div class="field">

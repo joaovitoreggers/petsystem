@@ -1,15 +1,18 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
- * Um acionamento de evacuação. O `id` é gerado como uuid v4 de propósito:
- * ele também é o token da página pública de status (ver EvacuationService.
- * getPublicStatus) — precisa ser não-adivinhável, diferente do id legível
- * da PET (PET-<ano>-<sequencial>), que um estranho poderia enumerar.
+ * Um acionamento de evacuação. O `id` é interno: quem abre a página pública de
+ * status usa um token próprio, que vai só no link (ver EvacuationService).
  */
 @Entity('evacuation_alerts')
 export class EvacuationAlert {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  // Hash do token do link público; o token em si não é guardado. Nulo nos
+  // alertas anteriores ao token, cujo link deixou de abrir.
+  @Column({ name: 'public_token_hash', type: 'varchar', length: 64, nullable: true, unique: true })
+  publicTokenHash!: string | null;
 
   // Nula quando a evacuação foi acionada sem uma PET específica em foco
   // (retirada geral das frentes ativas) — ver PetStateService.evacuationPet.

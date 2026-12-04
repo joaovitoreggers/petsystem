@@ -253,7 +253,8 @@ describe('Multi-tenancy (integration)', () => {
         .get('/api/team-members')
         .set('Authorization', `Bearer ${adminAToken}`)
         .expect(200);
-      expect(members.body).toHaveLength(2);
+      // Sem contar a equipe apta que signedOpening() grava para emitir a PET.
+      expect(members.body.filter((m: { company: string }) => m.company !== 'Teste')).toHaveLength(2);
 
       const permits = await request(app.getHttpServer())
         .get('/api/work-permits')
@@ -1243,7 +1244,12 @@ describe('Segurança (integration)', () => {
       .expect(201);
 
     const alert = await http().post('/api/evacuation/trigger').set(auth(tokenA)).send({}).expect(200);
-    const status = await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(200);
+    const token = String(alert.body.statusUrl).split('/status/')[1];
+    const status = await http().get(`/api/evacuation/public/${token}`).expect(200);
+    // O id interno do alerta não abre a página pública, e ela não o revela.
+    await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(400);
+    await http().get(`/api/evacuation/public/${'a'.repeat(43)}`).expect(404);
+    expect(status.body.alertId).toBeUndefined();
 
     expect(status.body.summary).toEqual({ openPets: 1, peopleInField: 2, units: 1 });
     await http().get('/api/evacuation/public/nao-e-uuid').expect(400);

@@ -410,8 +410,13 @@ export const PET_STATUS: Record<PetStatus, { label: string; fg: string; bg: stri
  * durante um alarme continuava rotulada "em alarme" na lista, no histórico
  * e no relatório, como se ainda houvesse gente exposta na frente.
  */
-export function petStatusView(pet: Pick<Pet, 'alarm' | 'status'>): { label: string; fg: string; bg: string } {
+export function petStatusView(
+  pet: Pick<Pet, 'alarm' | 'status' | 'validUntil'>,
+  now = Date.now(),
+): { label: string; fg: string; bg: string } {
   const showAlarm = pet.alarm && pet.status !== 'fechada';
+  const expired = pet.status !== 'fechada' && !!pet.validUntil && Date.parse(pet.validUntil) <= now;
+  if (expired && !showAlarm) return { ...PET_STATUS.alarme, label: 'VENCIDA' };
   return PET_STATUS[showAlarm ? 'alarme' : pet.status];
 }
 
@@ -506,6 +511,8 @@ export interface Pet {
   // Tipo da foto do ponto de entrada, quando a PET tem uma (a imagem em si
   // vem de GET /work-permits/:id/photo).
   photoMime?: string | null;
+  // Até quando a permissão vale (ISO). Sem prorrogação.
+  validUntil?: string;
 }
 
 export interface DayReading {
@@ -530,6 +537,9 @@ export const DOCUMENT_TYPES: DocumentType[] = [
   { code: 'NR-10', description: 'Segurança em instalações elétricas' },
   { code: 'NR-12', description: 'Máquinas e equipamentos · bloqueio' },
   { code: 'NR-13', description: 'Caldeiras e vasos de pressão' },
+  { code: 'NR-20', description: 'Inflamáveis e combustíveis' },
+  { code: 'NR-34', description: 'Indústria naval' },
+  { code: 'NR-37', description: 'Plataforma de petróleo' },
 ];
 
 // Local cadastrado pela empresa, já com a área de risco padrão — permite

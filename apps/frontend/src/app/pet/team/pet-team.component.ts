@@ -1,6 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import * as QRCode from 'qrcode';
+import { isSandboxActive } from '../../sandbox/sandbox-flag';
 import { PetStateService } from '../pet-state.service';
 import {
   BADGE_STATUS,
@@ -107,6 +108,7 @@ export class PetTeamComponent {
   readonly pinCode = signal('');
   readonly pinCodeSent = signal(false);
   readonly pinDevCode = signal<string | null>(null);
+  readonly sandboxActive = isSandboxActive();
   readonly pinSending = signal(false);
   readonly pinException = signal(false);
   readonly pinReason = signal('');

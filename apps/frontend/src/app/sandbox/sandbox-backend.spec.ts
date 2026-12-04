@@ -1,4 +1,5 @@
 import { SandboxBackend, SandboxHttpError } from './sandbox-backend';
+import { buildChecklistGroups } from '../pet/pet-mock-data';
 import { buildSeed } from './sandbox-seed';
 import { SandboxData } from './sandbox-types';
 
@@ -23,7 +24,12 @@ function setup(email = 'admin@demo.pitantech') {
       return (e as SandboxHttpError).status;
     }
   };
-  return { data, backend, login, call, status, persist };
+  // Assinatura por biometria (simulada) do usuário da sessão.
+  const sign = (base: Record<string, unknown>) => {
+    const { challengeId } = call('POST', '/work-permit-signatures/biometria/options', base);
+    return call('POST', '/work-permit-signatures/biometria/verify', { challengeId });
+  };
+  return { data, backend, login, call, status, sign, persist };
 }
 
 describe('SandboxBackend', () => {
@@ -41,59 +47,113 @@ describe('SandboxBackend', () => {
     expect(pets.some((p: { alarm: boolean; status: string }) => p.alarm && p.status !== 'fechada')).toBe(true);
   });
 
-  it('issues a PET only with emitente and executante signatures, then closes it with a closing signature', () => {
-    const { call, status } = setup();
-    const payload = {
-      areas: ['confinado'],
-      location: 'Silo de milho 04',
-      unit: 'Matelândia',
-      teamSize: 2,
-      date: '2026-01-01',
-      start: '09:00',
-      draftId: 'draft-1',
+  const confinedPayload = (data: SandboxData) => ({
+    areas: ['confinado'],
+    location: 'Silo de milho 04',
+    unit: 'Matelândia',
+    teamSize: 2,
+    date: '2026-01-01',
+    start: '09:00',
+    draftId: 'draft-1',
+    gas: { o2: 20.9, co: 0, h2s: 0, lel: 0 },
+    team: [
+      { name: 'Anderson Pereira', registration: '10231', role: 'Operador', petRole: 'equipe' },
+      { name: 'Fernanda Rocha', registration: '10305', role: 'Vigia', petRole: 'vigia' },
+    ],
+    checklist: Object.fromEntries(
+      buildChecklistGroups(['confinado'], data.checklistItems).flatMap((g) => g.items.map((i) => [i.key, 'sim'])),
+    ),
+  });
+  const opening = (payload: object, petRole = 'emitente') => ({
+    petRole,
+    lifecycleEvent: 'abertura',
+    draftId: 'draft-1',
+    contentSnapshot: openingSnapshot(payload),
+  });
+  // O que o assistente assina: o corpo da PET sem o identificador do rascunho.
+  const openingSnapshot = (payload: object) => {
+    const { draftId: _draftId, ...content } = payload as { draftId?: string };
+    return {
+      ...content,
+      criticalAlerts: [],
+      companyPhone: null,
+      description: null,
+      serviceType: null,
+      executingCompany: null,
+      plannedStart: null,
+      plannedEnd: null,
+      fireWatchRounds: [],
     };
+  };
+  const pin = (payload: object, value = '1234', registration = '10231') => ({
+    ...opening(payload, 'executante'),
+    registration,
+    pin: value,
+  });
+
+  it('issues a PET only with emitente and executante signatures, then closes it with a closing signature', () => {
+    const { data, call, status, sign } = setup();
+    const payload = confinedPayload(data);
     expect(status('POST', '/work-permits', payload)).toBe(400);
+    // Eletricista sem NR-33 não entra em espaço confinado, mesmo com assinaturas.
+    const untrained = { name: 'Carlos Nogueira', registration: '10258', role: 'Eletricista', petRole: 'equipe' };
+    expect(status('POST', '/work-permits', { ...payload, team: [untrained, payload.team[1]] })).toBe(400);
+    expect(status('POST', '/work-permits', { ...payload, checklist: {} })).toBe(400);
 
-    const base = { petRole: 'emitente', lifecycleEvent: 'abertura', draftId: 'draft-1' };
-    const opt1 = call('POST', '/work-permit-signatures/biometria/options', base);
-    call('POST', '/work-permit-signatures/biometria/verify', { challengeId: opt1.challengeId });
-    // executante por crachá + PIN (matrícula 10231 tem PIN 1234)
-    expect(
-      status('POST', '/work-permit-signatures/cracha-pin/verify', {
-        ...base,
-        petRole: 'executante',
-        registration: '10231',
-        pin: '0000',
-      }),
-    ).toBe(401);
-    call('POST', '/work-permit-signatures/cracha-pin/verify', {
-      ...base,
-      petRole: 'executante',
-      registration: '10231',
-      pin: '1234',
-    });
+    sign(opening(payload));
+    expect(status('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload, '0000'))).toBe(401);
+    const executor = call('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload));
+    expect(executor.content).toBeUndefined();
 
+    // Conteúdo diferente do assinado, ou atmosfera fora do limite: não emite.
+    expect(status('POST', '/work-permits', { ...payload, location: 'Outro silo' })).toBe(409);
+    expect(status('POST', '/work-permits', { ...payload, gas: { ...payload.gas, o2: 17 } })).toBe(400);
     const pet = call('POST', '/work-permits', payload);
     expect(pet.id).toMatch(/^PET-\d{4}-\d{4}$/);
     expect(pet.technician).toBe('Rafael Almeida');
+    expect(pet.readings).toHaveLength(1);
     expect(call('GET', `/work-permits/${pet.id}/signatures`)).toHaveLength(2);
+    // Assinatura usada não emite uma segunda PET.
+    expect(status('POST', '/work-permits', payload)).toBe(400);
 
-    expect(status('PATCH', `/work-permits/${pet.id}/close`, { end: '10:00', durationMinutes: 60, signatureIds: [] })).toBe(
-      400,
-    );
-    const closeOpt = call('POST', '/work-permit-signatures/biometria/options', {
+    const end = { end: '10:00', durationMinutes: 60 };
+    expect(status('PATCH', `/work-permits/${pet.id}/close`, { ...end, signatureIds: [] })).toBe(400);
+    const sig = sign({
       petRole: 'encerrante',
       lifecycleEvent: 'encerramento',
       workPermitId: pet.id,
+      contentSnapshot: { workPermitId: pet.id, ...end, reason: null },
     });
-    const sig = call('POST', '/work-permit-signatures/biometria/verify', { challengeId: closeOpt.challengeId });
-    const closed = call('PATCH', `/work-permits/${pet.id}/close`, {
-      end: '10:00',
-      durationMinutes: 60,
-      signatureIds: [sig.id],
-    });
+    expect(status('PATCH', `/work-permits/${pet.id}/close`, { ...end, end: '11:00', signatureIds: [sig.id] })).toBe(409);
+    const closed = call('PATCH', `/work-permits/${pet.id}/close`, { ...end, signatureIds: [sig.id] });
     expect(closed.status).toBe('fechada');
     expect(closed.closedBy).toBe('Rafael Almeida');
+    expect(status('PATCH', `/work-permits/${pet.id}/close`, { ...end, signatureIds: [sig.id] })).toBe(409);
+    expect(status('PATCH', `/work-permits/${pet.id}/reading`, { gas: payload.gas })).toBe(409);
+  });
+
+  it('only lets the badge + PIN sign as executante, who must be in the work team', () => {
+    const { data, call, status, sign } = setup();
+    const payload = confinedPayload(data);
+    expect(status('POST', '/work-permit-signatures/cracha-pin/verify', { ...pin(payload), petRole: 'emitente' })).toBe(400);
+    sign(opening(payload));
+    call('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload, '4321', '10244'));
+    expect(status('POST', '/work-permits', payload)).toBe(400);
+  });
+
+  it('locks the PIN after five wrong attempts, even for the right one', () => {
+    const { data, status } = setup();
+    const payload = confinedPayload(data);
+    for (let i = 0; i < 5; i++) {
+      expect(status('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload, '0000'))).toBe(401);
+    }
+    expect(status('POST', '/work-permit-signatures/cracha-pin/verify', pin(payload))).toBe(401);
+  });
+
+  it('refuses a PET and an evacuation to a user without a company group', () => {
+    const { data, status } = setup('plataforma@demo.pitantech');
+    expect(status('POST', '/work-permits', confinedPayload(data))).toBe(400);
+    expect(status('POST', '/evacuation/trigger')).toBe(400);
   });
 
   it('keeps the site photo of an open PET, and refuses non-images and closed PETs', () => {
@@ -124,25 +184,34 @@ describe('SandboxBackend', () => {
 
   it('confirms an OTP signature only with the right code', () => {
     const { call, status } = setup();
-    const base = { petRole: 'emitente', lifecycleEvent: 'abertura', draftId: 'd2', channel: 'sms' };
+    const base = { petRole: 'emitente', lifecycleEvent: 'abertura', draftId: 'd2', channel: 'sms', contentSnapshot: {} };
     const sent = call('POST', '/work-permit-signatures/otp/send', base);
     expect(status('POST', '/work-permit-signatures/otp/verify', { otpId: sent.otpId, code: '000000' })).toBe(401);
     const sig = call('POST', '/work-permit-signatures/otp/verify', { otpId: sent.otpId, code: sent.devCode });
     expect(sig.method).toBe('sms_otp');
+    // Cinco erros queimam o código; um executante sem telefone não recebe nenhum.
+    const again = call('POST', '/work-permit-signatures/otp/send', base);
+    for (let i = 0; i < 5; i++) status('POST', '/work-permit-signatures/otp/verify', { otpId: again.otpId, code: 'x' });
+    expect(status('POST', '/work-permit-signatures/otp/verify', { otpId: again.otpId, code: again.devCode })).toBe(401);
+    expect(status('POST', '/work-permit-signatures/otp/send', { ...base, petRole: 'executante', registration: '10258' })).toBe(400);
   });
 
   it('simulates an evacuation and serves the public status without a session', () => {
     const { call, backend } = setup();
     const result = call('POST', '/evacuation/trigger', {});
     expect(result.contactsNotified).toBe(3);
-    expect(result.statusUrl).toContain('/status/');
-    const status = backend.handle('GET', `/evacuation/public/${result.alertId}`).body as {
+    const token = result.statusUrl.replace('http://localhost/sandbox/status/', '');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(token).not.toBe(result.alertId);
+    // Nada é enviado, e a resposta não finge o contrário.
+    expect(result.deliveries.every((d: { sms: string }) => d.sms === 'not_configured')).toBe(true);
+    const status = backend.handle('GET', `/evacuation/public/${token}`).body as {
       summary: { openPets: number };
       resolvedAt: string | null;
     };
     expect(status.summary.openPets).toBeGreaterThan(0);
     call('POST', `/evacuation/${result.alertId}/resolve`);
-    expect((backend.handle('GET', `/evacuation/public/${result.alertId}`).body as { resolvedAt: string }).resolvedAt).toBeTruthy();
+    expect((backend.handle('GET', `/evacuation/public/${token}`).body as { resolvedAt: string }).resolvedAt).toBeTruthy();
   });
 
   it('generates the four-section analysis report locally', () => {
