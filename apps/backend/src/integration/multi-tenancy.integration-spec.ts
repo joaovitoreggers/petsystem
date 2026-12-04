@@ -6,6 +6,7 @@ import request from 'supertest';
 import { AppModule } from '../app/app.module';
 import { SITE_PHOTO_BODY_PARSER } from '../app/work-permits/site-photo';
 import { UsersService } from '../app/users/users.service';
+import { signedClosing, signedOpening } from './signed-permit';
 
 /**
  * Teste de integração de verdade: sobe o AppModule inteiro (guards,
@@ -51,7 +52,7 @@ describe('Multi-tenancy (integration)', () => {
     // cada execução ser determinística, independente do que sobrou de uma
     // rodada anterior.
     await dataSource.query(
-      'TRUNCATE TABLE companies, work_teams, team_members, work_permits, employees, access_events, users, branches, company_groups RESTART IDENTITY CASCADE',
+      'TRUNCATE TABLE work_permit_signatures, evacuation_alerts, companies, work_teams, team_members, work_permits, employees, access_events, users, branches, company_groups RESTART IDENTITY CASCADE',
     );
 
     const usersService = moduleRef.get(UsersService);
@@ -223,7 +224,7 @@ describe('Multi-tenancy (integration)', () => {
       await request(app.getHttpServer())
         .post('/api/work-permits')
         .set('Authorization', `Bearer ${adminAToken}`)
-        .send({
+        .send(await signedOpening(dataSource, groupA.id, {
           areas: ['confinado'],
           location: 'Silo 1',
           unit: 'Matelândia',
@@ -231,7 +232,7 @@ describe('Multi-tenancy (integration)', () => {
           date: '2026-09-10',
           start: '09:00',
           technician: 'Admin Tenant A',
-        })
+        }))
         .expect(201);
     });
 
@@ -362,7 +363,7 @@ describe('Multi-tenancy (integration)', () => {
         const permitRes = await request(app.getHttpServer())
           .post('/api/work-permits')
           .set('Authorization', `Bearer ${adminAToken}`)
-          .send({
+          .send(await signedOpening(dataSource, groupA.id, {
             areas: ['confinado'],
             location: 'Silo alvo de escrita',
             unit: 'Matelândia',
@@ -370,7 +371,7 @@ describe('Multi-tenancy (integration)', () => {
             date: '2026-09-10',
             start: '10:00',
             technician: 'Admin Tenant A',
-          })
+          }))
           .expect(201);
         writeTestPermitId = permitRes.body.id;
 
@@ -414,7 +415,7 @@ describe('Multi-tenancy (integration)', () => {
         await request(app.getHttpServer())
           .patch(`/api/work-permits/${writeTestPermitId}/close`)
           .set('Authorization', `Bearer ${userB_Token}`)
-          .send({ end: '11:00', durationMinutes: 60 })
+          .send({ end: '11:00', durationMinutes: 60, signatureIds: ['00000000-0000-0000-0000-000000000000'] })
           .expect(404);
 
         await request(app.getHttpServer())
@@ -453,7 +454,22 @@ describe('Multi-tenancy (integration)', () => {
           .patch(`/api/work-permits/${writeTestPermitId}/close`)
           .set('Authorization', `Bearer ${adminAToken}`)
           .send({ end: '11:00', durationMinutes: 60 })
+          .expect(400);
+        const closing = await signedClosing(dataSource, groupA.id, writeTestPermitId, {
+          end: '11:00',
+          durationMinutes: 60,
+        });
+        await request(app.getHttpServer())
+          .patch(`/api/work-permits/${writeTestPermitId}/close`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .send(closing)
           .expect(200);
+        // Encerrada uma vez, não se reescreve.
+        await request(app.getHttpServer())
+          .patch(`/api/work-permits/${writeTestPermitId}/close`)
+          .set('Authorization', `Bearer ${adminAToken}`)
+          .send(closing)
+          .expect(409);
       });
     });
 
@@ -502,7 +518,7 @@ describe('Multi-tenancy (integration)', () => {
         const res = await request(app.getHttpServer())
           .post('/api/work-permits')
           .set('Authorization', `Bearer ${adminAToken}`)
-          .send({
+          .send(await signedOpening(dataSource, groupA.id, {
             areas: ['altura'],
             location: 'Silo da foto',
             unit: 'Matelândia',
@@ -510,7 +526,7 @@ describe('Multi-tenancy (integration)', () => {
             date: '2026-09-10',
             start: '11:00',
             technician: 'Admin Tenant A',
-          })
+          }))
           .expect(201);
         photoPermitId = res.body.id;
       });
@@ -578,7 +594,7 @@ describe('Multi-tenancy (integration)', () => {
         const semFoto = await request(app.getHttpServer())
           .post('/api/work-permits')
           .set('Authorization', `Bearer ${adminAToken}`)
-          .send({
+          .send(await signedOpening(dataSource, groupA.id, {
             areas: ['altura'],
             location: 'Silo sem foto',
             unit: 'Matelândia',
@@ -586,7 +602,7 @@ describe('Multi-tenancy (integration)', () => {
             date: '2026-09-10',
             start: '11:30',
             technician: 'Admin Tenant A',
-          })
+          }))
           .expect(201);
         await request(app.getHttpServer())
           .get(`/api/work-permits/${semFoto.body.id}/photo`)
@@ -596,7 +612,7 @@ describe('Multi-tenancy (integration)', () => {
         await request(app.getHttpServer())
           .patch(`/api/work-permits/${semFoto.body.id}/close`)
           .set('Authorization', `Bearer ${adminAToken}`)
-          .send({ end: '12:00', durationMinutes: 30, closedBy: 'Admin Tenant A' })
+          .send(await signedClosing(dataSource, groupA.id, semFoto.body.id, { end: '12:00', durationMinutes: 30 }))
           .expect(200);
         await request(app.getHttpServer())
           .put(`/api/work-permits/${semFoto.body.id}/photo`)
@@ -1115,5 +1131,116 @@ describe('Multi-tenancy (integration)', () => {
     it('refuses to trigger an evacuation without a company group (platform-admin)', async () => {
       await request(app.getHttpServer()).post('/api/evacuation/trigger').set(auth(platformAdminToken)).send({}).expect(400);
     });
+  });
+});
+
+describe('Segurança (integration)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let root: string;
+  const suffix = `${Date.now()}-sec`;
+  const email = (label: string) => `${label}-${suffix}@petsystem.local`;
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const http = () => request(app.getHttpServer());
+
+  async function login(address: string, password = 'senha123') {
+    const res = await http().post('/api/auth/login').send({ email: address, password }).expect(200);
+    return res.body.accessToken as string;
+  }
+
+  async function createGroup(label: string) {
+    const res = await http().post('/api/company-groups').set(auth(root)).send({ name: `${label} ${suffix}` }).expect(201);
+    return res.body.id as string;
+  }
+
+  async function createUser(label: string, role: string, companyGroupId: string) {
+    const res = await http()
+      .post('/api/users')
+      .set(auth(root))
+      .send({ name: label, email: email(label), password: 'senha123', role, companyGroupId })
+      .expect(201);
+    return res.body.id as string;
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    await app.init();
+    dataSource = moduleRef.get(DataSource);
+    await moduleRef
+      .get(UsersService)
+      .create({ name: 'Root', email: email('root'), password: 'senha123', role: 'platform-admin' });
+    root = await login(email('root'));
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('o link público de evacuação só soma as PETs do grupo que acionou', async () => {
+    const groupA = await createGroup('EvacA');
+    const groupB = await createGroup('EvacB');
+    await createUser('evac-a', 'gestor', groupA);
+    await createUser('evac-b', 'gestor', groupB);
+    const tokenA = await login(email('evac-a'));
+    const tokenB = await login(email('evac-b'));
+    const body = { areas: ['altura'], location: 'Silo', unit: 'Matriz', teamSize: 7, date: '2026-09-10', start: '09:00' };
+    await http().post('/api/work-permits').set(auth(tokenB)).send(await signedOpening(dataSource, groupB, body)).expect(201);
+    await http()
+      .post('/api/work-permits')
+      .set(auth(tokenA))
+      .send(await signedOpening(dataSource, groupA, { ...body, teamSize: 2 }))
+      .expect(201);
+
+    const alert = await http().post('/api/evacuation/trigger').set(auth(tokenA)).send({}).expect(200);
+    const status = await http().get(`/api/evacuation/public/${alert.body.alertId}`).expect(200);
+
+    expect(status.body.summary).toEqual({ openPets: 1, peopleInField: 2, units: 1 });
+    await http().get('/api/evacuation/public/nao-e-uuid').expect(400);
+  });
+
+  it('não emite PET sem assinatura nem reaproveita assinaturas já usadas', async () => {
+    const group = await createGroup('Sig');
+    await createUser('sig', 'tecnico', group);
+    const token = await login(email('sig'));
+    const body = { areas: ['altura'], location: 'Silo', unit: 'Matriz', teamSize: 1, date: '2026-09-10', start: '09:00' };
+
+    await http().post('/api/work-permits').set(auth(token)).send({ ...body, technician: 'Forjado' }).expect(400);
+    const signed = await signedOpening(dataSource, group, body);
+    await http().post('/api/work-permits').set(auth(token)).send(signed).expect(201);
+    await http().post('/api/work-permits').set(auth(token)).send(signed).expect(400);
+  });
+
+  it('trocar a senha encerra as sessões anteriores', async () => {
+    const group = await createGroup('Pwd');
+    const userId = await createUser('pwd', 'tecnico', group);
+    const oldToken = await login(email('pwd'));
+    // `iat` tem precisão de segundos.
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    await http().patch(`/api/users/${userId}`).set(auth(root)).send({ password: 'outra-senha-9' }).expect(200);
+
+    await http().get('/api/work-permits').set(auth(oldToken)).expect(401);
+    await http().get('/api/work-permits').set(auth(await login(email('pwd'), 'outra-senha-9'))).expect(200);
+  });
+
+  it('bloqueia o login da conta depois de muitas senhas erradas', async () => {
+    const group = await createGroup('Lock');
+    await createUser('lock', 'tecnico', group);
+    for (let i = 0; i < 10; i++) {
+      await http().post('/api/auth/login').send({ email: email('lock'), password: 'errada-00' }).expect(401);
+    }
+    await http().post('/api/auth/login').send({ email: email('lock'), password: 'senha123' }).expect(429);
+  });
+
+  it('porteiro não lista contas nem cadastra quem entra em área de risco', async () => {
+    const group = await createGroup('Rbac');
+    await createUser('rbac', 'porteiro', group);
+    const token = await login(email('rbac'));
+
+    await http().get('/api/users').set(auth(token)).expect(403);
+    await http().post('/api/employees').set(auth(token)).send({ name: 'X', role: 'y', canAccessRiskAreas: true }).expect(403);
+    await http().post('/api/emergency-contacts').set(auth(token)).send({ name: 'X', phone: '+5545900000000' }).expect(403);
   });
 });

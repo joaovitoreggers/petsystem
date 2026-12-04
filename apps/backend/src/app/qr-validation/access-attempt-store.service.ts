@@ -3,6 +3,7 @@ import { ExpiredState } from './state/attempt.state';
 import { AccessAttempt } from './access-attempt';
 
 const DEFAULT_TTL_MS = 2 * 60 * 1000;
+const RETENTION_AFTER_EXPIRY_MS = 10 * 60 * 1000;
 
 /**
  * Store em memória para instâncias de AccessAttempt em andamento. Um
@@ -15,9 +16,19 @@ export class AccessAttemptStoreService {
   private readonly attempts = new Map<string, AccessAttempt>();
 
   create(ttlMs: number = DEFAULT_TTL_MS): AccessAttempt {
+    this.discardOld();
     const attempt = new AccessAttempt(ttlMs);
     this.attempts.set(attempt.id, attempt);
     return attempt;
+  }
+
+  // As tentativas guardam crachás lidos: não ficam na memória para sempre.
+  private discardOld(now = Date.now()): void {
+    for (const [id, attempt] of this.attempts) {
+      if (now - attempt.expiresAt.getTime() > RETENTION_AFTER_EXPIRY_MS) {
+        this.attempts.delete(id);
+      }
+    }
   }
 
   get(id: string): AccessAttempt {

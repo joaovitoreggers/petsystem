@@ -72,6 +72,8 @@ export class EmployeesController {
   }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'gestor')
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateEmployeeDto,

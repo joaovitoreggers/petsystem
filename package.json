@@ -13,16 +13,16 @@
     "e2e": "playwright test",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down",
-    "docker:seed": "docker compose exec backend npm run backend:seed"
+    "docker:seed": "docker compose exec -e ALLOW_DEMO_SEED=true backend npm run backend:seed"
   },
   "private": true,
   "devDependencies": {
-    "@angular-devkit/core": "~22.1.0",
-    "@angular-devkit/schematics": "~22.1.0",
-    "@angular/build": "~22.1.0",
-    "@angular/cli": "~22.1.0",
-    "@angular/compiler-cli": "~22.1.0",
-    "@angular/language-service": "~22.1.0",
+    "@angular-devkit/core": "~22.2.0",
+    "@angular-devkit/schematics": "~22.2.0",
+    "@angular/build": "~22.2.0",
+    "@angular/cli": "~22.2.0",
+    "@angular/compiler-cli": "~22.2.0",
+    "@angular/language-service": "~22.2.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.0",
     "@nx/angular": "^23.2.0",
@@ -33,7 +33,7 @@
     "@nx/web": "23.2.0",
     "@nx/webpack": "23.2.0",
     "@playwright/test": "^1.63.0",
-    "@schematics/angular": "~22.1.0",
+    "@schematics/angular": "~22.2.0",
     "@swc-node/register": "1.11.1",
     "@swc/core": "1.15.8",
     "@swc/helpers": "0.5.18",
@@ -69,12 +69,12 @@
     "apps/*"
   ],
   "dependencies": {
-    "@angular/common": "~22.1.0",
-    "@angular/compiler": "~22.1.0",
-    "@angular/core": "~22.1.0",
-    "@angular/platform-browser": "~22.1.0",
-    "@angular/platform-browser-dynamic": "~22.1.0",
-    "@angular/router": "~22.1.0",
+    "@angular/common": "~22.2.0",
+    "@angular/compiler": "~22.2.0",
+    "@angular/core": "~22.2.0",
+    "@angular/platform-browser": "~22.2.0",
+    "@angular/platform-browser-dynamic": "~22.2.0",
+    "@angular/router": "~22.2.0",
     "@nest-lab/throttler-storage-redis": "^1.2.0",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^12.0.0",
@@ -93,7 +93,7 @@
     "helmet": "^8.3.0",
     "ioredis": "^5.11.1",
     "jsqr": "^1.4.0",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.0.0",
     "openai": "^7.10.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
@@ -104,5 +104,9 @@
     "rxjs": "^7.8.0",
     "twilio": "^6.1.1",
     "typeorm": "^0.3.31"
+  },
+  "overrides": {
+    "axios": "^1.22.0",
+    "follow-redirects": "^1.16.3"
   }
 }

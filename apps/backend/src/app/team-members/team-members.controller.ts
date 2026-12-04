@@ -51,6 +51,8 @@ export class TeamMembersController {
   }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'gestor', 'tecnico')
   @HttpCode(HttpStatus.CREATED)
   async create(
     @Body() dto: CreateTeamMemberDto,

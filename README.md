@@ -68,14 +68,14 @@ diretamente.
 ## Rodando com Docker (recomendado)
 
 ```bash
-./run.sh
+./run.sh --seed   # --seed só em máquina local: cria usuários com senha pública
 ```
 
 Faz tudo: cria `.env` a partir de `.env.example` (com um `JWT_SECRET`
 aleatório) se ele ainda não existir, sobe os três containers — front-end
 (Nginx), back-end (NestJS) e banco (PostgreSQL, dados persistidos em um
-volume nomeado) — espera cada um ficar saudável, e popula os usuários de
-teste. Não precisa de Node/npm instalado na máquina, só Docker.
+volume nomeado) — espera cada um ficar saudável e, com `--seed`, popula os
+usuários de teste. Não precisa de Node/npm instalado na máquina, só Docker.
 
 - Front-end: http://localhost:58080 (o Nginx do container serve o build do
   Angular e faz proxy de `/api/*` para o container do back-end — sem CORS)
@@ -93,7 +93,7 @@ usuários de teste. Se preferir os comandos manuais:
 
 ```bash
 docker compose up --build -d --wait   # ou: npm run docker:up
-docker compose exec backend npm run backend:seed   # ou: npm run docker:seed
+npm run docker:seed   # usuários de teste, só em máquina local
 ```
 
 Os dados ficam no volume nomeado `petsystem_db_data`: sobrevivem a
@@ -109,7 +109,8 @@ customizar — todas têm um default funcional no `docker-compose.yml`, e
 | `DB_USERNAME`       | `petsystem`  | Usuário do Postgres                                       |
 | `DB_PASSWORD`       | `petsystem`  | Senha do Postgres                                          |
 | `DB_NAME`           | `petsystem`  | Nome do banco                                              |
-| `JWT_SECRET`        | `dev-secret` | Segredo usado para assinar o JWT — troque em produção      |
+| `JWT_SECRET`        | (nenhum)     | Segredo que assina o JWT — obrigatório (`openssl rand -hex 32`) |
+| `OTP_DEV_CODE`      | `false`      | `true` mostra o código SMS na tela sem Twilio — só em testes |
 | `JWT_EXPIRES_IN`    | `8h`         | Validade do token                                          |
 
 ## Rodando sem Docker
@@ -256,8 +257,8 @@ sobe no EasyPanel. Passo a passo:
    Compose) apontando para este repositório Git — branch `main` — e para o
    `docker-compose.yml` na raiz.
 3. Na aba de variáveis de ambiente do serviço, defina pelo menos:
-   `JWT_SECRET` (gere um valor aleatório — `openssl rand -hex 32` — nunca use
-   o default `dev-secret` aqui), e opcionalmente `DB_USERNAME`, `DB_PASSWORD`,
+   `JWT_SECRET` (gere um valor aleatório — `openssl rand -hex 32`; sem ele o
+   back-end não sobe), e opcionalmente `DB_USERNAME`, `DB_PASSWORD`,
    `DB_NAME`, `JWT_EXPIRES_IN` (defaults na tabela acima).
    Se seu serviço não tiver uma aba de variáveis, um arquivo `.env` na raiz
    do projeto no servidor (copiado de `.env.example`) resolve do mesmo jeito.
@@ -265,14 +266,17 @@ sobe no EasyPanel. Passo a passo:
    `frontend`) e sobe os containers — o volume nomeado `petsystem_db_data`
    garante que os dados do Postgres sobrevivem a redeploys.
 
-### 3. Popular os usuários de teste
+### 3. Criar o primeiro administrador
 
 Pelo terminal/console do serviço `backend` no EasyPanel (ou via SSH no
-servidor, se preferir rodar direto):
+servidor):
 
 ```bash
-docker compose exec backend npm run backend:seed
+ADMIN_EMAIL=voce@empresa.com ADMIN_PASSWORD='uma-senha-forte-com-12+' npm run backend:bootstrap-admin
 ```
+
+**Não rode o seed num servidor acessível de fora:** ele cria contas (inclusive
+de administrador da plataforma) com a senha publicada neste repositório.
 
 ### 4. Conferir localmente no servidor antes de expor
 
@@ -281,9 +285,6 @@ de terminal do próprio EasyPanel):
 
 ```bash
 curl http://localhost:53001/api/health          # {"status":"ok"}
-curl -X POST http://localhost:53001/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"porteiro@petsystem.local","password":"senha123"}'
 ```
 
 ### 5. Criar o Cloudflare Tunnel

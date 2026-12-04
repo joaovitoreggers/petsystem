@@ -33,6 +33,11 @@
     @if (signing()) {
       <div class="sig-panel__hint">Confirmando biometria…</div>
     }
+    <div class="sig-panel__hint">
+      A assinatura registra seu nome, data e hora e, se você permitir, a
+      localização do aparelho. Em alguns métodos, também o endereço IP e o
+      navegador. <a routerLink="/privacidade" target="_blank">Privacidade</a>
+    </div>
   } @else if (activeMethod() === 'cracha_pin') {
     <div class="sig-panel__form">
       <div class="field">

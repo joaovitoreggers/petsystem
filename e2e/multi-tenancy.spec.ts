@@ -135,7 +135,7 @@ test.describe('Usuários — tenant no cadastro (platform-admin)', () => {
     const dialog = page.locator('.dialog');
     await dialog.getByPlaceholder('ex. Bárbara M. Garlini').fill('E2E Test User');
     await dialog.getByPlaceholder('nome@petsystem.local').fill(userEmail);
-    await dialog.getByPlaceholder('mínimo 6 caracteres').fill('senha123');
+    await dialog.getByPlaceholder('mínimo 8 caracteres').fill('senha123');
     // Selects na ordem em que aparecem no formulário: Papel, Grupo, Filial.
     await dialog.locator('select').nth(1).selectOption({ label: 'Lar Cooperativa Agroindustrial' });
     await dialog.locator('select').nth(2).selectOption({ label: 'Matelândia' });
@@ -201,7 +201,7 @@ test.describe('Filial real no formulário de funcionário (não mockada)', () =>
     const userDialog = page.locator('.dialog');
     await userDialog.getByPlaceholder('ex. Bárbara M. Garlini').fill('E2E Branch Dropdown User');
     await userDialog.getByPlaceholder('nome@petsystem.local').fill(userEmail);
-    await userDialog.getByPlaceholder('mínimo 6 caracteres').fill('senha123');
+    await userDialog.getByPlaceholder('mínimo 8 caracteres').fill('senha123');
     await userDialog.locator('select').nth(0).selectOption({ label: 'Administrador' });
     await userDialog.locator('select').nth(1).selectOption({ label: groupName });
     await userDialog.getByRole('button', { name: 'Cadastrar usuário' }).click();

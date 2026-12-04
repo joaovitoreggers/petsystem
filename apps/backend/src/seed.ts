@@ -1,3 +1,4 @@
+import { assertDemoSeedAllowed } from './demo-seed-guard';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app/app.module';
@@ -169,6 +170,7 @@ async function seedTenancy(
 }
 
 async function seed() {
+  assertDemoSeedAllowed();
   const app = await NestFactory.createApplicationContext(AppModule);
   const usersService = app.get(UsersService);
   const employeesService = app.get(EmployeesService);

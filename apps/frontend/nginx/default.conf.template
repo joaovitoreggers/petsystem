@@ -1,5 +1,14 @@
+# O endereço do link de evacuação é o próprio acesso: não vai para o log.
+map $request_uri $loggable {
+  ~/status/           0;
+  ~/evacuation/public/ 0;
+  default             1;
+}
+
 server {
   listen 80;
+  server_tokens off;
+  access_log /var/log/nginx/access.log combined if=$loggable;
   server_name _;
   root /usr/share/nginx/html;
   index index.html;
@@ -22,7 +31,14 @@ server {
   }
 
   # SPA: qualquer rota desconhecida cai no index.html (Angular Router assume).
+  # Os cabeçalhos ficam só aqui: as respostas de /api já trazem os do back-end.
   location / {
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(self), geolocation=(self), microphone=()" always;
     try_files $uri $uri/ /index.html;
   }
 }

@@ -50,13 +50,18 @@ function toSummary(user: User): UserSummaryDto {
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  // E-mail e telefone de colegas: só quem administra o cadastro.
   @Get()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'gestor')
   async findAll(@CurrentUser() currentUser: AuthenticatedUser): Promise<UserSummaryDto[]> {
     const users = await this.usersService.findAll(scopeFromUser(currentUser));
     return users.map(toSummary);
   }
 
   @Get(':id')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'gestor')
   async findOne(
     @Param('id') id: string,
     @CurrentUser() currentUser: AuthenticatedUser,

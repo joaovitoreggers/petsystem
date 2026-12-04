@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
+import { maskEmail, redact } from '../privacy/mask';
 
 export interface LeadInput {
   email: string;
@@ -55,7 +56,7 @@ const PROFILE_LABEL: Record<string, string> = {
 /**
  * Captura de lead do sandbox: avisa a Pitantech por e-mail (SMTP) quando um
  * visitante abre o sandbox. Mesmo padrão do Twilio/OpenAI: sem SMTP
- * configurado, não tenta enviar (só registra no log) e devolve
+ * configurado, não tenta enviar (só registra no log, com o e-mail mascarado) e devolve
  * `not_configured` — o visitante nunca é barrado por falha no envio.
  */
 @Injectable()
@@ -95,7 +96,7 @@ export class LeadsService {
 
     const { subject, text } = this.buildMessage(email, lead.profile, new Date(now));
     if (!this.transport) {
-      this.logger.warn(`SMTP não configurado; lead registrado só no log: ${email}`);
+      this.logger.warn(`SMTP não configurado; lead não enviado: ${maskEmail(email)}`);
       return 'not_configured';
     }
     try {
@@ -103,7 +104,7 @@ export class LeadsService {
       return 'sent';
     } catch (err) {
       this.recent.delete(email);
-      this.logger.error(`Falha ao enviar o lead ${email}: ${(err as Error).message}`);
+      this.logger.error(`Falha ao enviar o lead ${maskEmail(email)}: ${redact((err as Error).message)}`);
       return 'failed';
     }
   }
@@ -114,7 +115,7 @@ export class LeadsService {
     try {
       await this.transport!.sendMail(message);
     } catch (first) {
-      this.logger.warn(`Envio falhou (${(first as Error).message}); tentando de novo`);
+      this.logger.warn(`Envio falhou (${redact((first as Error).message)}); tentando de novo`);
       await new Promise((r) => setTimeout(r, this.retryDelayMs));
       await this.transport!.sendMail(message);
     }
@@ -125,14 +126,14 @@ export class LeadsService {
     const email = input.email.trim().toLowerCase();
     const { subject, text } = this.buildDetailsMessage({ ...input, email }, new Date());
     if (!this.transport) {
-      this.logger.warn(`SMTP não configurado; dados do lead registrados só no log: ${email}`);
+      this.logger.warn(`SMTP não configurado; dados do lead não enviados: ${maskEmail(email)}`);
       return 'not_configured';
     }
     try {
       await this.send({ replyTo: email, subject, text });
       return 'sent';
     } catch (err) {
-      this.logger.error(`Falha ao enviar os dados do lead ${email}: ${(err as Error).message}`);
+      this.logger.error(`Falha ao enviar os dados do lead ${maskEmail(email)}: ${redact((err as Error).message)}`);
       return 'failed';
     }
   }

@@ -55,7 +55,10 @@ export class UserRepository implements IUserRepository {
     }
     if (data.name !== undefined) user.name = data.name;
     if (data.email !== undefined) user.email = data.email;
-    if (data.passwordHash !== undefined) user.password = data.passwordHash;
+    if (data.passwordHash !== undefined) {
+      user.password = data.passwordHash;
+      user.passwordChangedAt = new Date();
+    }
     if (data.role !== undefined) user.role = data.role;
     if (data.phone !== undefined) user.phone = data.phone;
     if (data.companyGroupId !== undefined) user.companyGroupId = data.companyGroupId;

@@ -130,6 +130,10 @@ export class WorkPermitsService {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    // Um registro encerrado é o que foi assinado: não se encerra de novo.
+    if (current.status === 'fechada') {
+      throw new ConflictException('A PET já foi encerrada');
+    }
 
     // Sem signatureIds: caminho legado — usa `closedBy` do corpo
     // diretamente, sem exigir assinatura (mesmo raciocínio de create()).
@@ -164,6 +168,9 @@ export class WorkPermitsService {
       throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
     assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    if (current.status === 'fechada') {
+      throw new ConflictException('A PET já foi encerrada: não aceita novas medições');
+    }
 
     const updated = await this.workPermitRepository.addReading(id, data);
     if (!updated) {

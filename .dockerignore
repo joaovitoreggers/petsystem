@@ -10,3 +10,13 @@ out-tsc
 .claude
 .idea
 *.log
+# Segredos e arquivos locais nunca entram na imagem.
+.env
+**/.env
+**/.env.*
+!.env.example
+/*.docx
+/*.pdf
+/*.jpeg
+test-results
+playwright-report

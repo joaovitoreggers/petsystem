@@ -20,7 +20,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { type AuthenticatedUser } from '../auth/jwt-payload.interface';
 import { scopeFromUser } from '../auth/tenant-scope';
-import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
+import { PublicSignature, toPublicSignature } from '../work-permit-signatures/public-signature';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
 import { AddReadingDto } from './dto/add-reading.dto';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
@@ -64,6 +64,11 @@ export class WorkPermitsController {
     @Body() dto: CreateWorkPermitDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
+    // Pela API a PET só nasce assinada; o caminho sem assinatura do service
+    // existe apenas para o seed.
+    if (!dto.draftId) {
+      throw new BadRequestException('A PET precisa das assinaturas do emitente e do executante');
+    }
     return this.workPermitsService.create(dto, scopeFromUser(currentUser));
   }
 
@@ -73,6 +78,9 @@ export class WorkPermitsController {
     @Body() dto: CloseWorkPermitDto,
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<WorkPermit> {
+    if (!dto.signatureIds?.length) {
+      throw new BadRequestException('É necessário assinar o encerramento para fechar esta PET');
+    }
     return this.workPermitsService.close(id, dto, scopeFromUser(currentUser));
   }
 
@@ -118,7 +126,9 @@ export class WorkPermitsController {
   findSignatures(
     @Param('id') id: string,
     @CurrentUser() currentUser: AuthenticatedUser,
-  ): Promise<WorkPermitSignature[]> {
-    return this.workPermitSignaturesService.findByWorkPermitId(id, scopeFromUser(currentUser));
+  ): Promise<PublicSignature[]> {
+    return this.workPermitSignaturesService
+      .findByWorkPermitId(id, scopeFromUser(currentUser))
+      .then((signatures) => signatures.map(toPublicSignature));
   }
 }
