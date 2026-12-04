@@ -17,6 +17,18 @@ a tela (`apps/frontend/src/app/pet/emission-rules.ts`) e o sandbox as repetem.
   anteriores à regra valem 12 horas a partir da criação.
 - **Local:** pode ser digitado na própria PET, sem criar cadastro.
 
+## Clareza no preenchimento
+
+- A tela usa nomes simples (perigos, gases, funções); registros e impressão
+  mantêm os nomes oficiais. Itens do checklist com frase simples
+  (`PLAIN_CHECKLIST`) mostram o texto da norma em "ver texto da norma".
+- Cada etapa diz o que falta para avançar e leva até o item.
+- `canSign` no cadastro indica se há PIN ou telefone. O assistente avisa ao
+  montar a equipe e não avança se nenhum executante puder assinar.
+- A leitura do ar é anotada ao concluir a etapa.
+
+As frases simples ainda precisam da aprovação do SESMT.
+
 ## Antes de publicar
 
 Quem não tiver ASO ou o treinamento da área no cadastro deixa de entrar em

@@ -596,6 +596,42 @@ describe('PetStateService — etapa "Atividade e local" do assistente', () => {
     expect(state.checklistState()).toEqual({ 'confinado:0:1': 'na' });
   });
 
+  it('diz o que falta em cada etapa', () => {
+    const state = onAtividade();
+    expect(state.advanceProblem()).toEqual({ text: 'Escreva o que vai ser feito.', target: '[data-field="descricao"]' });
+
+    const equipe = onEquipe();
+    expect(equipe.advanceProblem()?.target).toBe('[data-role="equipe"]');
+    add(equipe, 'equipe', 'Jonas', '1');
+    expect(equipe.advanceProblem()?.target).toBe('[data-role="vigia"]');
+    add(equipe, 'vigia', 'Marcos', '2');
+    expect(equipe.advanceProblem()).toBeNull();
+  });
+
+  it('não avança se ninguém da equipe tem como assinar (sem PIN e sem telefone)', () => {
+    const state = onEquipe();
+    state.teamMembers.update((list) => list.map((m) => ({ ...m, canSign: false })));
+    add(state, 'equipe', 'Jonas', '1');
+    add(state, 'vigia', 'Marcos', '2');
+    expect(state.advanceProblem()?.text).toContain('consegue assinar');
+    expect(state.canAdvance()).toBe(false);
+  });
+
+  it('anota a leitura do ar ao concluir a etapa, sem botão à parte', () => {
+    const state = onAtividade();
+    state.stepIndex.set(state.steps().indexOf('gases'));
+    expect(state.advanceProblem()?.target).toBe('[data-gas="o2"]');
+    state.setGasInput('o2', '20.9');
+    state.setGasInput('co', '0');
+    state.setGasInput('h2s', '0');
+    state.setGasInput('lel', '40');
+    expect(state.advanceProblem()?.target).toBe('[data-gas="lel"]');
+    state.setGasInput('lel', '0');
+    state.advance();
+    expect(state.currentStep()).toBe('qr');
+    expect(state.gasReadingsLog()[0].text).toContain('O₂ 20.9%');
+  });
+
   it('recusa término previsto além de 12 horas', () => {
     const state = onAtividade();
     state.setField('descricao', 'Limpeza do silo');

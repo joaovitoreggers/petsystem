@@ -34,7 +34,7 @@ test('emite uma PET no sandbox, com o código na tela e sem chamar a API', async
   });
   const wizard = page.locator('app-pet-wizard');
 
-  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await page.getByRole('button', { name: 'Nova permissão de trabalho' }).click();
   await wizard.getByRole('button', { name: /Cadastrar por NR/ }).click();
   await wizard.locator('.area-option', { hasText: 'Espaço confinado' }).locator('input').check();
   await wizard.getByRole('button', { name: 'Avançar' }).click();
@@ -47,11 +47,10 @@ test('emite uma PET no sandbox, com o código na tela e sem chamar a API', async
 
   const gauges = wizard.locator('.gauge__input');
   for (const [i, value] of ['20.9', '0', '0', '0'].entries()) await gauges.nth(i).fill(value);
-  await wizard.getByRole('button', { name: 'Registrar leitura no PET' }).click();
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   const addPerson = async (role: number, name: string) => {
-    await wizard.locator('.role-field').nth(role).getByRole('button', { name: '+' }).click();
+    await wizard.locator('.role-field').nth(role).getByRole('button', { name: /^Adicionar:/ }).click();
     await wizard.getByPlaceholder(/Buscar funcionário/).fill(name);
     await wizard.locator('.employee-search__result').first().click();
     await wizard.getByRole('button', { name: /Adicionar como/ }).click();

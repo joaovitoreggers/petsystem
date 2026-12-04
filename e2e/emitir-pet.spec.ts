@@ -67,7 +67,7 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await loginAs(page, 'gestor@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
 
-  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await page.getByRole('button', { name: 'Nova permissão de trabalho' }).click();
   await wizard.getByRole('button', { name: /Cadastrar por lugar de risco/ }).click();
   await wizard.getByRole('button', { name: /Silo de soja 09/ }).click();
 
@@ -82,11 +82,10 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await gauges.nth(1).fill('0');
   await gauges.nth(2).fill('0');
   await gauges.nth(3).fill('0');
-  await wizard.getByRole('button', { name: 'Registrar leitura no PET' }).click();
   await wizard.getByRole('button', { name: 'Avançar' }).click();
 
   // Equipe: quem não tem NR-33 não entra em espaço confinado.
-  await wizard.locator('.role-field').first().getByRole('button', { name: '+' }).click();
+  await wizard.locator('.role-field').first().getByRole('button', { name: /^Adicionar:/ }).click();
   await wizard.getByPlaceholder(/Buscar funcionário/).fill('Diego');
   await wizard.locator('.employee-search__result').first().click();
   await expect(wizard.getByText('NÃO PODE ENTRAR')).toBeVisible();
@@ -96,7 +95,7 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await wizard.getByRole('button', { name: /Adicionar como/ }).click();
   // Espaço confinado: sem vigia (NR-33) o assistente não deixa avançar.
   await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
-  await wizard.locator('.role-field').nth(1).getByRole('button', { name: '+' }).click();
+  await wizard.locator('.role-field').nth(1).getByRole('button', { name: /^Adicionar:/ }).click();
   await wizard.getByPlaceholder(/Buscar funcionário/).fill('Marcos');
   await wizard.locator('.employee-search__result').first().click();
   await wizard.getByRole('button', { name: /Adicionar como/ }).click();
@@ -112,7 +111,7 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await expect(wizard.locator('.photo__preview img')).toBeVisible();
   await expect(wizard.locator('.check-item').first()).toBeVisible();
   // "NA" só existe nos itens "quando aplicável".
-  await expect(wizard.locator('.check-item').first().getByRole('button', { name: 'NA', exact: true })).toHaveCount(0);
+  await expect(wizard.locator('.check-item').first().getByRole('button', { name: 'NÃO SE APLICA', exact: true })).toHaveCount(0);
   for (const sim of await wizard.locator('.check-item').all()) {
     await sim.getByRole('button', { name: 'SIM', exact: true }).click();
   }
@@ -143,7 +142,7 @@ test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura'
   await loginAs(page, 'gestor@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
 
-  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await page.getByRole('button', { name: 'Nova permissão de trabalho' }).click();
   await wizard.getByRole('button', { name: /Cadastrar por lugar de risco/ }).click();
   await wizard.getByRole('button', { name: /Silo de soja 09/ }).click();
   await wizard.locator('textarea').fill('Inspeção (e2e)');
@@ -154,7 +153,7 @@ test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura'
   await gauges.nth(1).fill('0');
   await gauges.nth(2).fill('0');
   await gauges.nth(3).fill('0');
-  await expect(wizard.getByText('Emissão bloqueada enquanto a atmosfera')).toBeVisible();
+  await expect(wizard.getByText('PARE. Não entre. O ar está perigoso')).toBeVisible();
   await expect(wizard.getByRole('button', { name: 'Avançar' })).toBeDisabled();
 
   await gauges.nth(0).fill('20.9');
@@ -165,7 +164,7 @@ test('local fora do cadastro pode ser digitado na própria PET', async ({ page }
   await loginAs(page, 'gestor@petsystem.local');
   const wizard = page.locator('app-pet-wizard');
 
-  await page.getByRole('button', { name: 'Nova PET' }).click();
+  await page.getByRole('button', { name: 'Nova permissão de trabalho' }).click();
   await wizard.getByRole('button', { name: /Cadastrar por NR/ }).click();
   await wizard.locator('.area-option input').first().check();
   await wizard.getByRole('button', { name: 'Avançar' }).click();

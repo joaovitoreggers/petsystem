@@ -119,6 +119,9 @@ describe('Empresas e equipes (integration)', () => {
       .send({ ...base, registration: `CT-${suffix}-1`, companyId: dwm.id, teamId: dwmTeam.id })
       .expect(201);
     expect(created.body).toMatchObject({ company: 'DWM', isThirdParty: true, companyId: dwm.id, teamId: dwmTeam.id });
+    // Sem PIN nem telefone: a tela avisa que não há como assinar; o hash nunca sai.
+    expect(created.body.canSign).toBe(false);
+    expect(created.body).not.toHaveProperty('pinHash');
 
     await http()
       .post('/api/team-members')

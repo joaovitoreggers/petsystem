@@ -28,6 +28,7 @@ import {
   riskAreaNrs,
   stepsFor,
   teamMemberToBadge,
+  isGasWithinLimit,
 } from './pet-mock-data';
 import { CreateWorkPermitPayload, WorkPermitsApiService } from './services/work-permits-api.service';
 import { WorkPermitSignature } from './services/work-permit-signatures-api.service';
@@ -138,6 +139,12 @@ function persistSession(session: StoredSession | null): void {
   } catch {
     // armazenamento indisponível: vale só para a memória desta aba
   }
+}
+
+export interface AdvanceProblem {
+  text: string;
+  /** Seletor CSS, dentro do assistente, do que precisa de atenção. */
+  target: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -1383,7 +1390,8 @@ export class PetStateService {
     ]);
   }
 
-  registerReading(): void {
+  /** Anota no histórico da tela a leitura com que a etapa foi concluída. */
+  private registerReading(): void {
     const gas = this.liveGas();
     const time = new Date().toLocaleTimeString('pt-BR', {
       hour: '2-digit',
@@ -1501,26 +1509,74 @@ export class PetStateService {
 
   // ── Navegação do wizard ──────────────────────────────────────────
   canAdvance(): boolean {
+    // Sem "Avançar" genérico na primeira etapa: os dois botões dela decidem o
+    // próximo passo sozinhos (ver chooseManualArea/startFromCompanyLocation).
+    return this.currentStep() !== 'metodo' && this.advanceProblem() === null;
+  }
+
+  /** O que falta na etapa atual e onde está na tela; null libera o avanço. */
+  advanceProblem(): AdvanceProblem | null {
     const step = this.currentStep();
-    // Sem "Avançar" genérico aqui: os dois botões da etapa decidem o
-    // próximo passo sozinhos (ver chooseManualArea/startFromCompanyLocation)
-    // — nenhum dos dois passa pelo botão do rodapé do assistente.
-    if (step === 'metodo') return false;
-    if (step === 'area') return this.selectedAreas().length > 0;
-    // Uma PET sem descrição do serviço, executante ou local não identifica
-    // o trabalho autorizado — o resto (telefone, horários) segue opcional.
+    const problem = (text: string, target: string): AdvanceProblem => ({ text, target });
+    if (step === 'area') {
+      return this.selectedAreas().length > 0 ? null : problem('Marque pelo menos um perigo.', '.area-option');
+    }
+    // Uma PET sem descrição do serviço, local ou unidade não identifica o
+    // trabalho autorizado — o resto (horários) segue opcional.
     if (step === 'atividade') {
       const f = this.fields();
-      return (
-        [f.descricao, f.local, f.unidade].every((v) => v.trim() !== '') && !this.validityProblem()
-      );
+      if (!f.descricao.trim()) return problem('Escreva o que vai ser feito.', '[data-field="descricao"]');
+      if (!f.unidade.trim()) return problem('Escolha a unidade.', '[data-field="unidade"]');
+      if (!f.local.trim()) return problem('Informe o lugar do serviço.', '[data-field="local"]');
+      const validity = this.validityProblem();
+      return validity ? problem(validity, '[data-field="fim"]') : null;
     }
-    if (step === 'gases')
-      return this.gasReadingComplete() && !this.atmosphereOutOfRange();
-    if (step === 'check') return !this.checklistBlocked();
-    if (step === 'qr') return !this.teamProblem();
-    if (step === 'sig') return this.technicianSigned() && this.executorSigned();
-    return true;
+    if (step === 'gases') {
+      const inputs = this.gasInputs();
+      const keys: GasKey[] = ['o2', 'co', 'h2s', 'lel'];
+      const empty = keys.filter((k) => inputs[k].trim() === '' || Number.isNaN(Number(inputs[k])));
+      if (empty.length > 0) {
+        return problem(`Falta medir: ${empty.map((k) => GAS_LIMITS[k].plain).join(', ')}.`, `[data-gas="${empty[0]}"]`);
+      }
+      const bad = keys.find((k) => !isGasWithinLimit(k, Number(inputs[k])));
+      return bad ? problem('O ar está perigoso. Não é possível avançar.', `[data-gas="${bad}"]`) : null;
+    }
+    if (step === 'qr') {
+      const areas = this.selectedAreas();
+      if (this.authorizedTeam().length === 0) return problem('Adicione quem vai executar o serviço.', '[data-role="equipe"]');
+      if (areas.includes('confinado') && this.vigiaTeam().length === 0) {
+        return problem('Falta quem fica fora vigiando (NR-33 exige).', '[data-role="vigia"]');
+      }
+      const team = this.teamProblem();
+      if (team) return problem(team, '[data-blocked]');
+      return this.authorizedTeam().every((b) => this.cannotSign(b.registration))
+        ? problem('Ninguém da equipe consegue assinar: falta PIN ou telefone. Peça ao gestor.', '[data-role="equipe"]')
+        : null;
+    }
+    if (step === 'check') {
+      const unanswered = this.checklistUnansweredCount();
+      if (unanswered > 0) {
+        return problem(
+          unanswered === 1 ? 'Falta responder 1 pergunta.' : `Faltam responder ${unanswered} perguntas.`,
+          '[data-pending]',
+        );
+      }
+      return this.checklistBlocked()
+        ? problem('Há resposta NÃO. Resolva antes de avançar.', '.check-item--nao')
+        : null;
+    }
+    if (step === 'sig') {
+      if (!this.technicianSigned()) return problem('Falta a assinatura de quem libera.', '[data-sig="emitente"]');
+      if (!this.executorSigned()) {
+        return problem('Falta a assinatura de quem responde pelo serviço.', '[data-sig="executante"]');
+      }
+    }
+    return null;
+  }
+
+  /** Sem PIN nem telefone no cadastro não há como assinar como executante. */
+  cannotSign(registration: string): boolean {
+    return this.teamMembers().find((m) => m.registration === registration)?.canSign === false;
   }
 
   advanceStepLabel(): string {
@@ -1550,6 +1606,7 @@ export class PetStateService {
       this.finishPet();
       return;
     }
+    if (this.currentStep() === 'gases') this.registerReading();
     this.stepIndex.update((i) => i + 1);
   }
 

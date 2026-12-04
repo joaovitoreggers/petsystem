@@ -27,26 +27,30 @@ import { TeamMemberPinService } from './team-member-pin.service';
 import { TeamMembersService } from './team-members.service';
 import { RegistrationParam } from '../common/url-params';
 
-type PublicTeamMember = Omit<TeamMember, 'pinHash' | 'pinSetAt' | 'pinSetBy' | 'pinSetMethod' | 'pinSetReason'>;
+type PublicTeamMember = Omit<TeamMember, 'pinHash' | 'pinSetAt' | 'pinSetBy' | 'pinSetMethod' | 'pinSetReason'> & {
+  // Só diz se há como assinar (PIN ou telefone), para a tela avisar ao montar a equipe.
+  canSign: boolean;
+};
 
 // `pinHash` nunca deve sair do backend — mesmo padrão de toSummary() em
 // UsersController, que esconde `password`. A trilha do PIN também fica aqui.
 function toPublic(member: TeamMember): PublicTeamMember {
   const {
-    pinHash: _pinHash,
+    pinHash,
     pinSetAt: _pinSetAt,
     pinSetBy: _pinSetBy,
     pinSetMethod: _pinSetMethod,
     pinSetReason: _pinSetReason,
     ...rest
   } = member;
-  return rest;
+  return { ...rest, canSign: !!pinHash || !!rest.phone };
 }
 
-type RestrictedTeamMember = PublicTeamMember & { fit: boolean };
+type RestrictedTeamMember = Omit<PublicTeamMember, 'canSign'> & { fit: boolean };
 
 function toRestricted(member: PublicTeamMember): RestrictedTeamMember {
-  return { ...member, phone: null, documents: {}, fit: isFit(member.documents) };
+  const { canSign: _canSign, ...rest } = member;
+  return { ...rest, phone: null, documents: {}, fit: isFit(member.documents) };
 }
 
 /**

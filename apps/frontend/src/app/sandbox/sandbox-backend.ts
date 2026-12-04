@@ -415,8 +415,8 @@ export class SandboxBackend {
     this.me();
     const [registration, sub] = rest;
     const strip = (m: SandboxData['teamMembers'][number]) => {
-      const { pin: _pin, ...pub } = m;
-      return pub;
+      const { pin, ...pub } = m;
+      return { ...pub, canSign: !!pin || !!pub.phone };
     };
     if (method === 'GET') {
       if (['admin', 'gestor', 'tecnico', 'platform-admin'].includes(this.me().role)) {
@@ -426,6 +426,7 @@ export class SandboxBackend {
       return ok(
         this.data.teamMembers.map((m) => ({
           ...strip(m),
+          canSign: undefined,
           fit: Object.values(m.documents ?? {}).every((date) => !date || String(date) >= today),
           phone: null,
           documents: {},

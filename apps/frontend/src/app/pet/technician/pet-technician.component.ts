@@ -296,7 +296,7 @@ export class PetTechnicianComponent {
           : 'var(--status-bad)';
       return {
         key,
-        label: limit.label,
+        label: limit.plain,
         unit: limit.unit,
         value: raw,
         color,
