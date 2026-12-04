@@ -124,7 +124,7 @@ test('/sandbox/pet sem ter entrado volta para a porta do sandbox', async ({ page
   await expect(page.getByRole('button', { name: 'Entrar no sandbox' })).toBeVisible();
   expect(new URL(page.url()).pathname).toMatch(/^\/sandbox\/?$/);
   await page.getByRole('link', { name: '← Voltar ao site' }).click();
-  await page.getByRole('link', { name: 'Testar agora' }).click();
+  await page.getByRole('link', { name: 'Testar agora', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Entrar no sandbox' })).toBeVisible();
 });
 
