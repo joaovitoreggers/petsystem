@@ -43,6 +43,10 @@ nenhuma mensagem tenha saído, e a tela então manda avisar por rádio ou
 telefone. Quem encerra o alarme é quem tem login. Sem internet, ou com a PET
 vencida, o botão não envia: o rádio ou telefone continua indispensável.
 
+Encerrar a PET com o alarme dela (ou uma retirada geral) em aberto mostra um
+aviso e exige marcar "Conferi: todos saíram". O servidor recusa sem essa
+confirmação (`alarmAcknowledged`). Encerrar a PET não encerra o alarme.
+
 ## Clareza no preenchimento
 
 - A tela usa nomes simples (perigos, gases, funções); registros e impressão

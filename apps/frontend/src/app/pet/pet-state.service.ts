@@ -30,7 +30,8 @@ import {
   teamMemberToBadge,
   isGasWithinLimit,
 } from './pet-mock-data';
-import { CreateWorkPermitPayload, WorkPermitsApiService } from './services/work-permits-api.service';
+import {
+  OpenAlarm, CreateWorkPermitPayload, WorkPermitsApiService } from './services/work-permits-api.service';
 import { WorkPermitSignature } from './services/work-permit-signatures-api.service';
 import { PinCodeDelivery, PinProof, TeamMembersApiService, UpdateTeamMemberPayload } from './services/team-members-api.service';
 import {
@@ -1264,7 +1265,23 @@ export class PetStateService {
   // sem uma assinatura real por trás, "fechada" na tela seria mentira. Erro
   // fica visível (closingPetError) e o técnico tenta de novo; a assinatura
   // já coletada continua válida (mesmo end/durationMinutes).
-  async encerrarPet(reason: string, signatureIds: string[]): Promise<void> {
+  // Alarme em aberto na hora de encerrar; `null` quando não há nenhum.
+  readonly closingAlarm = signal<OpenAlarm | null>(null);
+
+  async loadClosingAlarm(): Promise<void> {
+    const id = this.detailPetId();
+    if (!id) return;
+    try {
+      const alarm = await firstValueFrom(this.workPermitsApi.openAlarm(id));
+      if (this.detailPetId() !== id) return;
+      this.closingAlarm.set(alarm.since || alarm.generalSince ? alarm : null);
+    } catch {
+      // sem resposta, não há aviso na tela; o servidor ainda recusa encerrar
+      // com alarme aberto e sem confirmação
+    }
+  }
+
+  async encerrarPet(reason: string, signatureIds: string[], alarmAcknowledged = false): Promise<void> {
     const id = this.detailPetId();
     const timestamp = this.closingTimestamp();
     if (!id || !timestamp) return;
@@ -1278,13 +1295,20 @@ export class PetStateService {
           durationMinutes: timestamp.durationMinutes,
           reason,
           signatureIds,
+          alarmAcknowledged,
         }),
       );
       this.pets.update((list) => list.map((p) => (p.id === id ? closed : p)));
       this.resetClosingTimestamp();
       this.goHome();
     } catch (err) {
-      this.closingPetError.set(closingPetErrorMessage(err));
+      // O alarme pode ter sido acionado com o diálogo já aberto.
+      if ((err as { status?: number })?.status === 409 && !alarmAcknowledged) await this.loadClosingAlarm();
+      this.closingPetError.set(
+        this.closingAlarm() && !alarmAcknowledged
+          ? 'Há um alarme em aberto. Leia o aviso e confirme para encerrar.'
+          : closingPetErrorMessage(err),
+      );
     } finally {
       this.closingPet.set(false);
     }

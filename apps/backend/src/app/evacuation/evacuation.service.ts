@@ -6,6 +6,7 @@ import { EPHEMERAL_STORE, type EphemeralStore } from '../ephemeral-store/ephemer
 import { WorkPermit } from '../work-permits/entities/work-permit.entity';
 import { WorkPermitsService } from '../work-permits/work-permits.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { findOpenAlerts, isLinkExpired, permitScope } from './open-alerts';
 import { EVACUATION_ALERT_REPOSITORY, type IEvacuationAlertRepository } from './repositories/evacuation-alert-repository.interface';
 import {
   ActiveEvacuation,
@@ -18,18 +19,7 @@ const NOT_FOUND_MESSAGE = 'Alerta de evacuação não encontrado';
 const WATCH_LINK_INVALID = 'Este link não vale mais';
 const WATCH_ALARM_LOCK_MS = 30_000;
 
-// O link público mostra nome do responsável e local: vale enquanto a
-// emergência é recente, não para sempre.
-const LINK_TTL_AFTER_RESOLVED_MS = 24 * 60 * 60 * 1000;
-const LINK_TTL_UNRESOLVED_MS = 7 * 24 * 60 * 60 * 1000;
-
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-
-function isLinkExpired(alert: { triggeredAt: Date; resolvedAt: Date | null }, now = Date.now()): boolean {
-  return alert.resolvedAt
-    ? now - alert.resolvedAt.getTime() > LINK_TTL_AFTER_RESOLVED_MS
-    : now - alert.triggeredAt.getTime() > LINK_TTL_UNRESOLVED_MS;
-}
 
 /**
  * Público boundary de EvacuationModule. Orquestra o que acontece quando uma
@@ -90,7 +80,7 @@ export class EvacuationService {
    */
   async triggerFromWatch(watchToken: string): Promise<WatchAlarmStatus> {
     const permit = await this.requireWatchPermit(watchToken);
-    const scope = this.permitScope(permit);
+    const scope = permitScope(permit);
     const lockKey = `watch-alarm:${permit.id}`;
     // Com o armazenamento fora do ar, o alarme sai mesmo assim: duplicar é
     // melhor do que não avisar.
@@ -99,7 +89,7 @@ export class EvacuationService {
       throw new ConflictException('O alarme já está sendo enviado. Aguarde um instante.');
     }
     try {
-      const current = await this.openAlertOf(permit);
+      const { own: current } = await findOpenAlerts(this.evacuationAlertRepository, permit);
       if (!current || current.brigadeNotified === false) {
         const token = randomBytes(32).toString('base64url');
         let alertId = current?.id;
@@ -136,37 +126,8 @@ export class EvacuationService {
     return permit;
   }
 
-  // Papel sem privilégio, recortado no grupo/filial da PET (ver getPublicStatus).
-  private permitScope(permit: WorkPermit): TenantScope {
-    return { role: 'public-status', companyGroupId: permit.companyGroupId, branchId: permit.branchId };
-  }
-
-  private async openAlertOf(permit: WorkPermit) {
-    const [alert] = await this.evacuationAlertRepository.findUnresolvedByWorkPermit(
-      permit.id,
-      permit.companyGroupId as string,
-    );
-    return alert;
-  }
-
-  // Retirada geral da empresa ou da filial da PET.
-  private async openGeneralAlert(permit: WorkPermit) {
-    const alerts = await this.evacuationAlertRepository.findUnresolved({
-      ...this.permitScope(permit),
-      branchId: null,
-    });
-    return alerts.find(
-      (a) =>
-        !a.workPermitId &&
-        a.companyGroupId === permit.companyGroupId &&
-        (!a.branchId || a.branchId === permit.branchId) &&
-        !isLinkExpired(a),
-    );
-  }
-
   private async alarmStatus(permit: WorkPermit): Promise<WatchAlarmStatus> {
-    const own = await this.openAlertOf(permit);
-    const general = await this.openGeneralAlert(permit);
+    const { own, general } = await findOpenAlerts(this.evacuationAlertRepository, permit);
     return {
       active: !!own,
       triggeredAt: own?.triggeredAt.toISOString() ?? null,

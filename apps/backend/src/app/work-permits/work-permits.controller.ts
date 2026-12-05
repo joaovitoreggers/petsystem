@@ -27,7 +27,7 @@ import { AddReadingDto } from './dto/add-reading.dto';
 import { CloseWorkPermitDto } from './dto/close-work-permit.dto';
 import { CreateWorkPermitDto } from './dto/create-work-permit.dto';
 import { WorkPermit } from './entities/work-permit.entity';
-import { type EmitterStatus, WorkPermitsService } from './work-permits.service';
+import { type EmitterStatus, type OpenAlarm, WorkPermitsService } from './work-permits.service';
 import { WorkPermitIdParam } from '../common/url-params';
 
 /**
@@ -63,6 +63,15 @@ export class WorkPermitsController {
     @CurrentUser() currentUser: AuthenticatedUser,
   ): Promise<{ token: string; validUntil: string | null }> {
     return this.workPermitsService.createWatchToken(id, scopeFromUser(currentUser));
+  }
+
+  @Can('pet.encerrar')
+  @Get(':id/open-alarm')
+  openAlarm(
+    @Param('id', WorkPermitIdParam) id: string,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ): Promise<OpenAlarm> {
+    return this.workPermitsService.openAlarm(id, scopeFromUser(currentUser));
   }
 
   @Get(':id')
