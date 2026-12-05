@@ -237,7 +237,10 @@ export class PetTechnicianComponent {
   readonly closingSignature = signal<WorkPermitSignature | null>(null);
 
   readonly canConfirmCancel = computed(
-    () => this.cancelReason().trim().length > 0 && this.closingSignature() !== null,
+    () =>
+      this.cancelReason().trim().length > 0 &&
+      this.closingSignature() !== null &&
+      (!this.state.closingAlarm() || this.alarmAcknowledged()),
   );
 
   // Snapshot canônico do que está sendo assinado no encerramento — precisa
@@ -253,10 +256,21 @@ export class PetTechnicianComponent {
     };
   });
 
+  readonly alarmAcknowledged = signal(false);
+
+  onAlarmAcknowledged(event: Event): void {
+    this.alarmAcknowledged.set((event.target as HTMLInputElement).checked);
+    this.state.closingPetError.set(null);
+  }
+
   openCancelDialog(): void {
     this.cancelReason.set('');
     this.closingSignature.set(null);
     this.state.ensureClosingTimestamp();
+    this.alarmAcknowledged.set(false);
+    this.state.closingAlarm.set(null);
+    this.state.closingPetError.set(null);
+    void this.state.loadClosingAlarm();
     this.cancelDialogOpen.set(true);
   }
 
@@ -280,7 +294,11 @@ export class PetTechnicianComponent {
   async confirmCancel(): Promise<void> {
     const signature = this.closingSignature();
     if (!this.canConfirmCancel() || !signature) return;
-    await this.state.encerrarPet(this.cancelReason().trim(), [signature.id]);
+    await this.state.encerrarPet(
+      this.cancelReason().trim(),
+      [signature.id],
+      !!this.state.closingAlarm() && this.alarmAcknowledged(),
+    );
     if (!this.state.closingPetError()) {
       this.cancelDialogOpen.set(false);
     }

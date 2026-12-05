@@ -11,7 +11,7 @@ grupo de empresas e, se tiverem filial, à própria filial.
 | Ver PETs, fotos e trilha de assinaturas | sim | sim | sim | sim | sim |
 | Emitir PET e coletar assinaturas | sim | sim | sim | | |
 | Gerar o link do vigia | sim | sim | sim | | |
-| Encerrar PET | sim | sim | sim | | |
+| Encerrar PET (e ver se há alarme aberto antes) | sim | sim | sim | | |
 | Registrar medição e foto | sim | sim | sim | | |
 | Disparar evacuação | sim | sim | sim | sim | sim |
 | Ver alertas abertos e encerrar evacuação | sim | sim | sim | | |

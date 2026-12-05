@@ -707,6 +707,21 @@
         <div class="dialog-body">
           Registre o motivo e assine eletronicamente o encerramento.
         </div>
+        @if (state.closingAlarm(); as alarm) {
+          <div class="callout callout--bad closing-alarm" role="alert">
+            <strong>
+              {{ alarm.since ? 'ATENÇÃO: o alarme desta PET está aberto.' : 'ATENÇÃO: há uma retirada geral aberta.' }}
+            </strong>
+            <span>
+              Acionado em {{ (alarm.since ?? alarm.generalSince) | date: 'dd/MM HH:mm' }}. Confira se todos saíram.
+              Encerrar a PET não desliga o alarme.
+            </span>
+            <label class="closing-alarm__check">
+              <input type="checkbox" [checked]="alarmAcknowledged()" (change)="onAlarmAcknowledged($event)" />
+              <span>Conferi: todos saíram. Quero encerrar assim mesmo.</span>
+            </label>
+          </div>
+        }
         <div class="field">
           <label>Motivo</label>
           <textarea
