@@ -11,6 +11,7 @@ import { WorkPermit } from './entities/work-permit.entity';
 import { UsersService } from '../users/users.service';
 import { HAZARD_CATALOG } from './hazards';
 import { IWorkPermitRepository } from './repositories/work-permit-repository.interface';
+import { type IEvacuationAlertRepository } from '../evacuation/repositories/evacuation-alert-repository.interface';
 import { WorkPermitsService } from './work-permits.service';
 
 function signature(overrides: Partial<WorkPermitSignature> = {}): WorkPermitSignature {
@@ -89,7 +90,12 @@ describe('WorkPermitsService', () => {
   let supervisorDate: string | null;
   let linkedRegistration: string | null;
 
+  let ownAlarm: { triggeredAt: Date } | null;
+  let generalAlarm: { triggeredAt: Date; workPermitId: null; companyGroupId: string; branchId: null; resolvedAt: null } | null;
+
   beforeEach(() => {
+    ownAlarm = null;
+    generalAlarm = null;
     customItems = [];
     supervisorDate = '2999-01-01';
     linkedRegistration = 'SUP';
@@ -135,6 +141,10 @@ describe('WorkPermitsService', () => {
       {
         findById: jest.fn(async () => ({ id: 'u1', teamMemberRegistration: linkedRegistration })),
       } as unknown as UsersService,
+      {
+        findUnresolvedByWorkPermit: jest.fn(async () => (ownAlarm ? [ownAlarm] : [])),
+        findUnresolved: jest.fn(async () => (generalAlarm ? [generalAlarm] : [])),
+      } as unknown as IEvacuationAlertRepository,
     );
   });
 
@@ -479,6 +489,51 @@ describe('WorkPermitsService', () => {
     });
   });
 
+  describe('close — alarme em aberto', () => {
+    const data = { end: '10:00', durationMinutes: 30 };
+
+    beforeEach(() => {
+      repository.findById.mockResolvedValue(workPermit({}));
+      repository.close.mockResolvedValue(workPermit({ status: 'fechada' }));
+    });
+
+    it('não encerra sem a confirmação quando o alarme da PET está aberto', async () => {
+      ownAlarm = { triggeredAt: new Date() };
+
+      await expect(service.close('PET-2026-0419', data)).rejects.toThrow(ConflictException);
+      expect(repository.close).not.toHaveBeenCalled();
+    });
+
+    it('trata a retirada geral aberta do mesmo jeito', async () => {
+      generalAlarm = { triggeredAt: new Date(), workPermitId: null, companyGroupId: GROUP_ID, branchId: null, resolvedAt: null };
+
+      await expect(service.close('PET-2026-0419', data)).rejects.toThrow(ConflictException);
+    });
+
+    it('encerra com a confirmação, e sem alarme não pede nada', async () => {
+      ownAlarm = { triggeredAt: new Date() };
+      await service.close('PET-2026-0419', { ...data, alarmAcknowledged: true });
+
+      ownAlarm = null;
+      await service.close('PET-2026-0419', data);
+
+      expect(repository.close).toHaveBeenCalledTimes(2);
+    });
+
+    it('informa desde quando, só dentro da própria empresa', async () => {
+      const triggeredAt = new Date();
+      ownAlarm = { triggeredAt };
+
+      await expect(service.openAlarm('PET-2026-0419')).resolves.toEqual({
+        since: triggeredAt.toISOString(),
+        generalSince: null,
+      });
+      await expect(
+        service.openAlarm('PET-2026-0419', { role: 'gestor', companyGroupId: 'outro', branchId: null }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
   describe('close — concurrent requests', () => {
     it('answers 409 when another request closed the PET first', async () => {
       repository.findById
@@ -634,6 +689,7 @@ describe('WorkPermitsService — link do vigia', () => {
     {} as TeamMembersService,
     {} as ChecklistItemsService,
     {} as UsersService,
+    {} as IEvacuationAlertRepository,
   );
   const open = () => workPermit({ validUntil: new Date(Date.now() + 3_600_000) });
 
@@ -707,6 +763,7 @@ describe('WorkPermitsService — foto do local', () => {
       {} as TeamMembersService,
       {} as ChecklistItemsService,
       {} as UsersService,
+      {} as IEvacuationAlertRepository,
     );
   });
 

@@ -10,6 +10,11 @@ import {
 import { assertOwnedByScope, filterOwnedByScope, TenantScope, restrictedBranchId } from '../auth/tenant-scope';
 import { WorkPermitSignaturesService } from '../work-permit-signatures/work-permit-signatures.service';
 import { WorkPermitSignature } from '../work-permit-signatures/entities/work-permit-signature.entity';
+import { findOpenAlerts } from '../evacuation/open-alerts';
+import {
+  EVACUATION_ALERT_REPOSITORY,
+  type IEvacuationAlertRepository,
+} from '../evacuation/repositories/evacuation-alert-repository.interface';
 import { BranchesService } from '../tenancy/branches.service';
 import { ChecklistItemsService } from '../checklist-items/checklist-items.service';
 import { TeamMembersService } from '../team-members/team-members.service';
@@ -73,6 +78,15 @@ export interface WatchView {
   hazards: { id: string; hazard: string; control: string }[];
 }
 
+/** Alarmes em aberto que quem encerra a PET precisa ver antes. */
+export interface OpenAlarm {
+  since: string | null;
+  generalSince: string | null;
+}
+
+const OPEN_ALARM_MESSAGE =
+  'Há um alarme de evacuação em aberto. Confira se todos saíram e confirme para encerrar a PET';
+
 const NOT_FOUND_MESSAGE = 'PET não encontrada';
 const ALREADY_CLOSED_MESSAGE = 'A PET já foi encerrada';
 
@@ -90,6 +104,8 @@ export class WorkPermitsService {
     private readonly teamMembersService: TeamMembersService,
     private readonly checklistItemsService: ChecklistItemsService,
     private readonly usersService: UsersService,
+    @Inject(EVACUATION_ALERT_REPOSITORY)
+    private readonly evacuationAlertRepository: IEvacuationAlertRepository,
   ) {}
 
   async findAll(scope?: TenantScope): Promise<WorkPermit[]> {
@@ -278,6 +294,14 @@ export class WorkPermitsService {
     if (current.status === 'fechada') {
       throw new ConflictException(ALREADY_CLOSED_MESSAGE);
     }
+    // Conferido aqui, e não só na tela: o alarme pode ter sido acionado depois
+    // que o diálogo de encerramento foi aberto. Encerrar não encerra o alarme.
+    if (data.alarmAcknowledged !== true) {
+      const alarm = await this.alarmOf(current);
+      if (alarm.since || alarm.generalSince) {
+        throw new ConflictException(OPEN_ALARM_MESSAGE);
+      }
+    }
 
     // Sem signatureIds: caminho legado — usa `closedBy` do corpo
     // diretamente, sem exigir assinatura (mesmo raciocínio de create()).
@@ -293,6 +317,23 @@ export class WorkPermitsService {
       scope,
     );
     return this.closeOpenPermit(id, { ...data, closedBy: signerNameFor(signatures) });
+  }
+
+  async openAlarm(id: string, scope?: TenantScope): Promise<OpenAlarm> {
+    const current = await this.workPermitRepository.findById(id);
+    if (!current) {
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
+    }
+    assertOwnedByScope(current, scope, NOT_FOUND_MESSAGE);
+    return this.alarmOf(current);
+  }
+
+  private async alarmOf(permit: WorkPermit): Promise<OpenAlarm> {
+    const { own, general } = await findOpenAlerts(this.evacuationAlertRepository, permit);
+    return {
+      since: own?.triggeredAt.toISOString() ?? null,
+      generalSince: general?.triggeredAt.toISOString() ?? null,
+    };
   }
 
   // O repositório só encerra o que ainda não está encerrado; sem linha

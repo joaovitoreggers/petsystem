@@ -421,3 +421,25 @@
 .home__draft-actions .btn {
   min-height: 44px;
 }
+
+.closing-alarm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.closing-alarm__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+}

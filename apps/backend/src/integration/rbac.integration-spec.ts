@@ -20,6 +20,7 @@ const ROUTES: [Method, string, Permission][] = [
   ['put', `/work-permits/${NOWHERE}/photo`, 'pet.medir'],
   ['get', '/work-permits/emitter-status', 'pet.emitir'],
   ['post', `/work-permits/${NOWHERE}/watch-link`, 'pet.assinar'],
+  ['get', `/work-permits/${NOWHERE}/open-alarm`, 'pet.encerrar'],
   ['post', '/work-permit-signatures/biometria/options', 'pet.assinar'],
   ['post', '/work-permit-signatures/biometria/verify', 'pet.assinar'],
   ['post', '/work-permit-signatures/cracha-pin/verify', 'pet.assinar'],

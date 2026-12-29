@@ -164,5 +164,17 @@ describe('PET — requisições simultâneas (integration)', () => {
     expect(Object.keys(status).sort()).toEqual(['active', 'brigadeNotified', 'generalSince', 'triggeredAt']);
     const open = (await http().get('/api/evacuation/active').set(auth()).expect(200)).body as { workPermitId: string }[];
     expect(open.filter((a) => a.workPermitId === permit.id)).toHaveLength(1);
+
+    // Encerrar com o alarme aberto exige confirmação, e não desliga o alarme.
+    expect((await http().get(`/api/work-permits/${permit.id}/open-alarm`).set(auth()).expect(200)).body.since).toBeTruthy();
+    const closing = await signedClosing(dataSource, groupId, permit.id, { end: '10:00', durationMinutes: 30, reason: 'fim' });
+    await http().patch(`/api/work-permits/${permit.id}/close`).set(auth()).send(closing).expect(409);
+    await http()
+      .patch(`/api/work-permits/${permit.id}/close`)
+      .set(auth())
+      .send({ ...closing, alarmAcknowledged: true })
+      .expect(200);
+    const after = (await http().get('/api/evacuation/active').set(auth()).expect(200)).body as { workPermitId: string }[];
+    expect(after.filter((a) => a.workPermitId === permit.id)).toHaveLength(1);
   });
 });

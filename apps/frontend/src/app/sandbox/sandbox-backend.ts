@@ -839,6 +839,14 @@ export class SandboxBackend {
     return pet;
   }
 
+  private openAlarmOf(petId: string) {
+    const open = this.data.alerts.filter((a) => !a.resolvedAt);
+    return {
+      since: open.find((a) => a.workPermitId === petId)?.triggeredAt ?? null,
+      generalSince: open.find((a) => !a.workPermitId)?.triggeredAt ?? null,
+    };
+  }
+
   // Alarme do vigia: um em aberto por PET; no sandbox nada é enviado.
   private watchAlarm(method: string, token: string): SandboxResult {
     const pet = this.watchedPet(token);
@@ -915,11 +923,19 @@ export class SandboxBackend {
       (this.data.watchTokens ??= {})[pet.id] = token;
       return ok({ token, validUntil: pet.validUntil ?? null }, 201);
     }
+    if (method === 'GET' && sub === 'open-alarm') {
+      this.requireRole('admin', 'gestor', 'tecnico');
+      return ok(this.openAlarmOf(pet.id));
+    }
     if (method === 'GET' && sub === 'signatures') {
       return ok(this.data.signatures.filter((s) => s.workPermitId === pet.id).map(publicSignature));
     }
     if (method === 'PATCH' && sub === 'close') {
       if (pet.status === 'fechada') fail(409, 'A PET já foi encerrada');
+      const alarm = this.openAlarmOf(pet.id);
+      if (body['alarmAcknowledged'] !== true && (alarm.since || alarm.generalSince)) {
+        fail(409, 'Há um alarme de evacuação em aberto. Confira se todos saíram e confirme para encerrar a PET');
+      }
       const signatureIds: string[] = body['signatureIds'] ?? [];
       const content = closingContent(pet.id, body);
       if (signatureIds.length === 0) fail(400, 'É necessário assinar o encerramento para fechar esta PET');

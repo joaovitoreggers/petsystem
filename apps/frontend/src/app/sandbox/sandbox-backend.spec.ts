@@ -180,6 +180,27 @@ describe('SandboxBackend', () => {
     expect(data.alerts.filter((a) => a.workPermitId === open.id)).toHaveLength(1);
   });
 
+  it('só encerra com alarme aberto depois da confirmação, e o alarme continua aberto', () => {
+    const { data, call, status, sign } = setup();
+    data.alerts = [];
+    const open = data.pets.find((p) => p.status === 'aberta' && p.team)!;
+    call('POST', '/evacuation/trigger', { workPermitId: open.id });
+    expect(call('GET', `/work-permits/${open.id}/open-alarm`)).toMatchObject({ generalSince: null });
+
+    const content = { workPermitId: open.id, end: '10:00', durationMinutes: 30, reason: 'fim' };
+    const signature = sign({
+      petRole: 'encerrante',
+      lifecycleEvent: 'encerramento',
+      workPermitId: open.id,
+      contentSnapshot: content,
+    });
+    const body = { ...content, signatureIds: [signature.id] };
+
+    expect(status('PATCH', `/work-permits/${open.id}/close`, body)).toBe(409);
+    expect(status('PATCH', `/work-permits/${open.id}/close`, { ...body, alarmAcknowledged: true })).toBe(200);
+    expect(data.alerts.filter((a) => !a.resolvedAt)).toHaveLength(1);
+  });
+
   it('serves the watch link without a session until the PET closes', () => {
     const { data, call, status } = setup();
     const open = data.pets.find((p) => p.status === 'aberta' && p.team)!;

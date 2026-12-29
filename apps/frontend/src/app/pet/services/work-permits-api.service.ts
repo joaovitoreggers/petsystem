@@ -59,6 +59,13 @@ export interface CloseWorkPermitPayload {
   // PetStateService.encerrarPet) — o back-end deriva `closedBy` do
   // signerName da assinatura, nunca de um campo de texto livre.
   signatureIds: string[];
+  // O aviso de alarme em aberto foi mostrado e confirmado.
+  alarmAcknowledged?: boolean;
+}
+
+export interface OpenAlarm {
+  since: string | null;
+  generalSince: string | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -77,6 +84,10 @@ export class WorkPermitsApiService {
 
   close(id: string, payload: CloseWorkPermitPayload): Observable<Pet> {
     return this.http.patch<Pet>(`${this.baseUrl}/${segment(id)}/close`, payload);
+  }
+
+  openAlarm(id: string): Observable<OpenAlarm> {
+    return this.http.get<OpenAlarm>(`${this.baseUrl}/${segment(id)}/open-alarm`);
   }
 
   addReading(id: string, gas: GasReading, o2Cause?: string): Observable<Pet> {

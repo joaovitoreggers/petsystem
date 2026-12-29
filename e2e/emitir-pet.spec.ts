@@ -67,6 +67,8 @@ test.beforeAll(async ({ request }) => {
 
 // Perigos e cuidados: marca o primeiro de cada área e confirma a medida.
 async function confirmHazards(wizard: ReturnType<Page['locator']>): Promise<void> {
+  // all() não espera: sem isto, uma etapa ainda não desenhada passa em branco.
+  await expect(wizard.locator('.hazards').first()).toBeVisible();
   for (const area of await wizard.locator('.hazards').all()) {
     await area.locator('.hazard__toggle').first().click();
     await area.getByRole('button', { name: 'Confirmar que foi feito' }).click();
@@ -193,6 +195,18 @@ test('emite uma PET completa pelo assistente e ela aparece em campo', async ({ p
   await visitor.reload();
   await expect(visitor.getByRole('heading', { name: 'Este link não vale mais' })).toBeVisible();
   await visitor.context().close();
+
+  // Encerrar com o alarme aberto: avisa e só libera depois da confirmação.
+  await detail.getByRole('button', { name: 'Encerrar PET' }).click();
+  const dialog = detail.locator('.dialog');
+  await expect(dialog.getByRole('alert')).toContainText('o alarme desta PET está aberto');
+  await dialog.locator('textarea').fill('Retirada concluída (e2e)');
+  await signWithOtp(dialog.locator('app-pet-signature-panel'));
+  const confirm = dialog.getByRole('button', { name: 'Confirmar encerramento' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole('checkbox').check();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
 });
 
 test('atmosfera fora do limite bloqueia a emissão até uma nova leitura segura', async ({ page }) => {

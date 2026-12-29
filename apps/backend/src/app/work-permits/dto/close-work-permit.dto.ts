@@ -1,4 +1,4 @@
-import { IsArray, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsArray, IsBoolean, IsInt, IsOptional, IsString, Min } from 'class-validator';
 
 export class CloseWorkPermitDto {
   @IsString()
@@ -26,4 +26,9 @@ export class CloseWorkPermitDto {
   @IsOptional()
   @IsString()
   closedBy?: string;
+
+  // Quem encerra viu o aviso de alarme em aberto e confirmou que todos saíram.
+  @IsOptional()
+  @IsBoolean()
+  alarmAcknowledged?: boolean;
 }
